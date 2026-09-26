@@ -16,6 +16,11 @@ OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # Monash Hub's list of 马莫百科 posts (copied here by wechat-bot-mamo.service before each sync).
 MAMO_TS = os.environ.get("WXBOT_MAMO_TS", str(DATA / "mamo.ts"))
 
+# 公众号 message server (developer mode, plaintext). The token is the one entered in the
+# 公众号 backend under 设置与开发 → 基本配置 → 服务器配置.
+MP_TOKEN = os.environ.get("WXBOT_MP_TOKEN", "")
+MP_PORT = int(os.environ.get("WXBOT_MP_PORT", "8102"))
+
 # 公众号 API (optional). Only used by `python -m wxbot mamo-sync-api`.
 MP_APPID = os.environ.get("WXBOT_MP_APPID", "")
 MP_SECRET = os.environ.get("WXBOT_MP_SECRET", "")

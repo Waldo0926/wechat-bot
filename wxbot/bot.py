@@ -11,7 +11,7 @@ from typing import Any
 
 import aiohttp
 
-from . import config, ilink
+from . import config, ilink, mp
 from .brain import Brain, Out
 from .kb import KB
 
@@ -21,15 +21,15 @@ MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
 DEDUP_TTL = 300
 
 
-def load_account() -> dict[str, str]:
+def load_account() -> dict[str, str] | None:
     if not config.ACCOUNT_FILE.exists():
-        raise SystemExit("还没登录：先运行 python -m wxbot login")
+        return None
     return json.loads(config.ACCOUNT_FILE.read_text())
 
 
-def admins_for(kb: KB, account: dict[str, str]) -> set[str]:
+def admins_for(kb: KB, account: dict[str, str] | None) -> set[str]:
     admins = {a for a in kb.kv_get("admins").split(",") if a}
-    if account.get("user_id"):
+    if account and account.get("user_id"):
         admins.add(account["user_id"])   # whoever scanned the QR code owns the bot
     return admins
 
@@ -105,11 +105,13 @@ async def login(png: Path, timeout_s: int = 480) -> None:
 # -- run ----------------------------------------------------------------------------------------------
 
 class Bot:
-    def __init__(self, http: aiohttp.ClientSession, kb: KB, account: dict[str, str]):
+    """The iLink side: Waldo's own ClawBot chat, used as the admin console."""
+
+    def __init__(self, http: aiohttp.ClientSession, kb: KB, account: dict[str, str], brain: Brain):
         self.kb = kb
         self.account_id = account["account_id"]
         self.client = ilink.Client(http, base_url=account["base_url"], token=account["token"])
-        self.brain = Brain(kb, http, admins_for(kb, account))
+        self.brain = brain
         self.seen: dict[str, float] = {}
 
     def _duplicate(self, key: str) -> bool:
@@ -123,6 +125,9 @@ class Bot:
 
     async def deliver(self, outs: list[Out]) -> None:
         for o in outs:
+            if o.to.startswith(mp.PREFIX):
+                self.kb.queue_outbox(o.to, o.text)
+                continue
             try:
                 await self.client.send_text(o.to, o.text[:3800], self.kb.context_token(o.to))
             except Exception as exc:
@@ -201,5 +206,33 @@ class Bot:
 async def run() -> None:
     account = load_account()
     kb = KB(config.DB_FILE)
+    if not account and not config.MP_TOKEN:
+        raise SystemExit("nothing to run: no iLink login (python -m wxbot login) and no WXBOT_MP_TOKEN")
     async with aiohttp.ClientSession() as http:
-        await Bot(http, kb, account).run()
+        brain = Brain(kb, http, admins_for(kb, account))
+        ilink_bot = Bot(http, kb, account, brain) if account else None
+
+        async def forward(outs: list[Out]) -> None:
+            if ilink_bot:
+                await ilink_bot.deliver(outs)
+                return
+            for o in outs:
+                if o.to.startswith(mp.PREFIX):
+                    kb.queue_outbox(o.to, o.text)
+                else:
+                    log.warning("no iLink login; dropped message for %s: %s", o.to[:10], o.text[:60])
+
+        runner = None
+        if config.MP_TOKEN:
+            runner = await mp.start(mp.MPServer(brain, kb, forward))
+        else:
+            log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
+        try:
+            if ilink_bot:
+                await ilink_bot.run()
+            else:
+                log.warning("no iLink login; running the 公众号 server only (admin notifications are dropped)")
+                await asyncio.Event().wait()
+        finally:
+            if runner:
+                await runner.cleanup()

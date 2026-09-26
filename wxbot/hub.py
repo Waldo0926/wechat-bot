@@ -138,11 +138,11 @@ def format_answer(data: dict[str, Any]) -> HubAnswer | None:
     return HubAnswer(strength, "\n".join(lines), atype)
 
 
-async def ask(session: aiohttp.ClientSession, question: str) -> HubAnswer | None:
+async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 3.0) -> HubAnswer | None:
     try:
         async with session.post(f"{config.HUB_API}/ask", json={"query": space_unit_codes(question)[:500]},
                                 headers={"Accept-Language": "zh"},
-                                timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                                timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
             if resp.status != 200:
                 log.warning("hub /ask HTTP %s", resp.status)
                 return None

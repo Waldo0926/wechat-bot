@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS contact (
     messages INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+-- Messages for people we cannot push to (公众号 users): shown with the reply to their next message.
+CREATE TABLE IF NOT EXISTS outbox (
+    id INTEGER PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    delivered_at REAL
+);
 CREATE TABLE IF NOT EXISTS log (
     id INTEGER PRIMARY KEY,
     at REAL NOT NULL,
@@ -303,6 +311,17 @@ class KB:
 
     def close_pending(self, pid: int, status: str, qa_id: int | None = None) -> None:
         self.db.execute("UPDATE pending SET status=?, qa_id=? WHERE id=?", (status, qa_id, pid))
+
+    # -- outbox -------------------------------------------------------------------------------------
+    def queue_outbox(self, user_id: str, text: str) -> None:
+        self.db.execute("INSERT INTO outbox(user_id, text, created_at) VALUES (?,?,?)", (user_id, text, time.time()))
+
+    def take_outbox(self, user_id: str) -> list[str]:
+        rows = self.db.execute("SELECT id, text FROM outbox WHERE user_id=? AND delivered_at IS NULL ORDER BY id",
+                               (user_id,)).fetchall()
+        if rows:
+            self.db.executemany("UPDATE outbox SET delivered_at=? WHERE id=?", [(time.time(), r["id"]) for r in rows])
+        return [r["text"] for r in rows]
 
     # -- contacts / kv / log --------------------------------------------------------------------
     def touch_contact(self, user_id: str, context_token: str | None) -> bool:

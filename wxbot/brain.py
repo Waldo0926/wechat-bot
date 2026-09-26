@@ -44,9 +44,10 @@ ADMIN_HELP = """管理命令（只有你能用）：
 忽略 编号              —— 跳过一个待答问题
 收录 公众号文章链接      —— 把马莫百科文章加进知识库（直接发链接也行）
 删文 编号              —— 移除一篇文章
+关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|统计|管理|管理帮助)(?:\s+|$)(.*)$", re.S)
+_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$)(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 
 
@@ -58,7 +59,14 @@ def _split_answer(rest: str) -> tuple[str, str | None]:
 
 
 def _short(user_id: str) -> str:
+    if user_id.startswith("mp:"):
+        return "公众号用户 " + user_id[3:11]
     return user_id.split("@")[0][:10]
+
+
+def _can_push(user_id: str) -> bool:
+    """A personal 订阅号 can only answer inside the 5s window of a user's own message."""
+    return not user_id.startswith("mp:")
 
 
 class Brain:
@@ -178,8 +186,9 @@ class Brain:
         if dup:
             return [Out(user_id, f"已经转给 {config.OWNER_NAME} 了，他看到会回复你 🙏")]
         pid = self.kb.add_pending(user_id, question)
-        outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，他看到后会回复你 🙏" if explicit else
-                              f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，他看到后会回复你。"))]
+        later = ("他看到后会回复你" if _can_push(user_id) else "他补充答案后，你再给我发任意一条消息就能看到")
+        outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
+                              f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。"))]
         note = (f"❓ 待答 #{pid}（来自 {_short(user_id)}）\n{question}\n\n"
                 f"回复「答 {pid} 你的答案」会发给对方并记住这组问答；「忽略 {pid}」跳过。")
         outs.extend(Out(a, note) for a in self.admins)
@@ -245,7 +254,9 @@ class Brain:
                 kb.close_pending(n, "answered", qa_id)
                 self._deferred.append(Out(p["user_id"], f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n"
                                           f"{answer}" + (f"\n🔗 {url}" if url else "")))
-                return f"✅ 已回复提问人，并记为问答 #{qa_id}"
+                if _can_push(p["user_id"]):
+                    return f"✅ 已回复提问人，并记为问答 #{qa_id}"
+                return f"✅ 已记为问答 #{qa_id}。对方是公众号用户，没法主动推送，他下次发消息时会看到你的回复。"
 
         if cmd == "查":
             if not rest:
@@ -278,6 +289,13 @@ class Brain:
             except Exception as exc:
                 return f"收录失败：{exc}"
             return f"✅ 已收录文章 #{art_id}：{title}"
+
+        if cmd == "关注语":
+            if not rest:
+                current = kb.kv_get("mp_welcome")
+                return f"当前关注语：\n{current}" if current else "还没设置关注语。格式：关注语 欢迎关注马莫百科…"
+            kb.kv_set("mp_welcome", rest)
+            return "✅ 关注语已更新（新关注的人会先看到这段，再看到机器人的使用说明）"
 
         if cmd == "统计":
             day = time.time() - 86400
