@@ -34,8 +34,17 @@ ITEM_TEXT, ITEM_IMAGE, ITEM_VOICE, ITEM_FILE, ITEM_VIDEO = 1, 2, 3, 4, 5
 MSG_TYPE_BOT, MSG_STATE_FINISH = 2, 2
 
 
-class SessionExpired(RuntimeError):
-    pass
+class HTTPError(RuntimeError):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+# The international host (ilinkai.wechat.com, which overseas accounts are redirected to at login)
+# sits behind Tencent EdgeOne, which cuts a request at ~15s with 524 - shorter than the 35s
+# long-poll hold. The server answers at once when messages are waiting and the update cursor only
+# advances on a 200, so a 524 just means "nothing yet".
+EMPTY_POLL_STATUSES = {504, 524}
 
 
 def _headers(token: str | None, body: str) -> dict[str, str]:
@@ -72,7 +81,7 @@ async def _request(session: aiohttp.ClientSession, method: str, url: str, *, hea
         async with session.request(method, url, headers=headers, **kwargs) as resp:
             raw = await resp.text()
             if not resp.ok:
-                raise RuntimeError(f"iLink {method} {url.rsplit('/', 1)[-1]} HTTP {resp.status}: {raw[:200]}")
+                raise HTTPError(resp.status, f"iLink {method} {url.rsplit('/', 1)[-1]} HTTP {resp.status}: {raw[:200]}")
             return json.loads(raw) if raw else {}
     return await asyncio.wait_for(_do(), timeout=timeout_ms / 1000)
 
@@ -100,6 +109,10 @@ class Client:
             return await self.post("ilink/bot/getupdates", {"get_updates_buf": sync_buf}, timeout_ms + 5_000)
         except asyncio.TimeoutError:
             return {"ret": 0, "msgs": [], "get_updates_buf": sync_buf}
+        except HTTPError as exc:
+            if exc.status in EMPTY_POLL_STATUSES:
+                return {"ret": 0, "msgs": [], "get_updates_buf": sync_buf}
+            raise
 
     async def send_text(self, to: str, text: str, context_token: str | None) -> None:
         """Send one text message. Retries once without context_token when the session token is stale -
