@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +26,16 @@ STRENGTH = {
     "official_faq": "medium",
     "official_search": "weak",
 }
+# Monash Hub finds unit codes with \b...\b, and Python counts CJK characters as word characters,
+# so "FIT2004有期末考试吗" has no boundary after the code and the unit is missed. Spacing the code
+# out works around it until the hub's regex is fixed.
+_UNIT_IN_TEXT = re.compile(r"(?<![A-Za-z])([A-Za-z]{3,4})\s?-?\s?(\d{4})(?!\d)")
+
+
+def space_unit_codes(question: str) -> str:
+    return re.sub(r"\s+", " ", _UNIT_IN_TEXT.sub(lambda m: f" {m.group(1).upper()}{m.group(2)} ", question)).strip()
+
+
 MAX_TEXT = 420
 MAX_ROWS = 6
 
@@ -129,7 +140,7 @@ def format_answer(data: dict[str, Any]) -> HubAnswer | None:
 
 async def ask(session: aiohttp.ClientSession, question: str) -> HubAnswer | None:
     try:
-        async with session.post(f"{config.HUB_API}/ask", json={"query": question[:500]},
+        async with session.post(f"{config.HUB_API}/ask", json={"query": space_unit_codes(question)[:500]},
                                 headers={"Accept-Language": "zh"},
                                 timeout=aiohttp.ClientTimeout(total=10)) as resp:
             if resp.status != 200:
