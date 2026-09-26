@@ -1,0 +1,88 @@
+import asyncio
+
+import pytest
+
+from wxbot import brain as brain_mod, hub
+from wxbot.brain import Brain
+from wxbot.kb import KB
+
+ADMIN, USER = "admin@im.wechat", "stranger@im.wechat"
+
+
+@pytest.fixture
+def b(tmp_path, monkeypatch):
+    async def no_hub(http, q):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    return Brain(KB(tmp_path / "kb.sqlite"), http=None, admins={ADMIN})
+
+
+def say(b, who, text):
+    return asyncio.run(b.handle(who, text))
+
+
+def test_teach_then_answer(b):
+    out = say(b, ADMIN, "教 图书馆几点关门 | 晚上十点 | https://www.monash.edu/library")
+    assert "#1" in out[0].text
+    reply = say(b, USER, "图书馆几点关门？")[0].text
+    assert "晚上十点" in reply and "monash.edu/library" in reply
+
+
+def test_non_admin_cannot_teach(b):
+    out = say(b, USER, "教 a | b")
+    assert b.kb.count("qa") == 0
+    assert not any("记住了" in o.text for o in out if o.to == USER)
+
+
+def test_miss_escalates_and_answer_flows_back(b):
+    out = say(b, USER, "食堂哪家好吃")
+    assert {o.to for o in out} == {USER, ADMIN}
+    pid = b.kb.open_pending()[0]["id"]
+    out = say(b, ADMIN, f"答 {pid} 推荐 Campus Centre 的越南粉")
+    assert {o.to for o in out} == {ADMIN, USER}
+    assert "越南粉" in next(o.text for o in out if o.to == USER)
+    assert not b.kb.open_pending()
+    # ... and it is now known.
+    assert "越南粉" in say(b, USER, "食堂哪家好吃")[0].text
+
+
+def test_repeat_miss_does_not_duplicate_pending(b):
+    say(b, USER, "食堂哪家好吃")
+    say(b, USER, "人工")
+    assert len(b.kb.open_pending()) == 1
+
+
+def test_alias_and_edit(b):
+    say(b, ADMIN, "教 怎么在 WES 选课 | 登录 WES 添加")
+    assert "没有" not in say(b, ADMIN, "也问 1 WES 怎么加课")[0].text
+    assert "登录 WES" in say(b, USER, "WES 怎么加课")[0].text
+    say(b, ADMIN, "改 1 新答案 | https://x.example")
+    assert "新答案" in say(b, USER, "WES 怎么加课")[0].text
+    say(b, ADMIN, "删 1")
+    assert b.kb.count("qa") == 0
+
+
+def test_greeting_and_rate_limit(b):
+    assert "小助手" in say(b, USER, "你好")[0].text
+    for _ in range(8):
+        say(b, "spam@x", "你好")
+    assert say(b, "spam@x", "你好") == []
+
+
+def _articles(b):
+    b.kb.upsert_article("https://mp.weixin.qq.com/s/visa", "马莫百科｜学生签证快到期？续签完整指南",
+                        "WAM、出勤率有什么要求？SORS上怎么申请？", "续签 EMGS 护照 签证", None)
+    b.kb.upsert_article("https://mp.weixin.qq.com/s/italy", "马莫同学专访｜在意大利上3周课、游玩欧洲6个国家",
+                        "Monash 意大利校区课程与国际交换踩坑", "交换 意大利 欧洲 签证 旅行", None)
+
+
+def test_article_match_prefers_title(b):
+    _articles(b)
+    assert b.kb.match_articles("学生签证快到期了怎么续签")[0].phrase.startswith("马莫百科｜学生签证")
+    assert b.kb.match_articles("想去意大利交换")[0].phrase.startswith("马莫同学专访")
+
+
+def test_articles_answer_with_link(b):
+    _articles(b)
+    reply = say(b, USER, "签证续签要注意什么")[0].text
+    assert "mp.weixin.qq.com/s/visa" in reply and "/s/italy" not in reply

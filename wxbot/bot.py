@@ -1,0 +1,205 @@
+"""Runtime: QR login, the long-poll loop, and delivery."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import aiohttp
+
+from . import config, ilink
+from .brain import Brain, Out
+from .kb import KB
+
+log = logging.getLogger("wxbot")
+
+MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
+DEDUP_TTL = 300
+
+
+def load_account() -> dict[str, str]:
+    if not config.ACCOUNT_FILE.exists():
+        raise SystemExit("还没登录：先运行 python -m wxbot login")
+    return json.loads(config.ACCOUNT_FILE.read_text())
+
+
+def admins_for(kb: KB, account: dict[str, str]) -> set[str]:
+    admins = {a for a in kb.kv_get("admins").split(",") if a}
+    if account.get("user_id"):
+        admins.add(account["user_id"])   # whoever scanned the QR code owns the bot
+    return admins
+
+
+# -- login ------------------------------------------------------------------------------------------
+
+def _write_qr(content: str, png: Path) -> None:
+    import qrcode
+    png.parent.mkdir(parents=True, exist_ok=True)
+    qrcode.make(content).save(str(png))
+
+
+async def login(png: Path, timeout_s: int = 480) -> None:
+    async with aiohttp.ClientSession() as http:
+        async def fetch() -> tuple[str, str]:
+            r = await ilink.api_get(http, ilink.BASE_URL, "ilink/bot/get_bot_qrcode?bot_type=3")
+            return str(r.get("qrcode") or ""), str(r.get("qrcode_img_content") or "")
+
+        code, content = await fetch()
+        if not code:
+            raise SystemExit("拿不到二维码")
+        # WeChat must scan the liteapp URL, not the bare code.
+        _write_qr(content or code, png)
+        print(f"QR written to {png}\n{content}", flush=True)
+
+        base, refreshes, deadline, last = ilink.BASE_URL, 0, time.monotonic() + timeout_s, ""
+        while time.monotonic() < deadline:
+            try:
+                st = await ilink.api_get(http, base, f"ilink/bot/get_qrcode_status?qrcode={code}")
+            except Exception as exc:
+                if not isinstance(exc, asyncio.TimeoutError):
+                    log.warning("QR poll: %s", exc)
+                await asyncio.sleep(1)
+                continue
+            status = str(st.get("status") or "wait")
+            if status != last:
+                print(f"status: {status}", flush=True)
+                last = status
+            if status == "scaned_but_redirect" and st.get("redirect_host"):
+                base = f"https://{st['redirect_host']}"
+            elif status == "expired":
+                refreshes += 1
+                if refreshes > 10:
+                    raise SystemExit("二维码多次过期")
+                code, content = await fetch()
+                _write_qr(content or code, png)
+                print(f"QR refreshed ({refreshes}/10)\n{content}", flush=True)
+            elif status == "confirmed":
+                acct = {
+                    "account_id": str(st.get("ilink_bot_id") or ""),
+                    "token": str(st.get("bot_token") or ""),
+                    "base_url": str(st.get("baseurl") or ilink.BASE_URL),
+                    "user_id": str(st.get("ilink_user_id") or ""),
+                    "logged_in_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                if not acct["account_id"] or not acct["token"]:
+                    raise SystemExit(f"confirmed but credentials incomplete: {sorted(st)}")
+                config.ACCOUNT_FILE.parent.mkdir(parents=True, exist_ok=True)
+                tmp = config.ACCOUNT_FILE.with_suffix(".tmp")
+                tmp.write_text(json.dumps(acct, indent=1))
+                os.chmod(tmp, 0o600)
+                tmp.replace(config.ACCOUNT_FILE)
+                kb = KB(config.DB_FILE)
+                kb.kv_set("sync_buf", "")          # a new bot identity starts a new update stream
+                kb.kv_set("session_expired", "")
+                png.unlink(missing_ok=True)
+                print(f"logged in: bot={acct['account_id']} owner={acct['user_id']}", flush=True)
+                return
+            await asyncio.sleep(1)
+        raise SystemExit("登录超时")
+
+
+# -- run ----------------------------------------------------------------------------------------------
+
+class Bot:
+    def __init__(self, http: aiohttp.ClientSession, kb: KB, account: dict[str, str]):
+        self.kb = kb
+        self.account_id = account["account_id"]
+        self.client = ilink.Client(http, base_url=account["base_url"], token=account["token"])
+        self.brain = Brain(kb, http, admins_for(kb, account))
+        self.seen: dict[str, float] = {}
+
+    def _duplicate(self, key: str) -> bool:
+        now = time.time()
+        if len(self.seen) > 2000:
+            self.seen = {k: t for k, t in self.seen.items() if now - t < DEDUP_TTL}
+        if key in self.seen and now - self.seen[key] < DEDUP_TTL:
+            return True
+        self.seen[key] = now
+        return False
+
+    async def deliver(self, outs: list[Out]) -> None:
+        for o in outs:
+            try:
+                await self.client.send_text(o.to, o.text[:3800], self.kb.context_token(o.to))
+            except Exception as exc:
+                log.error("send to %s failed: %s", o.to[:10], exc)
+
+    async def process(self, msg: dict[str, Any]) -> None:
+        sender = str(msg.get("from_user_id") or "").strip()
+        if not sender or sender == self.account_id or msg.get("message_type") == ilink.MSG_TYPE_BOT:
+            return
+        mid = str(msg.get("message_id") or msg.get("msg_id") or "")
+        if mid and self._duplicate(f"id:{mid}"):
+            return
+        items = msg.get("item_list") or []
+        text = ilink.extract_text(items)
+        kind, chat = ilink.chat_kind(msg, self.account_id)
+        # Logged for the experiment: what shapes of message iLink actually delivers.
+        log.info("inbound kind=%s chat=%s from=%s items=%s keys=%s", kind, chat[:14], sender[:14],
+                 [i.get("type") for i in items], sorted(msg))
+        if kind == "group":
+            self.kb.kv_set("group_events", str(int(self.kb.kv_get("group_events", "0")) + 1))
+            return
+        if text and self._duplicate(f"txt:{sender}:{hash(text)}"):
+            return
+        first = self.kb.touch_contact(sender, str(msg.get("context_token") or "") or None)
+        if first:
+            log.info("new contact %s", sender[:14])
+        if not text:
+            await self.deliver([Out(sender, "目前我只看得懂文字消息，把问题打字发给我吧 🙂")])
+            return
+        outs = await self.brain.handle(sender, text)
+        await self.deliver(outs)
+
+    async def run(self) -> None:
+        sync_buf = self.kb.kv_get("sync_buf")
+        timeout_ms, failures = ilink.LONG_POLL_TIMEOUT_MS, 0
+        log.info("polling as %s, admins=%s", self.account_id, [a[:10] for a in self.brain.admins])
+        while True:
+            try:
+                resp = await self.client.get_updates(sync_buf, timeout_ms)
+                if isinstance(resp.get("longpolling_timeout_ms"), int) and resp["longpolling_timeout_ms"] > 0:
+                    timeout_ms = resp["longpolling_timeout_ms"]
+                if ilink.is_error(resp):
+                    if ilink.is_session_expired(resp):
+                        log.error("iLink session expired - needs a new QR login (python -m wxbot login)")
+                        self.kb.kv_set("session_expired", time.strftime("%Y-%m-%d %H:%M:%S"))
+                        await asyncio.sleep(600)
+                        continue
+                    failures += 1
+                    log.warning("getupdates error %s (%d/%d)", resp, failures, MAX_FAILURES)
+                    await asyncio.sleep(BACKOFF_DELAY if failures >= MAX_FAILURES else RETRY_DELAY)
+                    failures %= MAX_FAILURES
+                    continue
+                failures = 0
+                self.kb.kv_set("session_expired", "")
+                if resp.get("get_updates_buf"):
+                    sync_buf = str(resp["get_updates_buf"])
+                    self.kb.kv_set("sync_buf", sync_buf)
+                self.kb.kv_set("last_poll", str(int(time.time())))
+                for msg in resp.get("msgs") or []:
+                    asyncio.create_task(self._safe(msg))
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                failures += 1
+                log.error("poll error (%d/%d): %s", failures, MAX_FAILURES, exc)
+                await asyncio.sleep(BACKOFF_DELAY if failures >= MAX_FAILURES else RETRY_DELAY)
+                failures %= MAX_FAILURES
+
+    async def _safe(self, msg: dict[str, Any]) -> None:
+        try:
+            await self.process(msg)
+        except Exception:
+            log.exception("handling message failed")
+
+
+async def run() -> None:
+    account = load_account()
+    kb = KB(config.DB_FILE)
+    async with aiohttp.ClientSession() as http:
+        await Bot(http, kb, account).run()
