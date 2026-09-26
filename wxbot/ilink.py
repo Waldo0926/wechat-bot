@@ -147,8 +147,9 @@ def extract_text(item_list: list[dict[str, Any]]) -> str:
 
 
 def chat_kind(message: dict[str, Any], account_id: str) -> tuple[str, str]:
-    """('group', room_id) or ('dm', sender). Same heuristic as Hermes."""
-    room = str(message.get("room_id") or message.get("chat_room_id") or "").strip()
+    """('group', room_id) or ('dm', sender). Hermes' heuristic, plus group_id, which iLink sends
+    on every message (empty in a DM)."""
+    room = str(message.get("group_id") or message.get("room_id") or message.get("chat_room_id") or "").strip()
     to = str(message.get("to_user_id") or "").strip()
     if room or (to and account_id and to != account_id and message.get("msg_type") == 1):
         return "group", room or to

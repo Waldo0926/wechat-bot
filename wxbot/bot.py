@@ -139,8 +139,8 @@ class Bot:
         text = ilink.extract_text(items)
         kind, chat = ilink.chat_kind(msg, self.account_id)
         # Logged for the experiment: what shapes of message iLink actually delivers.
-        log.info("inbound kind=%s chat=%s from=%s items=%s keys=%s", kind, chat[:14], sender[:14],
-                 [i.get("type") for i in items], sorted(msg))
+        log.info("inbound kind=%s chat=%s from=%s items=%s group_id=%r session=%s", kind, chat[:14], sender[:14],
+                 [i.get("type") for i in items], msg.get("group_id"), str(msg.get("session_id") or "")[:14])
         if kind == "group":
             self.kb.kv_set("group_events", str(int(self.kb.kv_get("group_events", "0")) + 1))
             return
