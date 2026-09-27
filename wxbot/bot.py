@@ -12,6 +12,7 @@ from typing import Any
 import aiohttp
 
 from . import config, ilink, mp
+from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
 
@@ -211,6 +212,11 @@ async def run() -> None:
     async with aiohttp.ClientSession() as http:
         brain = Brain(kb, http, admins_for(kb, account))
         ilink_bot = Bot(http, kb, account, brain) if account else None
+        if ilink_bot:
+            async def alert_admins(text: str) -> None:
+                for admin in brain.admins:
+                    await ilink_bot.client.send_text(admin, text, kb.context_token(admin))
+            logging.getLogger().addHandler(AlertHandler(alert_admins, asyncio.get_running_loop()))
 
         async def forward(outs: list[Out]) -> None:
             if ilink_bot:
