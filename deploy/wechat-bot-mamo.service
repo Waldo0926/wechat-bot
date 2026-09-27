@@ -1,5 +1,5 @@
 [Unit]
-Description=WeChat bot - index 马莫百科 posts listed in Monash Hub
+Description=WeChat bot - sync 马莫百科 posts and Monash Hub's Chinese from the monash-hub checkout
 After=network-online.target
 
 [Service]
@@ -11,6 +11,9 @@ Environment=WXBOT_HOME=/opt/wechat-bot
 EnvironmentFile=-/opt/wechat-bot/.env
 # /opt/monash-hub is not readable by wxbot; copy just the post list across with root rights.
 ExecStartPre=+/usr/bin/install -o wxbot -g wxbot -m 644 /opt/monash-hub/repo/frontend/data/mamo.ts /opt/wechat-bot/data/mamo.ts
+# ... and the website's Chinese (UI strings + Handbook vocabulary), so answers read the same as the site.
+ExecStartPre=+/usr/bin/install -d -o wxbot -g wxbot -m 755 /opt/wechat-bot/data/hub-i18n
+ExecStartPre=+/usr/bin/install -o wxbot -g wxbot -m 644 /opt/monash-hub/repo/frontend/i18n/index.ts /opt/monash-hub/repo/frontend/i18n/handbook-terms.ts /opt/wechat-bot/data/hub-i18n/
 ExecStart=/opt/wechat-bot/venv/bin/python -m wxbot mamo-sync
 NoNewPrivileges=yes
 ProtectSystem=strict

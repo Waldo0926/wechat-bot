@@ -16,6 +16,10 @@ OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # Monash Hub's list of 马莫百科 posts (copied here by wechat-bot-mamo.service before each sync).
 MAMO_TS = os.environ.get("WXBOT_MAMO_TS", str(DATA / "mamo.ts"))
 
+# Copies of Monash Hub's frontend/i18n/{index.ts,handbook-terms.ts}, refreshed with mamo.ts, so
+# Handbook answers read in the same Chinese as the website.
+HUB_I18N_DIR = Path(os.environ.get("WXBOT_HUB_I18N_DIR", str(DATA / "hub-i18n")))
+
 # 公众号 message server (developer mode, plaintext). The token is the one entered in the
 # 公众号 backend under 设置与开发 → 基本配置 → 服务器配置.
 MP_TOKEN = os.environ.get("WXBOT_MP_TOKEN", "")

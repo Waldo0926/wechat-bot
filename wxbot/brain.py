@@ -11,6 +11,18 @@ from . import config, hub, mamo
 from .kb import KB, Match
 
 GREETINGS = {"你好", "您好", "hi", "hello", "在吗", "在不在", "帮助", "help", "菜单", "你是谁", "?", "？", "嗨", "哈喽"}
+_UNIT_CODE = re.compile(r"(?<![A-Za-z])([A-Za-z]{3,4})\s?-?\s?(\d{4})(?!\d)")
+
+
+def is_greeting(text: str) -> bool:
+    low = text.lower().strip(" !！。.~")
+    return low in GREETINGS or len(low) < 2
+
+
+def unit_codes(text: str) -> set[str]:
+    return {f"{a.upper()}{b}" for a, b in _UNIT_CODE.findall(text)}
+
+
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
 
 
@@ -56,7 +68,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$)(.*)$", re.S)
+_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 
@@ -109,6 +121,11 @@ class Brain:
         """(reply or None, route, detail). route is qa | hub | article | mixed | miss."""
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
+        # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
+        # "FIT2004 马来西亚开吗" must not be answered by a Q&A about where the Malaysia campus is.
+        codes = unit_codes(question)
+        if top and codes and not codes & unit_codes(top.phrase):
+            top = None
         if top and top.score >= config.QA_STRONG:
             self.kb.hit(top.id)
             return self._fmt_qa(top, unsure=False), "qa", f"qa#{top.id} {top.score:.2f}"
@@ -181,7 +198,7 @@ class Brain:
         if not is_admin and self._rate_limited(user_id):
             return []
         low = text.lower().strip(" !！。.~")
-        if low in GREETINGS or len(low) < 2:
+        if is_greeting(text):
             return [Out(user_id, intro())]
         if low in HUMAN:
             return self._escalate(user_id, explicit=True)

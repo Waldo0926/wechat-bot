@@ -109,3 +109,20 @@ def test_admin_answer_shortcuts(b):
     assert not b.kb.open_pending()
     # A number that is not an open pending id is still just a question.
     assert "没命中" in say(b, ADMIN, "999 随便说说")[0].text
+
+
+def test_command_without_space_before_id(b):
+    say(b, USER, "食堂哪家好吃")
+    pid = b.kb.open_pending()[0]["id"]
+    out = say(b, ADMIN, f"答{pid} 去周边商场")
+    assert any(o.to == USER and "周边商场" in o.text for o in out)
+
+
+def test_unit_question_is_not_taken_by_an_unrelated_qa(b, monkeypatch):
+    async def hub_answer(http, q, timeout=3.0):
+        return hub.HubAnswer("strong", "FIT2004 开课安排", "handbook_offering")
+    monkeypatch.setattr(hub, "ask", hub_answer)
+    b.kb.add_qa("马来西亚校区开吗", "在 Bandar Sunway")
+    b.kb.add_qa("FIT2004 马来西亚开吗", "Waldo 说开")
+    assert say(b, USER, "FIT2004 马来西亚开吗")[0].text == "Waldo 说开"     # taught about this unit: wins
+    assert say(b, USER, "FIT1008 马来西亚开吗")[0].text == "FIT2004 开课安排"

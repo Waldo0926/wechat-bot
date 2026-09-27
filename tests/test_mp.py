@@ -117,3 +117,29 @@ def test_fit_bytes_keeps_links():
     text = "标题\n" + "很长的正文" * 300 + "\n🔗 官网：https://www.monash.edu/x"
     out = mp.fit_bytes(text, 600)
     assert len(out.encode()) <= 600 and out.endswith("https://www.monash.edu/x") and "…" in out
+
+
+def test_first_message_gets_welcome_then_answer(env):
+    kb, _, server, _ = env
+    kb.kv_set("mp_welcome", "欢迎来到马莫百科\n我是 Waldo\n这里分享很多东西\nMonash Hub\nhttps://monashhub.secureview.tech")
+    kb.add_qa("怎么进群", "加微信 MonashGuide")
+
+    async def go(c):
+        r1 = await c.post("/mp", params=sign(), data=msg("o2", "怎么进群呢？", msgid="21"))
+        r2 = await c.post("/mp", params=sign(), data=msg("o2", "怎么进群呢？", msgid="22"))
+        r3 = await c.post("/mp", params=sign(), data=msg("o2", "你好", msgid="23"))
+        return [content_of(await r.text()) for r in (r1, r2, r3)]
+    first, second, hello = run(server, go)
+    assert first.startswith("欢迎来到马莫百科") and first.index("———") < first.index("MonashGuide")
+    assert second.startswith("加微信 MonashGuide")                 # only the first message gets it
+    assert hello.startswith("欢迎来到马莫百科") and "自动问答已开启" in hello
+
+
+def test_welcome_then_long_answer_keeps_the_answer_whole():
+    welcome = "欢迎来到马莫百科\n我是 Waldo\n" + "很长的介绍\n" * 150 + "https://monashhub.secureview.tech"
+    answer = "答案正文" * 40
+    text = mp.welcome_then(welcome, answer)
+    assert text.endswith(answer) and "很长的介绍" not in text
+    assert "https://monashhub.secureview.tech" in text and "发「你好」查看完整介绍" in text
+    huge = "答" * 700
+    assert mp.welcome_then(welcome, huge).startswith(huge)

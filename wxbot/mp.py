@@ -20,7 +20,7 @@ from typing import Awaitable, Callable
 from aiohttp import web
 
 from . import config
-from .brain import Brain, Out, intro, intro_short
+from .brain import Brain, Out, intro, intro_short, is_greeting
 from .kb import KB
 
 log = logging.getLogger(__name__)
@@ -73,6 +73,28 @@ def default_welcome() -> str:
     return "欢迎关注马莫百科！"
 
 
+SEPARATOR = "\n\n———————————\n"
+MORE = "（发「你好」查看完整介绍）"
+
+
+def compact_welcome(welcome: str) -> str:
+    """The greeting lines plus every line with a link: enough to know what the account and
+    Monash Hub are, when the full text would crowd out the answer."""
+    lines = [l for l in welcome.split("\n") if l.strip()]
+    keep = lines[:2] + [l for l in lines[2:] if "http" in l]
+    return "\n".join(keep + [MORE])
+
+
+def welcome_then(welcome: str, answer: str, limit: int = MAX_REPLY_BYTES) -> str:
+    """A 订阅号 gets one reply per message, so "welcome, then the answer" is one message with a
+    divider. The answer is never the part that gets cut."""
+    for head in (welcome, compact_welcome(welcome)):
+        text = head + SEPARATOR + answer
+        if len(text.encode()) <= limit:
+            return text
+    return answer + "\n\n" + MORE
+
+
 class MPServer:
     def __init__(self, brain: Brain, kb: KB, forward: Callable[[list[Out]], Awaitable[None]]):
         self.brain = brain
@@ -100,14 +122,26 @@ class MPServer:
         if not task.cancelled() and task.exception() is None:
             self.done[key] = (time.time(), task.result())
 
-    async def answer_text(self, user: str, text: str) -> str:
+    def welcome(self) -> str:
+        custom = self.kb.kv_get("mp_welcome")
+        return f"{custom}\n\n{intro_short()}" if custom else f"{default_welcome()}\n\n{intro()}"
+
+    async def answer_text(self, user: str, text: str, first: bool = False) -> str:
+        """first: this person has never messaged or followed since the bot took over, so they
+        have not seen the 关注语 - it goes ahead of the answer."""
+        if is_greeting(text):
+            return "\n\n".join(self.kb.take_outbox(user) + [self.welcome()])
         outs = await self.brain.handle(user, text)
         mine = [o.text for o in outs if o.to == user]
         others = [o for o in outs if o.to != user]
         if others:
             asyncio.ensure_future(self.forward(others))
         queued = self.kb.take_outbox(user)
-        return "\n\n".join(queued + mine)
+        reply = "\n\n".join(queued + mine)
+        if first:
+            custom = self.kb.kv_get("mp_welcome") or default_welcome()
+            return welcome_then(custom, reply) if reply else self.welcome()
+        return reply
 
     async def handle(self, request: web.Request) -> web.Response:
         q = request.query
@@ -130,17 +164,14 @@ class MPServer:
             if mtype == "event":
                 if f.get("Event") == "subscribe":
                     self.kb.touch_contact(user, None)
-                    welcome = self.kb.kv_get("mp_welcome")
-                    if not welcome:
-                        return f"{default_welcome()}\n\n{intro()}"
-                    return f"{welcome}\n\n{intro_short()}"
+                    return self.welcome()
                 return ""
             text = f.get("Content", "") if mtype == "text" else f.get("Recognition", "") if mtype == "voice" else ""
             text = text.strip()
-            self.kb.touch_contact(user, None)
+            first = self.kb.touch_contact(user, None)
             if not text:
                 return "目前我只看得懂文字消息，把问题打字发给我吧 🙂"
-            return await self.answer_text(user, text)
+            return await self.answer_text(user, text, first=first)
 
         try:
             reply = await asyncio.wait_for(self._once(key, make), REPLY_BUDGET_S)
