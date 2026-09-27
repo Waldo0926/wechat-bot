@@ -185,14 +185,27 @@ class KB:
         self.db.executescript(SCHEMA)
         self._lock = threading.Lock()
         self._qa_index: _Index | None = None
+        self._data_version = self._current_data_version()
         self._art_index: _Index | None = None
 
     # -- indexes ---------------------------------------------------------------------------
+    def _current_data_version(self) -> int:
+        return self.db.execute("PRAGMA data_version").fetchone()[0]
+
+    def _refresh_if_changed(self) -> None:
+        """PRAGMA data_version moves when *another* connection commits (the CLI, the mamo sync
+        timer). Our own writes invalidate directly."""
+        v = self._current_data_version()
+        if v != self._data_version:
+            self._data_version = v
+            self._invalidate()
+
     def _invalidate(self) -> None:
         self._qa_index = None
         self._art_index = None
 
     def _qa(self) -> _Index:
+        self._refresh_if_changed()
         if self._qa_index is None:
             rows = self.db.execute("SELECT qa_id, text FROM qa_phrase").fetchall()
             self._qa_index = _Index([(r["qa_id"], r["text"], tokens(r["text"])) for r in rows])
@@ -200,6 +213,7 @@ class KB:
 
     def _art(self) -> tuple[_Index, _Index]:
         """Two indexes over the same articles: title + digest, and the full text."""
+        self._refresh_if_changed()
         if self._art_index is None:
             rows = self.db.execute("SELECT id, title, digest, content FROM article").fetchall()
             heads = [(r["id"], r["title"], tokens(f"{r['title']} {r['digest'] or ''}")) for r in rows]

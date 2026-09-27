@@ -86,3 +86,13 @@ def test_articles_answer_with_link(b):
     _articles(b)
     reply = say(b, USER, "签证续签要注意什么")[0].text
     assert "mp.weixin.qq.com/s/visa" in reply and "/s/italy" not in reply
+
+
+def test_index_sees_writes_from_another_process(tmp_path):
+    path = tmp_path / "kb.sqlite"
+    service, cli = KB(path), KB(path)
+    assert service.match_qa("图书馆几点关门") == []       # builds and caches the index
+    qa = cli.add_qa("图书馆几点关门", "晚上十点")
+    assert service.match_qa("图书馆几点关门")[0].id == qa
+    cli.add_phrase(qa, "图书馆开到几点")
+    assert service.match_qa("图书馆开到几点")[0].score == 1.0
