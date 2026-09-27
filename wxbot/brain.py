@@ -49,6 +49,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 试 问题                —— 模拟回答并显示命中来源
 待答                  —— 没答上来的问题
 答 编号 答案 [| 链接]    —— 回复提问人，并把这组问答记住
+                        （也可以直接发「编号 答案」，或引用待答通知直接写答案）
 忽略 编号              —— 跳过一个待答问题
 收录 公众号文章链接      —— 把马莫百科文章加进知识库（直接发链接也行）
 删文 编号              —— 移除一篇文章
@@ -57,6 +58,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 
 _CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$)(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
+_PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 
 
 def _split_answer(rest: str) -> tuple[str, str | None]:
@@ -147,15 +149,30 @@ class Brain:
         return None, "miss", ""
 
     # -- entry point ------------------------------------------------------------------------------
-    async def handle(self, user_id: str, text: str) -> list[Out]:
+    def _as_answer(self, text: str, quoted: str) -> str | None:
+        """Admin shortcuts for 「答」: quoting a 待答 notification, or "12 answer" where 12 is an
+        open pending question. Returns the 「答」 arguments, or None."""
+        m = _PENDING_NOTE.search(quoted or "")
+        if m:
+            return f"{m.group(1)} {text}"
+        m = _ID.match(text)
+        if m and m.group(2).strip():
+            p = self.kb.get_pending(int(m.group(1)))
+            if p and p["status"] == "open":
+                return text
+        return None
+
+    async def handle(self, user_id: str, text: str, quoted: str = "") -> list[Out]:
         text = text.strip()
         is_admin = user_id in self.admins
 
         if is_admin:
             cmd = _CMD.match(text)
-            if cmd:
+            answer_args = None if cmd else self._as_answer(text, quoted)
+            if cmd or answer_args:
                 self.kb.log(user_id, text, "command")
-                reply = await self._command(cmd.group(1), cmd.group(2).strip())
+                reply = (await self._command(cmd.group(1), cmd.group(2).strip()) if cmd
+                         else await self._command("答", answer_args))
                 outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
                 return outs
             if mamo.ARTICLE_URL.fullmatch(text):

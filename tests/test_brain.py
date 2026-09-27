@@ -96,3 +96,16 @@ def test_index_sees_writes_from_another_process(tmp_path):
     assert service.match_qa("图书馆几点关门")[0].id == qa
     cli.add_phrase(qa, "图书馆开到几点")
     assert service.match_qa("图书馆开到几点")[0].score == 1.0
+
+
+def test_admin_answer_shortcuts(b):
+    say(b, USER, "食堂哪家好吃")
+    say(b, "other@im.wechat", "健身房几点开")
+    first, second = [p["id"] for p in b.kb.open_pending()]
+    out = say(b, ADMIN, f"{first} 去 Campus Centre")                     # "N answer"
+    assert any(o.to == USER and "Campus Centre" in o.text for o in out)
+    out = asyncio.run(b.handle(ADMIN, "早上六点", quoted=f"❓ 待答 #{second}（来自 other）\n健身房几点开"))
+    assert any(o.to == "other@im.wechat" and "早上六点" in o.text for o in out)
+    assert not b.kb.open_pending()
+    # A number that is not an open pending id is still just a question.
+    assert "没命中" in say(b, ADMIN, "999 随便说说")[0].text

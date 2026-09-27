@@ -157,7 +157,7 @@ class Bot:
         if not text:
             await self.deliver([Out(sender, "目前我只看得懂文字消息，把问题打字发给我吧 🙂")])
             return
-        outs = await self.brain.handle(sender, text)
+        outs = await self.brain.handle(sender, text, quoted=ilink.extract_quote(items))
         await self.deliver(outs)
 
     async def run(self) -> None:

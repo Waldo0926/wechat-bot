@@ -146,6 +146,18 @@ def extract_text(item_list: list[dict[str, Any]]) -> str:
     return ""
 
 
+def extract_quote(item_list: list[dict[str, Any]]) -> str:
+    """Text of the message being quoted (WeChat's 引用), if any."""
+    for item in item_list:
+        ref = item.get("ref_msg") or {}
+        if not ref:
+            continue
+        inner = ref.get("message_item") or {}
+        quoted = extract_text([inner]) if inner else ""
+        return " ".join(p for p in (str(ref.get("title") or ""), quoted) if p).strip()
+    return ""
+
+
 def chat_kind(message: dict[str, Any], account_id: str) -> tuple[str, str]:
     """('group', room_id) or ('dm', sender). Hermes' heuristic, plus group_id, which iLink sends
     on every message (empty in a DM)."""
