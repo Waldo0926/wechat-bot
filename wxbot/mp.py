@@ -20,7 +20,7 @@ from typing import Awaitable, Callable
 from aiohttp import web
 
 from . import config
-from .brain import Brain, Out, intro
+from .brain import Brain, Out, intro, intro_short
 from .kb import KB
 
 log = logging.getLogger(__name__)
@@ -130,8 +130,10 @@ class MPServer:
             if mtype == "event":
                 if f.get("Event") == "subscribe":
                     self.kb.touch_contact(user, None)
-                    welcome = self.kb.kv_get("mp_welcome") or default_welcome()
-                    return f"{welcome}\n\n{intro()}"
+                    welcome = self.kb.kv_get("mp_welcome")
+                    if not welcome:
+                        return f"{default_welcome()}\n\n{intro()}"
+                    return f"{welcome}\n\n{intro_short()}"
                 return ""
             text = f.get("Content", "") if mtype == "text" else f.get("Recognition", "") if mtype == "voice" else ""
             text = text.strip()

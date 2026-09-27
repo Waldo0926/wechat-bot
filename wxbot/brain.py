@@ -32,6 +32,14 @@ def intro() -> str:
     )
 
 
+def intro_short() -> str:
+    """Tacked onto a custom 关注语, which already invites questions - just show what to ask."""
+    return ("🤖 自动问答已开启，可以直接问，比如：\n"
+            "· FIT2004 有期末考试吗\n"
+            "· 学生签证怎么续签\n"
+            f"答不上来的会转给 {config.OWNER_NAME} 人工回复。")
+
+
 ADMIN_HELP = """管理命令（只有你能用）：
 教 问题 | 答案 [| 链接]  —— 新增问答
 也问 编号 另一种问法    —— 给问答加同义问法

@@ -76,7 +76,7 @@ def test_subscribe_uses_welcome(env):
         r = await c.post("/mp", params=sign(), data=msg("o1", event="subscribe"))
         return content_of(await r.text())
     text = run(server, go)
-    assert text.startswith("欢迎来到马莫百科") and "小助手" in text
+    assert text.startswith("欢迎来到马莫百科") and "自动问答已开启" in text
 
 
 def test_miss_then_answer_arrives_on_next_message(env):
