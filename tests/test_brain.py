@@ -126,3 +126,19 @@ def test_unit_question_is_not_taken_by_an_unrelated_qa(b, monkeypatch):
     b.kb.add_qa("FIT2004 马来西亚开吗", "Waldo 说开")
     assert say(b, USER, "FIT2004 马来西亚开吗")[0].text == "Waldo 说开"     # taught about this unit: wins
     assert say(b, USER, "FIT1008 马来西亚开吗")[0].text == "FIT2004 开课安排"
+
+
+def test_hub_down_does_not_reach_waldo(b, monkeypatch):
+    async def down(http, q):
+        return hub.HubError("/ask 0")
+    monkeypatch.setattr(hub, "ask", down)
+    out = say(b, USER, "学生签证怎么续签")
+    assert [o.to for o in out] == [USER] and out[0].text == brain_mod.HUB_DOWN
+    assert not b.kb.open_pending()
+
+
+def test_month_and_year_are_not_unit_codes(b):
+    assert brain_mod.unit_codes("Nov 2026 什么时候考试") == set()
+    assert brain_mod.unit_codes("fit 2004 和 FIT1008") == {"FIT2004", "FIT1008"}
+    b.kb.add_qa("Nov 2026 什么时候考试", "11 月 2 日开始")
+    assert "11 月 2 日" in say(b, USER, "Nov 2026 什么时候考试")[0].text

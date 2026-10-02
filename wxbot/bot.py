@@ -20,6 +20,7 @@ log = logging.getLogger("wxbot")
 
 MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
 DEDUP_TTL = 300
+TEXT_DEDUP_TTL = 15
 
 
 def load_account() -> dict[str, str] | None:
@@ -115,11 +116,11 @@ class Bot:
         self.brain = brain
         self.seen: dict[str, float] = {}
 
-    def _duplicate(self, key: str) -> bool:
+    def _duplicate(self, key: str, ttl: float = DEDUP_TTL) -> bool:
         now = time.time()
         if len(self.seen) > 2000:
             self.seen = {k: t for k, t in self.seen.items() if now - t < DEDUP_TTL}
-        if key in self.seen and now - self.seen[key] < DEDUP_TTL:
+        if key in self.seen and now - self.seen[key] < ttl:
             return True
         self.seen[key] = now
         return False
@@ -150,7 +151,9 @@ class Bot:
         if kind == "group":
             self.kb.kv_set("group_events", str(int(self.kb.kv_get("group_events", "0")) + 1))
             return
-        if text and self._duplicate(f"txt:{sender}:{hash(text)}"):
+        # iLink can redeliver one message under a new id within seconds; a person repeating a question
+        # (or an admin re-running 「试」) a minute later must still get an answer.
+        if text and self._duplicate(f"txt:{sender}:{hash(text)}", ttl=TEXT_DEDUP_TTL):
             return
         first = self.kb.touch_contact(sender, str(msg.get("context_token") or "") or None)
         if first:

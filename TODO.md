@@ -14,9 +14,9 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 
 ## Next / 接下来
 
-- [ ] [#9](https://github.com/Waldo0926/wechat-bot/issues/9) Don't forward questions to the owner when Monash Hub is merely down / Hub 临时故障不要转人工
+- [x] [#9](https://github.com/Waldo0926/wechat-bot/issues/9) Don't forward questions to the owner when Monash Hub is merely down / Hub 临时故障不要转人工
 - [ ] [#6](https://github.com/Waldo0926/wechat-bot/issues/6) Configurable Handbook year; "FIT2102 2026" in questions / 可配置年份，支持问题里指定年份
-- [ ] [#7](https://github.com/Waldo0926/wechat-bot/issues/7) Find units by name, not only by code / 按课名找课
+- [x] [#7](https://github.com/Waldo0926/wechat-bot/issues/7) Find units by name, not only by code / 按课名找课
 - [ ] [#8](https://github.com/Waldo0926/wechat-bot/issues/8) Near-miss stats, weekly digest, synonyms / 未命中统计、周报、同义词
 - [ ] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin: list all Q&A, manage admins / 列出全部问答、管理管理员
 - [ ] [#5](https://github.com/Waldo0926/wechat-bot/issues/5) Expire stale outbox replies / 过期清理待发回复

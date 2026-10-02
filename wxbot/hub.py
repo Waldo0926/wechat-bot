@@ -472,7 +472,8 @@ def name_phrase(question: str) -> str | None:
         while words and words[-1].lower() in _EDGE:
             words.pop()
         name = " ".join(words)
-        if len(name) > 2 and name.endswith("课"):      # 算法课, 实习课: the name is before 课
+        # jieba glues particles onto the name ("算法课有考试" -> 算法 / 课有); 算法课, 实习课: the name is before 课.
+        while len(name) > 2 and name[-1] in "有的是吗呢了啊呀吧课":
             name = name[:-1]
         if len(name) >= (2 if _CJK_CHAR.search(name) else 4):
             names.append(name)
@@ -489,11 +490,14 @@ def _norm(s: str | None) -> str:
 
 
 def pick(results: list[dict[str, Any]], phrase: str, title_key: str = "title") -> dict[str, Any] | None:
-    """The one result the phrase clearly names: an exact title, or the only result."""
+    """The one result the phrase clearly names: an exact title, or the only result and its title starts
+    with the phrase. Not just "the only result": 计算机科学学士 alone finds 商学学士与计算机科学学士."""
     exact = [r for r in results if _norm(r.get(title_key)) == _norm(phrase)]
     if len(exact) == 1:
         return exact[0]
-    return results[0] if len(results) == 1 else None
+    if len(results) == 1 and _norm(results[0].get(title_key)).startswith(_norm(phrase)):
+        return results[0]
+    return None
 
 
 def unit_candidates(results: list[dict[str, Any]], total: int, phrase: str) -> HubAnswer:
@@ -570,7 +574,13 @@ async def find_unit(session: aiohttp.ClientSession, question: str, budget: _Budg
     if not results:
         return None, None
     chosen = pick(results, phrase)
-    return (chosen, None) if chosen else (None, unit_candidates(results, found.get("total") or len(results), phrase))
+    if chosen:
+        return chosen, None
+    # Only a list of units whose titles carry the words: "考试时间表" and "选课" are not unit names,
+    # and the Hub's full-text matches for them are noise under the official pages.
+    if _norm(phrase) not in _norm(results[0].get("title")):
+        return None, None
+    return None, unit_candidates(results, found.get("total") or len(results), phrase)
 
 
 async def find_course(session: aiohttp.ClientSession, question: str, budget: _Budget | float

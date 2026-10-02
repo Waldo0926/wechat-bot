@@ -18,7 +18,7 @@ LOGGER = "wxbot.alerts"     # our own failures to deliver an alert must not beco
 
 # What each kind of log line means for Waldo, in plain words.
 PLAIN = [
-    (re.compile(r"reply to .* took over"), "公众号有一条回复超过 4 秒没算完，对方收到的是「稍等再问」"),
+    (re.compile(r"reply to .* took over"), "公众号有一条回复超过 4 秒没算完，答案已放进待发，对方下一条消息时会看到"),
     (re.compile(r"hub /ask"), "连不上 Monash Hub（课程和官方政策的问题暂时答不了），看看网站是不是挂了"),
     (re.compile(r"getupdates|poll error"), "ClawBot 收消息出错了，正在自动重试"),
     (re.compile(r"handling message failed"), "处理一条消息时程序出错了"),
