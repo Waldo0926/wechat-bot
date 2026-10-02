@@ -122,3 +122,96 @@ def test_group_question_is_answered_with_an_at_and_misses_reach_the_owner(tmp_pa
     assert sent[-1]["wxid"] == ROOM and "Campus Centre" in sent[-1]["content"] and sent[-1]["atlist"] == [ASKER]
     # Nothing from the unaddressed chat was kept.
     assert not kb.db.execute("SELECT 1 FROM log WHERE question LIKE '%闲聊%'").fetchone()
+
+
+OWNER, OTHER = "wxid_waldo", "wxid_student2"
+
+
+def test_group_miss_ats_the_owner_and_his_reply_is_learned(tmp_path, monkeypatch):
+    async def no_hub(http, q):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(config, "OWNER_WXID", OWNER)
+    sent = []
+
+    async def go():
+        async def checklogin(request):
+            return web.json_response({"code": 200, "data": {"status": 1, "wxid": ME}})
+
+        async def chatroom(request):
+            return web.json_response({"code": 200, "data": {"Members": {
+                ASKER: {"NickName": "sky"}, OTHER: {"NickName": "日耀"}, OWNER: {"NickName": "Waldo"}}}})
+
+        async def send(request):
+            sent.append(await request.json())
+            return web.json_response({"code": 200})
+        app = web.Application()
+        app.router.add_get("/api/checklogin", checklogin)
+        app.router.add_get("/api/dbchatroom", chatroom)
+        app.router.add_post("/api/sendtxtmsg", send)
+        async with TestServer(app) as wx, aiohttp.ClientSession() as http:
+            kb = KB(tmp_path / "kb.sqlite")
+            brain = Brain(kb, http, admins={"admin@im.wechat"})
+
+            async def route(outs):
+                for o in outs:
+                    assert o.to.startswith(pcwx.PREFIX)          # nothing goes to ClawBot any more
+                    await pc.deliver(o)
+            pc = pcwx.PCWeChat(http, kb, brain, route, api=f"http://127.0.0.1:{wx.port}")
+            await pc.whoami()
+            await pc.process(group_msg("@马莫百科 食堂哪家好吃", mid="1"))
+            await pc.process(group_msg("@马莫百科 健身房几点开", sender=OTHER, mid="2"))   # within the cooldown
+            # Waldo answers sky in the group by @-ing them.
+            reply = {**group_msg("@sky 去 Campus Centre", at=ASKER, sender=OWNER, mid="3")}
+            assert pc.question_of(reply) is None
+            # A private message from Waldo is an admin command.
+            await pc.process({**dm("待答", mid="4"), "StrTalker": OWNER})
+            return kb
+    kb = asyncio.run(go())
+    first, second = sent[0], sent[1]
+    assert first["wxid"] == ROOM and first["atlist"] == [ASKER, OWNER]
+    assert first["content"].startswith("@sky ") and first["content"].endswith("@Waldo ")
+    assert second["atlist"] == [OTHER, OWNER]                                   # every miss @-s him
+    assert kb.match_qa("食堂哪家好吃")[0].score == 1.0
+    assert "去 Campus Centre" in kb.get_qa(kb.match_qa("食堂哪家好吃")[0].id)["answer"]
+    assert [p["question"] for p in kb.open_pending()] == ["健身房几点开"]
+    assert sent[-1]["wxid"] == OWNER and "健身房几点开" in sent[-1]["content"]     # 「待答」 answered to him
+
+
+def test_owner_not_in_the_group_gets_a_private_note(tmp_path, monkeypatch):
+    async def no_hub(http, q):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(config, "OWNER_WXID", OWNER)
+    sent = []
+
+    async def go():
+        async def chatroom(request):
+            return web.json_response({"code": 200, "data": {"Members": {ASKER: {"NickName": "sky"}}}})
+
+        async def send(request):
+            sent.append(await request.json())
+            return web.json_response({"code": 200})
+        app = web.Application()
+        app.router.add_get("/api/dbchatroom", chatroom)
+        app.router.add_post("/api/sendtxtmsg", send)
+        async with TestServer(app) as wx, aiohttp.ClientSession() as http:
+            kb = KB(tmp_path / "kb.sqlite")
+            brain = Brain(kb, http, admins=set())
+            pc = pcwx.PCWeChat(http, kb, brain, None, api=f"http://127.0.0.1:{wx.port}")
+            pc.me = ME
+            for o in await brain.handle(f"pc:{ROOM}|{ASKER}", "食堂哪家好吃"):
+                await pc.deliver(o)
+    asyncio.run(go())
+    assert sent[0]["wxid"] == OWNER and "待答 #1" in sent[0]["content"]
+    assert sent[1]["atlist"] == [ASKER] and "已经转给 Waldo" in sent[1]["content"]
+
+
+def test_mp_miss_note_goes_to_the_owner_wechat(tmp_path, monkeypatch):
+    async def no_hub(http, q):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(config, "OWNER_WXID", OWNER)
+    brain = Brain(KB(tmp_path / "kb.sqlite"), http=None, admins={"admin@im.wechat"})
+    outs = asyncio.run(brain.handle("mp:openid1", "食堂哪家好吃"))
+    assert {o.to for o in outs} == {"mp:openid1", f"pc:{OWNER}"}

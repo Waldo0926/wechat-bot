@@ -42,6 +42,8 @@ HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个�
 class Out:
     to: str
     text: str
+    mention_owner: bool = False     # in a WeChat group: also @ the owner (a question only he can answer)
+    note: str = ""                  # the 待答 note to send him privately when he cannot be @-ed there
 
 
 def intro() -> str:
@@ -102,6 +104,10 @@ def _short(user_id: str) -> str:
     return user_id.split("@")[0][:10]
 
 
+def _in_group(user_id: str) -> bool:
+    return user_id.startswith("pc:") and "|" in user_id
+
+
 def _can_push(user_id: str) -> bool:
     """A personal 订阅号 can only answer inside the 5s window of a user's own message."""
     return not user_id.startswith("mp:")
@@ -112,6 +118,9 @@ class Brain:
         self.kb = kb
         self.http = http
         self.admins = admins
+        # The owner's own WeChat, reached through the MonashGuide account ("pc:<wxid>"). When set, it gets
+        # the 待答 notes and can use the admin commands there; ClawBot is then only the alert channel.
+        self.owner_pc = f"pc:{config.OWNER_WXID}" if config.OWNER_WXID else ""
         self.last_question: dict[str, tuple[float, str]] = {}
         self.recent: dict[str, list[float]] = {}
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
@@ -204,7 +213,7 @@ class Brain:
 
     async def handle(self, user_id: str, text: str, quoted: str = "") -> list[Out]:
         text = text.strip()
-        is_admin = user_id in self.admins
+        is_admin = user_id in self.admins or bool(self.owner_pc and user_id == self.owner_pc)
 
         if is_admin:
             cmd = _CMD.match(text)
@@ -251,13 +260,36 @@ class Brain:
         if dup:
             return [Out(user_id, f"已经转给 {config.OWNER_NAME} 了，他看到会回复你 🙏")]
         pid = self.kb.add_pending(user_id, question)
+        if _in_group(user_id) and self.owner_pc:
+            # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
+            # cooldown), and his reply @-ing the asker is learned as the answer (pcwx.owner_reply).
+            return [Out(user_id, f"这个问题我还答不上来 🙏 已经请 {config.OWNER_NAME} 来回答：", mention_owner=True,
+                        note=self._note(pid, user_id, question))]
         later = ("他看到后会回复你" if _can_push(user_id) else "他补充答案后，你再给我发任意一条消息就能看到")
         outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
                               f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。"))]
-        note = (f"❓ 待答 #{pid}（来自 {_short(user_id)}）\n{question}\n\n"
-                f"回复「答 {pid} 你的答案」会发给对方并记住这组问答；「忽略 {pid}」跳过。")
-        outs.extend(Out(a, note) for a in self.admins)
+        note = self._note(pid, user_id, question)
+        outs.extend(Out(a, note) for a in self.note_targets())
         return outs
+
+    @staticmethod
+    def _note(pid: int, user_id: str, question: str) -> str:
+        return (f"❓ 待答 #{pid}（来自 {_short(user_id)}）\n{question}\n\n"
+                f"回复「答 {pid} 你的答案」会发给对方并记住这组问答；「忽略 {pid}」跳过。")
+
+    def note_targets(self) -> list[str]:
+        return [self.owner_pc] if self.owner_pc else sorted(self.admins)
+
+    def learn(self, asker: str, answer: str) -> int | None:
+        """The owner answered an asker himself (in the group): close their latest open question and
+        remember the pair. Returns the new Q&A id, or None when the asker had nothing open."""
+        p = next((r for r in reversed(self.kb.open_pending(500)) if r["user_id"] == asker), None)
+        if not p or not answer.strip():
+            return None
+        qa_id = self.kb.add_qa(p["question"], answer.strip())
+        self.kb.close_pending(p["id"], "answered", qa_id)
+        self.kb.log(asker, p["question"], "learned", f"qa#{qa_id}")
+        return qa_id
 
     # -- admin commands ---------------------------------------------------------------------------
     async def _command(self, cmd: str, rest: str) -> str:

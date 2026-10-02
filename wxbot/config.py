@@ -12,6 +12,9 @@ HUB_API = os.environ.get("WXBOT_HUB_API", "http://127.0.0.1:8100/api/v1")
 HUB_SITE = "https://monashhub.secureview.tech"
 
 OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
+# The owner's personal WeChat wxid (as MonashGuide sees it). Set: 待答 notes go to him through MonashGuide,
+# and in a group he is @-ed instead. Empty: notes go to the ClawBot admins.
+OWNER_WXID = os.environ.get("WXBOT_OWNER_WXID", "")
 
 # Monash Hub's list of 马莫百科 posts (copied here by wechat-bot-mamo.service before each sync).
 MAMO_TS = os.environ.get("WXBOT_MAMO_TS", str(DATA / "mamo.ts"))

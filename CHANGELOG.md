@@ -3,6 +3,18 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-02 (4)
+
+### Changed / 变更
+- **The owner is asked where the question was asked.** With `WXBOT_OWNER_WXID` set: a group question the bot cannot answer
+  @-s the asker and the owner in that group (every time); when the owner replies in the group @-ing the asker, the reply is
+  learned as the answer. 公众号 and private-chat misses go to the owner's own WeChat through MonashGuide, where he can use
+  「答」 and the other admin commands; ClawBot keeps only the alerts. If he is not in the group, he gets a private note.
+  / 群里答不上来的问题直接在群里 @ 提问人和 Waldo；Waldo 在群里 @ 提问人回答后自动记进知识库。公众号和私聊答不上来的，
+  由 MonashGuide 私聊发给 Waldo 的微信，在那里直接「答 编号」；ClawBot 只用来收告警。Waldo 不在群里时改为私聊通知。
+- Group replies @ the asker by their WeChat nickname (was "@同学"); a hand-typed "@马莫百科" counts as a mention.
+  / 群里回复用提问人的微信昵称 @ 对方；手打的「@马莫百科」也算 @ 机器人。
+
 ## 2026-10-02 (3)
 
 ### Added / 新增

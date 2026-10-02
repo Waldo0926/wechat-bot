@@ -102,6 +102,7 @@ never log the owner's main account in here. The image is closed-source, so it ru
 | wxbot API | `127.0.0.1:8110` (no auth; it also returns the account's database key - keep it on loopback) |
 | Our callback | `http://172.17.0.1:8112/pcwx/<WXBOT_PCWX_SECRET>` on the docker bridge; registered by the bot on start |
 | `.env` | `WXBOT_PCWX_API=http://127.0.0.1:8110`, `WXBOT_PCWX_SECRET=<random>` |
+| Owner | `WXBOT_OWNER_WXID=<owner's wxid>`: misses in a group @ him there (his reply @-ing the asker is learned); other misses are sent to his WeChat, where admin commands work |
 
 Only group messages that @ the account and private messages are handled; everything else said in a group is dropped
 unread. Replies in a group @ the asker; a forwarded question answered with 「答」 goes back to that group.
