@@ -41,3 +41,5 @@ ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this
 PCWX_API = os.environ.get("WXBOT_PCWX_API", "")
 PCWX_LISTEN = os.environ.get("WXBOT_PCWX_LISTEN", "172.17.0.1:8112")
 PCWX_SECRET = os.environ.get("WXBOT_PCWX_SECRET", "")
+# The account's display names; "@<name>" typed by hand (no real mention) also addresses the bot.
+PCWX_NAMES = [n.strip() for n in os.environ.get("WXBOT_PCWX_NAMES", "马莫百科,MonashGuide").split(",") if n.strip()]

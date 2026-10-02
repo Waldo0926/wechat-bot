@@ -82,6 +82,11 @@ def mentions(msg: dict[str, Any], me: str) -> bool:
     return bool(m and me in [w.strip() for w in m.group(1).split(",")])
 
 
+def named(text: str, names: list[str]) -> bool:
+    """A mention typed by hand ("@马莫百科 ...") carries no atuserlist; accept the account's own names."""
+    return any(f"@{n}" in text for n in names if n)
+
+
 def strip_mentions(text: str) -> str:
     return _MENTION.sub(" ", text).strip()
 
@@ -130,8 +135,10 @@ class PCWeChat:
         name = ""
         try:
             data = await self._api("GET", "/api/dbchatroom", params={"wxid": room}) or {}
-            member = data.get(wxid) or {}
-            name = str(member.get("Remark") or member.get("NickName") or "")
+            # Members are under "Members" (the README shows them at the top level). NickName, never Remark:
+            # a remark is MonashGuide's private note about the person, not something to post in a group.
+            member = (data.get("Members") or {}).get(wxid) or data.get(wxid) or {}
+            name = str(member.get("NickName") or "")
         except Exception as exc:
             log.info("pcwx: no member list for %s: %s", room[:12], exc)
         name = re.sub(r"[\s@]", "", name)[:20]
@@ -174,10 +181,11 @@ class PCWeChat:
         if not talker or talker in SKIP_TALKERS or talker.startswith("gh_") or talker.endswith("@openim"):
             return None
         if talker.endswith("@chatroom"):
-            if not self.me or not mentions(msg, self.me):
-                return None
+            at_me = bool(self.me) and (mentions(msg, self.me) or named(text, config.PCWX_NAMES))
             sender = sender_of(msg)
-            if not sender or sender == self.me:
+            # Metadata only: what was said in a group is not logged unless it was addressed to us.
+            log.info("pcwx group msg: room=%s at_me=%s sender_found=%s", talker[:8], at_me, bool(sender))
+            if not at_me or not sender or sender == self.me:
                 return None
             return user_id(talker, sender), strip_mentions(text) or "你好"
         return user_id(None, talker), text
@@ -185,12 +193,15 @@ class PCWeChat:
     async def process(self, msg: dict[str, Any]) -> None:
         found = self.question_of(msg)
         if not found:
+            log.info("pcwx skipped: type=%s sender_is_me=%s talker=%s", msg.get("Type"), msg.get("IsSender"),
+                     str(msg.get("StrTalker") or "")[:8])
             return
         mid = str(msg.get("MsgSvrID") or msg.get("localId") or "")
         if mid and self._duplicate(mid):
             return
         uid, question = found
         room, _ = parse_user(uid)
+        log.info("pcwx question from %s", "group" if room else "private chat")
         if room and self._room_busy(room):
             log.info("pcwx: %s over %d answers/min, skipping", room[:12], ROOM_LIMIT)
             return
@@ -206,6 +217,7 @@ class PCWeChat:
         except Exception:
             return web.Response(status=400)
         msgs = body.get("data") if isinstance(body, dict) else None
+        log.info("pcwx callback: %d message(s)", len(msgs) if isinstance(msgs, list) else int(isinstance(msgs, dict)))
         for msg in msgs if isinstance(msgs, list) else [msgs] if isinstance(msgs, dict) else []:
             asyncio.create_task(self._safe(msg))
         return web.json_response({"code": 200})        # answer at once; wxbot gives a callback 3 s

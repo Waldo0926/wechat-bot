@@ -63,7 +63,7 @@ def _fake_wxbot(sent, registered):
         return web.json_response({"code": 200, "data": {"status": 1, "wxid": ME}})
 
     async def chatroom(request):
-        return web.json_response({"code": 200, "data": {ASKER: {"NickName": "Waldo Wen"}}})
+        return web.json_response({"code": 200, "data": {"Members": {ASKER: {"NickName": "Waldo Wen", "Remark": "私人备注"}}}})
 
     async def send(request):
         sent.append(await request.json())
