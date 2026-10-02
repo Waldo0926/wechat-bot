@@ -70,7 +70,7 @@ def reply_xml(to: str, frm: str, content: str) -> str:
 
 
 def default_welcome() -> str:
-    return "欢迎关注马莫百科！"
+    return "欢迎关注“马莫百科”公众号！"
 
 
 LATE = "我还在查 🙏 过几秒随便发一条消息（比如「1」），就能看到答案。"

@@ -6,6 +6,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-02 (4)
 
 ### Changed / 变更
+- Article answers say "“马莫百科”公众号相关文章" (the group bot is itself called 马莫百科, so "马莫百科相关文章" read as its own).
+  / 文章类回答改称「“马莫百科”公众号相关文章」，避免和机器人自己的昵称混淆。
 - **The owner is asked where the question was asked.** With `WXBOT_OWNER_WXID` set: a group question the bot cannot answer
   @-s the asker and the owner in that group (every time); when the owner replies in the group @-ing the asker, the reply is
   learned as the answer. 公众号 and private-chat misses go to the owner's own WeChat through MonashGuide, where he can use

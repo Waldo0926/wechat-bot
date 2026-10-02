@@ -53,7 +53,7 @@ def intro() -> str:
         "· FIT2004 有期末考试吗\n"
         "· FIT2004 的先修课是什么\n"
         "· 怎么申请延期交作业\n"
-        "· 马莫百科写过的内容\n"
+        "· “马莫百科”公众号写过的内容\n"
         f"涉及官方规定的，我会附上官网链接，方便你自己核实。答不上来的我会转给 {config.OWNER_NAME} 人工回复。"
     )
 
@@ -136,7 +136,7 @@ class Brain:
         return text
 
     def _fmt_articles(self, arts: list[Match]) -> str:
-        lines = ["马莫百科相关文章："]
+        lines = ["“马莫百科”公众号相关文章："]
         for i, m in enumerate(arts, 1):
             row = self.kb.get_article(m.id)
             lines.append(f"{i}. {row['title']}\n{row['url']}")
