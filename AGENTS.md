@@ -52,6 +52,9 @@ ignores a taught Q&A that does not mention that unit.
 **iLink (ClawBot)**
 - It is the private channel of the account that scanned the QR code. Others cannot find it; it cannot join groups. That is why
   the public door is the 公众号.
+- Group chats go through a different, unofficial channel: the MonashGuide account in jwping/wxbot (`wxbot/pcwx.py`,
+  docs/OPERATIONS.md §5b). The owner chose it on 2026-10-02 knowing the ban risk; it must stay a separate small account,
+  and group messages that do not @ it must never be stored.
 - Accounts outside mainland China are served by `ilinkai.wechat.com`; its CDN returns **HTTP 524 after ~15 s** — that is an
   empty long poll (`ilink.EMPTY_POLL_STATUSES`), not an error. The update cursor (`kv.sync_buf`) only advances on success.
 - `ret/errcode -14` (or `-2` + "unknown error") = session expired → the owner must re-scan (`python -m wxbot login`). Alerts

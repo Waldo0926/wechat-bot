@@ -89,6 +89,31 @@ Tencent immediately calls the URL with a signed `GET`; the bot answers it (HTTP 
 - Unverified personal accounts cannot use the customer-service push API, so replies are passive only (≤ 5 s, ≤ 2048 bytes).
 - Changing the token needs the same value in `.env` and the backend, then `systemctl restart wechat-bot`.
 
+## 5b. MonashGuide personal account (group chats)
+
+Students @ the **MonashGuide** WeChat account (nickname 马莫百科) in group chats, or message it privately. It is a
+separate small account logged in to PC WeChat 3.9.8.25 inside the unofficial
+[jwping/wxbot](https://github.com/jwping/wxbot) Docker image, which hooks the client. **The account can be banned**;
+never log the owner's main account in here. The image is closed-source, so it runs isolated with only a loopback port.
+
+| Thing | Value |
+|---|---|
+| Container | `wxbot-wechat` (`--restart unless-stopped`, volume `wxbot-wechat-home`, 3 GB memory cap) |
+| wxbot API | `127.0.0.1:8110` (no auth; it also returns the account's database key - keep it on loopback) |
+| Our callback | `http://172.17.0.1:8112/pcwx/<WXBOT_PCWX_SECRET>` on the docker bridge; registered by the bot on start |
+| `.env` | `WXBOT_PCWX_API=http://127.0.0.1:8110`, `WXBOT_PCWX_SECRET=<random>` |
+
+Only group messages that @ the account and private messages are handled; everything else said in a group is dropped
+unread. Replies in a group @ the asker; a forwarded question answered with 「答」 goes back to that group.
+
+First run / re-login: `docker run -d --name wxbot-wechat --restart unless-stopped --security-opt seccomp=unconfined
+-p 127.0.0.1:8110:8080 -v wxbot-wechat-home:/home/wxbot --memory 3g -e WXBOT_ARGS="-w -b"
+registry.cn-shanghai.aliyuncs.com/jwping/wxbot:v1.10.1-9-3.9.8.25`, wait 3-5 min, then
+`docker logs --tail 3 wxbot-wechat` shows `Not logged in, please login http://weixin.qq.com/x/...`: turn that URL into a QR
+code (`python -c "import qrcode,sys;qrcode.make(sys.argv[1]).save('qr.png')" URL`) and scan it with MonashGuide's phone.
+It expires in a few minutes. After a container restart `-b` clicks "log in" and the phone only has to confirm.
+Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. Known risk: Tencent may refuse 3.9.8.25 ("版本太低").
+
 ## 6. Everyday administration
 
 All from the owner's ClawBot chat (list: `管理`). Typical flow: a "❓ 待答 #12" note arrives → reply

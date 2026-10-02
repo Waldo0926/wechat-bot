@@ -95,6 +95,10 @@ def _split_answer(rest: str) -> tuple[str, str | None]:
 def _short(user_id: str) -> str:
     if user_id.startswith("mp:"):
         return "公众号用户 " + user_id[3:11]
+    if user_id.startswith("pc:"):
+        body = user_id[3:]
+        return ("微信群 " + body.split("@")[0][-6:] + " 的 " + body.split("|", 1)[1][:12]) if "|" in body \
+            else "MonashGuide 私聊 " + body[:12]
     return user_id.split("@")[0][:10]
 
 

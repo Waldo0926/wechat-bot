@@ -11,7 +11,7 @@ from typing import Any
 
 import aiohttp
 
-from . import config, ilink, mp
+from . import config, ilink, mp, pcwx
 from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
@@ -106,6 +106,16 @@ async def login(png: Path, timeout_s: int = 480) -> None:
 
 # -- run ----------------------------------------------------------------------------------------------
 
+async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> None:
+    if not pc:
+        log.warning("pcwx disabled; dropped message for %s", o.to[:16])
+        return
+    try:
+        await pc.send(o.to, o.text)
+    except Exception as exc:
+        log.error("pcwx send to %s failed: %s", o.to[:16], exc)
+
+
 class Bot:
     """The iLink side: Waldo's own ClawBot chat, used as the admin console."""
 
@@ -115,6 +125,7 @@ class Bot:
         self.client = ilink.Client(http, base_url=account["base_url"], token=account["token"])
         self.brain = brain
         self.seen: dict[str, float] = {}
+        self.pc: pcwx.PCWeChat | None = None
 
     def _duplicate(self, key: str, ttl: float = DEDUP_TTL) -> bool:
         now = time.time()
@@ -129,6 +140,9 @@ class Bot:
         for o in outs:
             if o.to.startswith(mp.PREFIX):
                 self.kb.queue_outbox(o.to, o.text)
+                continue
+            if o.to.startswith(pcwx.PREFIX):
+                await deliver_pc(self.pc, o)
                 continue
             try:
                 await self.client.send_text(o.to, o.text[:3800], self.kb.context_token(o.to))
@@ -221,6 +235,8 @@ async def run() -> None:
                     await ilink_bot.client.send_text(admin, text, kb.context_token(admin))
             logging.getLogger().addHandler(AlertHandler(alert_admins, asyncio.get_running_loop()))
 
+        pc: pcwx.PCWeChat | None = None
+
         async def forward(outs: list[Out]) -> None:
             if ilink_bot:
                 await ilink_bot.deliver(outs)
@@ -228,8 +244,19 @@ async def run() -> None:
             for o in outs:
                 if o.to.startswith(mp.PREFIX):
                     kb.queue_outbox(o.to, o.text)
+                elif o.to.startswith(pcwx.PREFIX):
+                    await deliver_pc(pc, o)
                 else:
                     log.warning("no iLink login; dropped message for %s: %s", o.to[:10], o.text[:60])
+
+        pc_runner = None
+        if config.PCWX_API and config.PCWX_SECRET:
+            pc = pcwx.PCWeChat(http, kb, brain, forward)
+            if ilink_bot:
+                ilink_bot.pc = pc
+            pc_runner = await pcwx.start(pc)
+        else:
+            log.info("WXBOT_PCWX_API/SECRET not set; personal-account (group chat) channel disabled")
 
         runner = None
         if config.MP_TOKEN:
@@ -243,5 +270,6 @@ async def run() -> None:
                 log.warning("no iLink login; running the 公众号 server only (admin notifications are dropped)")
                 await asyncio.Event().wait()
         finally:
-            if runner:
-                await runner.cleanup()
+            for r in (runner, pc_runner):
+                if r:
+                    await r.cleanup()

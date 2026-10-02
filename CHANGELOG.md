@@ -3,6 +3,16 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-02 (3)
+
+### Added / 新增
+- **Group chats through the MonashGuide personal account** (`wxbot/pcwx.py`): students @ it in a WeChat group or message it
+  privately; it answers like the 公众号 and @-s the asker. Runs on the unofficial jwping/wxbot (PC WeChat in Docker) with a
+  separate account; only @-mentions and private messages are read. Forwarded questions answered with 「答」 go back to the group.
+  Owner's decision (2026-10-02), replacing the "tracking only" position of #15.
+  / 通过 MonashGuide 个人号支持微信群：同学在群里 @ 它或私聊提问，机器人回答并 @ 提问人。基于非官方的 jwping/wxbot，
+  用单独的小号；只读 @ 它的消息和私聊。转人工的问题回答后发回原群。
+
 ## 2026-10-02 (2)
 
 ### Added / 新增
