@@ -115,7 +115,7 @@ sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbo
 | Handbook 回答是英文 | `data/hub-i18n/*.ts` 缺失或过期 → `systemctl start wechat-bot-mamo.service` 并确认成功 |
 | 新发的马莫百科文章搜不到 | 等 6 小时的定时器，或 `mamo-add <链接>`；定时器只会看到已列在 Monash Hub `mamo.ts` 里的文章 |
 | "FIT… 不在 2027 Handbook" 但给了 2026 的答案 | 符合设计：默认年份已撤下这门课（[issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)） |
-| Monash Hub 挂了时问题被转给了作者 | 已知问题（[issue #9](https://github.com/Waldo0926/wechat-bot/issues/9)） |
+| Monash Hub 挂了时问题被转给了作者 | 已修复：现在只提示对方稍后再问，不转人工 |
 
 ## 8. 备份、数据保留、到期
 

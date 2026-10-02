@@ -235,3 +235,141 @@ def test_ask_falls_back_to_the_latest_year_that_lists_the_unit(monkeypatch):
 def test_ask_says_when_a_unit_is_in_no_year(monkeypatch):
     answer = _run_ask(monkeypatch, {}, "FIT9999 工作量")
     assert answer.answer_type == "unit_not_found" and "FIT9999" in answer.text
+
+
+# ---- degrees, units by name, page ordering, the Hub being down --------------------------------------
+
+COURSE_C2001 = {
+    "course_code": "C2001", "title": "计算机科学学士", "abbreviated_name": "BCompSci", "credit_points": 144,
+    "course_type": "本科（单一专业）", "faculty": "信息技术学院", "campuses": ["Clayton 校区", "马来西亚校区"],
+    "duration_years": 3, "academic_year": 2026, "not_in_year": 2027,
+    "overview": "该学位课程是为希望深入研究计算机的学生设计的。" * 10,
+    "areas_of_study": [{"code": "ALG", "title": "算法与软件", "aos_type": "本科专业方向"},
+                       {"code": "AI", "title": "人工智能", "aos_type": "本科专业方向"},
+                       {"code": "GD", "title": "游戏设计", "aos_type": "辅修"}],
+    "containers": [{"title": "A 部分。基础课程", "credit_points": 42}, {"title": "E 部分。自由选修课程", "credit_points": 48}],
+    "translation": {"machine": True, "reviewed": True, "stale": False},
+    "source_url": "https://handbook.monash.edu/2026/courses/C2001",
+}
+
+
+def test_course_card():
+    text = hub.format_course(COURSE_C2001, I18N).text
+    order = ["🎓 C2001 · 计算机科学学士（BCompSci，2026 Handbook）", "本科（单一专业）｜144 学分｜3 年｜信息技术学院",
+             "📍 校区：马来西亚校区、Clayton 校区", "不在 2027 年 Handbook 中", "📖 简介：",
+             "🧭 本科专业方向：算法与软件、人工智能", "🧭 辅修：游戏设计", "🧱 课程结构：", "· A 部分。基础课程（42 学分）",
+             "🔗 Handbook 官网：", "📘 Monash Hub：https://monashhub.secureview.tech/courses/C2001?year=2026"]
+    positions = [text.index(x) for x in order]
+    assert positions == sorted(positions)
+    assert len(text.encode()) <= hub.COURSE_BUDGET
+
+
+def test_codes_and_names():
+    assert hub.course_codes("C2001 和 s3701 有什么区别") == ["C2001", "S3701"]
+    assert hub.course_codes("FIT2004 和 2026") == []
+    cases = {"编程范式有期末考试吗": "编程范式", "算法课的先修课是什么": "算法", "计算机科学学士要修多少学分": "计算机科学学士",
+             "有机化学有考试吗": "有机化学", "Bachelor of Computer Science 有哪些专业方向": "Bachelor of Computer Science",
+             "what is the prerequisite of algorithms": "algorithms", "数据结构那门课难吗": "数据结构", "算法课有考试吗": "算法"}
+    for question, name in cases.items():
+        assert hub.name_phrase(question) == name, question
+
+
+def test_official_pages_put_malaysia_first_with_a_summary():
+    data = {"answer_type": "official_search", "blocks": [{"type": "page_list", "items": [
+        {"slug": "visa-au", "title": "延长你的停留", "applies_to": "australia", "url": "https://www.monash.edu/au",
+         "summary": "澳洲的签证说明。"},
+        {"slug": "pass-my", "title": "学生准证", "applies_to": "malaysia", "url": "https://www.monash.edu.my/pass",
+         "summary": "马来西亚学生准证续签说明。", "translation": {"machine": True}}]}],
+        "suggestions": ["学生准证怎么续签？"]}
+    text = hub.format_answer(data, I18N).text
+    assert text.index("学生准证（马来西亚校区）") < text.index("延长你的停留（澳洲校区）")
+    assert "马来西亚学生准证续签说明。" in text and "澳洲的签证说明" not in text
+    assert "📘 中文全文：https://monashhub.secureview.tech/guides/pass-my" in text
+    assert "💡 也可以问：「学生准证怎么续签？」" in text
+
+
+UNITS = [{"unit_code": "FIT2102", "title": "编程范式"}, {"unit_code": "ETC5450", "title": "高级 R 编程"}]
+ALGO = [{"unit_code": "FIT2115", "title": "数据结构及算法 1"}, {"unit_code": "FIT3155", "title": "高级数据结构与算法"}]
+
+
+def _fake_hub2(down: bool = False):
+    async def ask(request):
+        if down:
+            return web.json_response({}, status=502)
+        body = await request.json()
+        q = body["query"]
+        if q.startswith("FIT2102"):
+            return web.json_response({
+                "answer_type": "handbook_assessment", "unit_code": "FIT2102", "title": "FIT2102 · Assessment (2027 Handbook)",
+                "title_key": "answer.assessment.title", "title_params": {"code": "FIT2102", "year": 2027},
+                "blocks": [{"type": "verdict", "key": "answer.assessment.noExam", "params": {"year": 2027}}]})
+        if "退课" in q:
+            return web.json_response({"answer_type": "official_faq", "title": "怎么退选一门课？",
+                                      "blocks": [{"type": "text", "text": "在 WES 退选。"}]})
+        return web.json_response({"answer_type": "official_search", "blocks": [{"type": "page_list", "items": [
+            {"slug": "exams", "title": "期末考试", "applies_to": "all", "url": "https://www.monash.edu/exams"}]}]})
+
+    async def units(request):
+        q = request.query["q"]
+        rows = UNITS if "编程" in q else ALGO if "算法" in q else []
+        return web.json_response({"total": len(rows) if rows is not ALGO else 177, "results": rows})
+
+    async def courses(request):
+        year = int(request.query.get("year", 2027))
+        if "计算机科学学士" in request.query["q"]:
+            rows = [{"course_code": "C2001", "title": "计算机科学学士"}] if year == 2026 else \
+                [{"course_code": "B2008", "title": "商学学士与计算机科学学士", "campuses": ["Clayton 校区"]}]
+        else:
+            rows = []
+        return web.json_response({"total": len(rows), "academic_year": year, "results": rows})
+
+    async def course(request):
+        code = request.match_info["code"]
+        if code != "C2001":
+            return web.json_response({}, status=404)
+        return web.json_response(COURSE_C2001)
+    app = web.Application()
+    app.router.add_post("/ask", ask)
+    app.router.add_get("/units", units)
+    app.router.add_get("/courses", courses)
+    app.router.add_get("/courses/{code}", course)
+    return app
+
+
+def _run2(monkeypatch, question, down=False):
+    async def go():
+        async with TestServer(_fake_hub2(down)) as server:
+            monkeypatch.setattr(config, "HUB_API", f"http://127.0.0.1:{server.port}")
+            monkeypatch.setattr(hub, "_i18n", type("C", (), {"get": staticmethod(lambda: I18N)}))
+            async with aiohttp.ClientSession() as session:
+                return await hub.ask(session, question)
+    return asyncio.run(go())
+
+
+def test_unit_asked_by_name_is_answered_by_code(monkeypatch):
+    answer = _run2(monkeypatch, "编程范式有期末考试吗")
+    assert answer.strength == "strong" and answer.text.startswith("（按课程名找到：FIT2102 · 编程范式）")
+    assert "没有列出期末考试" in answer.text
+
+
+def test_ambiguous_unit_name_lists_candidates_after_pages(monkeypatch):
+    answer = _run2(monkeypatch, "算法课有考试吗")
+    assert answer.strength == "medium"
+    assert answer.text.index("期末考试") < answer.text.index("按「算法」找到 177 门课程")
+    assert "· FIT2115 数据结构及算法 1" in answer.text
+
+
+def test_policy_faq_is_not_taken_for_a_unit_name(monkeypatch):
+    answer = _run2(monkeypatch, "怎么退课")
+    assert answer.answer_type == "official_faq"
+
+
+def test_degree_by_code_and_by_name(monkeypatch):
+    assert _run2(monkeypatch, "C2001 是什么学位").answer_type == "course_overview"
+    by_name = _run2(monkeypatch, "计算机科学学士要修多少学分")          # found in the year before the default
+    assert by_name.answer_type == "course_overview" and "144 学分" in by_name.text
+    assert _run2(monkeypatch, "C9999 是什么").answer_type == "course_not_found"
+
+
+def test_hub_down_is_an_error_not_a_miss(monkeypatch):
+    assert isinstance(_run2(monkeypatch, "学生签证怎么续签", down=True), hub.HubError)

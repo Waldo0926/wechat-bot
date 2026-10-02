@@ -117,7 +117,7 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 | Handbook answers in English | `data/hub-i18n/*.ts` missing/stale → `systemctl start wechat-bot-mamo.service` and check it succeeded |
 | New 马莫百科 post not found | wait for the 6-hour timer or `mamo-add <link>`; the post must be listed in Monash Hub's `mamo.ts` for the timer to see it |
 | `FIT…` "不在 2027 Handbook" shown with a 2026 answer | intended: the unit was dropped from the default year ([issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)) |
-| A question was forwarded though Monash Hub was down | known ([issue #9](https://github.com/Waldo0926/wechat-bot/issues/9)) |
+| A question was forwarded though Monash Hub was down | fixed: the asker now gets "查询服务暂时连不上" and nothing is forwarded |
 
 ## 8. Backups, retention, end of life
 

@@ -12,6 +12,12 @@ from .kb import KB, Match
 
 GREETINGS = {"你好", "您好", "hi", "hello", "在吗", "在不在", "帮助", "help", "菜单", "你是谁", "?", "？", "嗨", "哈喽"}
 _UNIT_CODE = re.compile(r"(?<![A-Za-z])([A-Za-z]{3,4})\s?-?\s?(\d{4})(?!\d)")
+# Words that look like a unit prefix in front of a year: "Nov 2026", "Sem 2026", "Year 2027". Monash
+# Hub checks prefixes against its database; we cannot, and a false code would make answer() ignore
+# a taught Q&A ("Nov 2026 什么时候考试").
+NOT_PREFIXES = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "SEPT", "OCT", "NOV", "DEC",
+                "JUNE", "JULY", "YEAR", "TERM", "SEM", "WEEK", "DAY", "PAGE", "ROOM", "TEL", "FAX", "CODE",
+                "PIN", "WIN", "MAC", "IOS", "TOP", "FROM", "TILL", "SINCE", "INTO", "ONTO", "AND", "THE", "FOR"}
 
 
 def is_greeting(text: str) -> bool:
@@ -20,10 +26,16 @@ def is_greeting(text: str) -> bool:
 
 
 def unit_codes(text: str) -> set[str]:
-    return {f"{a.upper()}{b}" for a, b in _UNIT_CODE.findall(text)}
+    return {f"{a.upper()}{b}" for a, b in _UNIT_CODE.findall(text) if a.upper() not in NOT_PREFIXES}
+
+
+def codes_in(text: str) -> set[str]:
+    """Unit and degree codes: what a question is specifically about."""
+    return unit_codes(text) | set(hub.course_codes(text))
 
 
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
+HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
 
 
 @dataclass
@@ -123,14 +135,17 @@ class Brain:
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
         # "FIT2004 马来西亚开吗" must not be answered by a Q&A about where the Malaysia campus is.
-        codes = unit_codes(question)
-        if top and codes and not codes & unit_codes(top.phrase):
+        codes = codes_in(question)
+        if top and codes and not codes & codes_in(top.phrase):
             top = None
         if top and top.score >= config.QA_STRONG:
             self.kb.hit(top.id)
             return self._fmt_qa(top, unsure=False), "qa", f"qa#{top.id} {top.score:.2f}"
 
         h = await hub.ask(self.http, question)
+        hub_down = isinstance(h, hub.HubError)
+        if hub_down:
+            h = None
         if h and h.strength == "strong":
             return h.text, "hub", h.answer_type
 
@@ -163,6 +178,10 @@ class Brain:
             parts.append("如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。")
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
             return "\n\n".join(parts), "+".join(route), detail
+        if hub_down:
+            # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
+            # (alerts.py already tells him the Hub is down).
+            return HUB_DOWN, "hub_down", ""
         return None, "miss", ""
 
     # -- entry point ------------------------------------------------------------------------------

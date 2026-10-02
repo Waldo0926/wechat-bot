@@ -143,3 +143,28 @@ def test_welcome_then_long_answer_keeps_the_answer_whole():
     assert "https://monashhub.secureview.tech" in text and "发「你好」查看完整介绍" in text
     huge = "答" * 700
     assert mp.welcome_then(welcome, huge).startswith(huge)
+
+
+def test_a_late_answer_waits_in_the_outbox(env, monkeypatch):
+    kb, brain, server, _ = env
+    monkeypatch.setattr(mp, "REPLY_BUDGET_S", 0.05)
+    kb.queue_outbox("mp:u9", "Waldo 的回复")
+
+    async def slow(user, text, quoted=""):
+        await asyncio.sleep(0.2)
+        return [brain_mod_out(user, "迟到的答案")]
+    monkeypatch.setattr(brain, "handle", slow)
+
+    async def go(c):
+        first = content_of(await (await c.post("/mp", params=sign(), data=msg("u9", "问题", msgid="77"))).text())
+        await asyncio.sleep(0.3)
+        later = content_of(await (await c.post("/mp", params=sign(), data=msg("u9", "1", msgid="78"))).text())
+        return first, later
+    first, later = run(server, go)
+    assert first == mp.LATE
+    assert "Waldo 的回复" in later and "迟到的答案" in later and "小助手" not in later
+
+
+def brain_mod_out(to, text):
+    from wxbot.brain import Out
+    return Out(to, text)

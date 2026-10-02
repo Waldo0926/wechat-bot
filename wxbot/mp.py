@@ -73,6 +73,7 @@ def default_welcome() -> str:
     return "欢迎关注马莫百科！"
 
 
+LATE = "我还在查 🙏 过几秒随便发一条消息（比如「1」），就能看到答案。"
 SEPARATOR = "\n\n———————————\n"
 MORE = "（发「你好」查看完整介绍）"
 
@@ -122,6 +123,21 @@ class MPServer:
         if not task.cancelled() and task.exception() is None:
             self.done[key] = (time.time(), task.result())
 
+    def _deliver_late(self, key: str, user: str) -> None:
+        """The answer missed WeChat's window but is still being worked out. It may already hold
+        outbox messages (marked delivered when it took them), so the whole of it goes back into the
+        outbox for the user's next message instead of being dropped."""
+        task = self.inflight.get(key)
+        if task is None:
+            return
+
+        def done(t: asyncio.Task[str]) -> None:
+            if t.cancelled() or t.exception() is not None or not t.result():
+                return
+            self.kb.queue_outbox(user, t.result())
+            self.done[key] = (time.time(), "")     # a WeChat retry must not deliver it a second time
+        task.add_done_callback(done)
+
     def welcome(self) -> str:
         custom = self.kb.kv_get("mp_welcome")
         return f"{custom}\n\n{intro_short()}" if custom else f"{default_welcome()}\n\n{intro()}"
@@ -130,7 +146,9 @@ class MPServer:
         """first: this person has never messaged or followed since the bot took over, so they
         have not seen the 关注语 - it goes ahead of the answer."""
         if is_greeting(text):
-            return "\n\n".join(self.kb.take_outbox(user) + [self.welcome()])
+            # "1" after a 稍等 is a request for the queued answer, not for the introduction again.
+            queued = self.kb.take_outbox(user)
+            return "\n\n".join(queued) if queued else self.welcome()
         outs = await self.brain.handle(user, text)
         mine = [o.text for o in outs if o.to == user]
         others = [o for o in outs if o.to != user]
@@ -177,7 +195,8 @@ class MPServer:
             reply = await asyncio.wait_for(self._once(key, make), REPLY_BUDGET_S)
         except asyncio.TimeoutError:
             log.warning("mp: reply to %s took over %.1fs", openid[:8], REPLY_BUDGET_S)
-            reply = "我还在查，稍等几秒再发一次这个问题试试 🙏"
+            self._deliver_late(key, user)
+            reply = LATE
         except Exception:
             log.exception("mp: handling message failed")
             reply = ""

@@ -3,6 +3,35 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-02 (2)
+
+### Added / 新增
+- **Degrees**: a degree code (C2001) or name ("计算机科学学士要修多少学分") gets a degree card from `/courses` — type,
+  credit points, years, campuses (Malaysia first), majors/minors, structure, with the Handbook and Monash Hub links. A degree
+  the default year dropped is read from the year before, and the card says so.
+  / 学位：问学位代码或学位名，回复学位卡片（学分、年限、校区、专业方向、辅修、课程结构，附官网和 Monash Hub 链接）。
+- **Units by name** (#7): "编程范式有期末考试吗" finds FIT2102 by title and answers as if the code was given; an ambiguous
+  name ("算法课") lists the matching units and asks for the code.
+  / 按课名找课：能直接按课名回答；课名有歧义时列出候选课程，请对方回复课程代码。
+- Official page lists put Monash Malaysia and all-campus pages before Australia-only ones, show the top page's summary and its
+  Chinese full text on Monash Hub, and offer the Hub's related questions.
+  / 官方页面列表把马来西亚校区和全校通用的页面排在澳洲专用页面前面，第一条附中文摘要和 Monash Hub 中文全文链接，并给出相关问题。
+
+### Fixed / 修复
+- A question about learning outcomes (`handbook_outcomes`) was treated as unanswered and forwarded to the owner.
+  / 问学习目标时被当成答不上来、转了人工。
+- Monash Hub being down no longer forwards questions to the owner (#9); the asker is told to try again in a few minutes.
+  / Monash Hub 暂时连不上时不再转人工，只提示稍后再问。
+- All Hub calls for one question share a 3.4 s budget, so a 公众号 reply is not cut off at WeChat's 5 s.
+  / 一个问题的所有 Hub 请求共用 3.4 秒总时限，公众号不再超时。
+- A 公众号 answer that took longer than 4 s was lost, together with any queued reply from the owner; it now waits in the
+  outbox and is shown when the user sends anything (e.g. "1").
+  / 公众号超过 4 秒才算完的答案（连同排队的人工回复）会丢；现在放进待发，用户随便发一条就能看到。
+- "Nov 2026" / "Sem 2026" are no longer read as unit codes (which made the bot skip a taught Q&A).
+  / "Nov 2026"、"Sem 2026" 不再被当成课程代码。
+- The ClawBot admin chat no longer drops a repeated message for 5 minutes (only for 15 s, against redelivery).
+  / ClawBot 管理后台重复发同一句话不再被吞 5 分钟（只在 15 秒内去重）。
+
 ## 2026-10-02
 
 ### Changed / 变更

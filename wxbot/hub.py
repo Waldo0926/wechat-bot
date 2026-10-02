@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
+import jieba
 
 from . import config
 from .hub_i18n import Cached, HubI18n
@@ -29,12 +31,22 @@ STRENGTH = {
     "handbook_offering": "strong",
     "handbook_workload": "strong",
     "handbook_overview": "strong",
+    "handbook_outcomes": "strong",
     "subjective": "strong",
     "official_faq": "medium",
     "official_search": "weak",
 }
 MAX_TEXT = 300
 MAX_ROWS = 6
+# The bot's readers are Monash Malaysia students (马莫百科): pages for their campus, then pages
+# for every campus, then the rest; Australia-only pages last.
+CAMPUS_RANK = {"malaysia": 0, "all": 1, "australia": 3}
+
+
+@dataclass
+class HubError:
+    """Monash Hub could not be asked (down, deploying, timed out) - not the same as "no answer"."""
+    reason: str
 
 # Monash Hub's wording for what a translation is (TranslationNotice.vue), shortened for a chat.
 TRANSLATION_LABEL = {"machine": "translation.label.machine", "mixed": "translation.label.mixed",
@@ -164,17 +176,27 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
         items = []
         for b in data.get("blocks") or []:
             if b.get("type") == "page_list":
-                items = (b.get("items") or [])[:3]
+                items = b.get("items") or []
+        # sorted() is stable, so the Hub's relevance order holds within each campus group.
+        items = sorted(items, key=lambda p: CAMPUS_RANK.get(p.get("applies_to") or "", 2))[:3]
         if not items:
             return None
-        lines.append("Monash Hub 里找到这些可能相关的官方页面：")
+        lines.append("Monash Hub 里找到这些相关的官方页面：")
         machine = None
         for n, p in enumerate(items, 1):
-            where = "（澳洲校区）" if p.get("applies_to") == "australia" else ""
-            lines.append(f"{n}. {p.get('title')}{where}\n{p.get('url')}")
+            where = {"australia": "（澳洲校区）", "malaysia": "（马来西亚校区）"}.get(p.get("applies_to") or "", "")
+            lines.append(f"{n}. {p.get('title')}{where}")
+            if n == 1 and _zh(p.get("summary")):
+                # The page's own summary (the Hub's translation of it), so the top hit says something
+                # before anyone taps; the full page in Chinese is on Monash Hub.
+                lines.append("   " + _brief(p["summary"], 90))
+                if p.get("slug"):
+                    lines.append(f"   📘 中文全文：{config.HUB_SITE}/guides/{p['slug']}")
+            lines.append(f"   🔗 {p.get('url')}")
             machine = machine or p.get("translation")
         if machine:
-            lines.append("ℹ️ 页面标题为翻译，点链接看官网英文原文。")
+            lines.append("ℹ️ 标题和摘要为翻译，以官网英文原文为准。")
+        lines.extend(_suggestions(data))
         return HubAnswer(strength, "\n".join(lines), atype)
 
     title = i18n.say(data.get("title_key"), data.get("title"), data.get("title_params"))
@@ -197,7 +219,15 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
             lines.append(f"🔗 {label}：{s['url']}")
     if data.get("unit_code"):
         lines.append(f"📘 Monash Hub：{config.HUB_SITE}/units/{data['unit_code']}")
+    if atype == "official_faq":
+        lines.extend(_suggestions(data))
     return HubAnswer(strength, "\n".join(lines), atype)
+
+
+def _suggestions(data: dict[str, Any]) -> list[str]:
+    """The Hub's related curated questions - phrased so that sending one back gets its answer."""
+    asks = [s for s in data.get("suggestions") or [] if isinstance(s, str) and _zh(s)][:2]
+    return ["💡 也可以问：" + "　".join(f"「{s}」" for s in asks)] if asks else []
 
 
 OVERVIEW_BUDGET = 1500      # bytes; a 订阅号 reply is capped at 2048 and may carry a welcome as well
@@ -312,45 +342,332 @@ def not_found_answer(code: str) -> HubAnswer:
                      f"或者到 Monash Hub 按课程名称搜索：\n📘 {config.HUB_SITE}/units", "unit_not_found")
 
 
-async def _call(session: aiohttp.ClientSession, method: str, path: str, timeout: float, **kw: Any
+# -- degrees (courses, in Monash's words) ------------------------------------------------------------
+
+# Monash course codes are one faculty letter and four digits (C2001, B2000, S3701). Not the unit
+# pattern: that needs three or four letters.
+_COURSE_CODE = re.compile(r"(?<![A-Za-z0-9])([ABCDEFLMPSabcdeflmps])([0-9]{4})(?![A-Za-z0-9])")
+COURSE_BUDGET = 1500
+
+
+def course_codes(text: str) -> list[str]:
+    seen: list[str] = []
+    for letter, digits in _COURSE_CODE.findall(text or ""):
+        code = f"{letter.upper()}{digits}"
+        if code not in seen:
+            seen.append(code)
+    return seen
+
+
+def _campus_order(campuses: list[str]) -> list[str]:
+    return sorted(campuses, key=lambda c: (not c.startswith("马来西亚") and not c.startswith("Malaysia"), c))
+
+
+def course_year_notice(code: str, missing: int | None, year: int | None) -> str | None:
+    if not (missing and year and missing != year):
+        return None
+    return (f"ℹ️ {code} 不在 {missing} 年 Handbook 中（可能停招或改了代码），以下是 {year} 年 Handbook 的内容；"
+            f"申请或转学位前请向学院确认。")
+
+
+def format_course(course: dict[str, Any], i18n: HubI18n | None = None) -> HubAnswer:
+    """What a student asking about a degree wants first: what it is, how long and how many credit
+    points, where it is taught, its majors/minors and how the structure splits up - with links."""
+    i18n = i18n or _i18n.get()
+    code, year = course.get("course_code"), course.get("academic_year")
+    missing = course.get("not_in_year")
+    link_year = f"?year={year}" if missing else ""
+    tail = []
+    if course.get("source_url"):
+        tail.append(f"🔗 Handbook 官网：{course['source_url']}")
+    tail.append(f"📘 Monash Hub：{config.HUB_SITE}/courses/{code}{link_year}")
+
+    def build(overview_n: int, parts_n: int) -> str:
+        abbr = course.get("abbreviated_name")
+        lines = [f"🎓 {code} · {course.get('title') or ''}（{abbr + '，' if abbr else ''}{year} Handbook）"]
+        meta = [course.get("course_type") or "",
+                f"{course['credit_points']} 学分" if course.get("credit_points") else "",
+                f"{course['duration_years']:g} 年" if isinstance(course.get("duration_years"), (int, float)) else "",
+                course.get("faculty") or ""]
+        lines.append("｜".join(m for m in meta if m))
+        if course.get("campuses"):
+            lines.append("📍 校区：" + "、".join(_campus_order(list(course["campuses"]))))
+        notice = course_year_notice(code, missing, year)
+        if notice:
+            lines.append(notice)
+        if overview_n and _zh(course.get("overview")):
+            lines.append("📖 简介：" + _brief(course["overview"], overview_n))
+        majors: dict[str, list[str]] = {}
+        for a in course.get("areas_of_study") or []:
+            kind = a.get("aos_type") or "专业方向"
+            if a.get("title") and a["title"] not in majors.setdefault(kind, []):
+                majors[kind].append(a["title"])
+        for kind, titles in majors.items():
+            lines.append(f"🧭 {kind}：" + "、".join(titles[:8]) + ("等" if len(titles) > 8 else ""))
+        parts = [c for c in course.get("containers") or [] if c.get("title")]
+        if parts and parts_n:
+            lines.append("🧱 课程结构：")
+            for c in parts[:parts_n]:
+                cp = f"（{c['credit_points']} 学分）" if c.get("credit_points") else ""
+                lines.append(f"· {_brief(c['title'], 30)}{cp}")
+            if len(parts) > parts_n:
+                lines.append(f"· …共 {len(parts)} 部分，全部见下方链接")
+        note = _translation_note(i18n, course.get("translation"))
+        if note:
+            lines.append(note)
+        return "\n".join(lines + tail)
+
+    for overview_n, parts_n in ((150, 6), (110, 5), (80, 4), (60, 3), (0, 3), (0, 0)):
+        text = build(overview_n, parts_n)
+        if len(text.encode()) <= COURSE_BUDGET:
+            break
+    return HubAnswer("strong", text, "course_overview")
+
+
+def course_not_found(code: str) -> HubAnswer:
+    return HubAnswer("strong", f"没有在已收录的各年 Handbook 里找到学位 {code}。请检查代码是否写对，"
+                     f"或者到 Monash Hub 按学位名称搜索：\n📘 {config.HUB_SITE}/courses", "course_not_found")
+
+
+# -- finding a unit or degree by its name ------------------------------------------------------------
+
+# What a question says *about* the unit or degree, as opposed to its name. Dropping these jieba
+# tokens leaves the name: "编程范式有期末考试吗" -> 编程范式, "计算机科学学士要修多少学分" -> 计算机科学学士.
+# Token-level, so a name that merely contains one of them (有机化学, 目的) stays whole.
+_ASKING = set("""
+有没有 有吗 是不是 是什么 是啥 什么 怎么样 怎么 如何 哪些 哪个 哪几个 多少 几个 几年 读几年 要读 要修 需要 可以 能不能
+期末考试 期末 考试 考核 考不考 作业 占比 分数 先修课 先修 前置课 前置 预修 要求 条件 学分 开课 开不开 哪个 学期
+学什么 讲什么 学 讲 内容 介绍 难不难 难吗 难 好过吗 好过 工作量 课程代码 代码 专业方向 方向 主修 辅修 校区 学位
+马来西亚 马校 大马 澳洲 课程 这门课 那门课 这门 那门 一门 门 课 的 吗 呢 啊 呀 吧 了 有 是 在 不 要 修 开 读 几 个
+请问 想问 问下 一下 我 你 这个 那个 哪 啥 还 都 么 能 会
+workload exam exams final assessment assessments prerequisite prerequisites prereq prereqs credit credits points
+what which is are the does do have has about unit units course courses degree how many much any
+""".split())
+_EDGE = {"of", "in", "for", "and", "&", "-", "·"}
+# Asking-phrases jieba cuts across ("先修课" -> 先 / 修课), taken out before it sees them.
+_GLUED = re.compile("先修课|先修|前置课|预修课|预修|期末考试|有没有|是什么|是不是|难不难|考不考|开不开|多少学分|几学分|专业方向")
+_PUNCT = re.compile(r"[,，。.!！?？:：;；、“”\"'‘’()（）\[\]【】/|~～]+")
+_CJK_CHAR = re.compile(r"[\u4e00-\u9fff]")
+
+UNIT_CUES = ("课", "考试", "期末", "考核", "先修", "前置", "学分", "开课", "学什么", "难不难", "难吗", "工作量",
+             "exam", "assessment", "prereq", "unit", "workload")
+DEGREE_CUES = ("学士", "硕士", "博士", "学位", "bachelor", "master", "degree", "diploma", "文凭")
+
+
+def name_phrase(question: str) -> str | None:
+    """The longest run of the question that is not asking-words: the likely unit/degree name."""
+    chunks: list[list[str]] = [[]]
+    for tok in jieba.lcut(_GLUED.sub("|", question or "")):
+        if not tok.strip():
+            chunks[-1].append(" ")
+        elif tok.strip().lower() in _ASKING or _PUNCT.fullmatch(tok.strip()):
+            chunks.append([])
+        else:
+            chunks[-1].append(tok.strip())
+    names = []
+    for c in chunks:
+        words = "".join(c).split()
+        while words and words[0].lower() in _EDGE:
+            words.pop(0)
+        while words and words[-1].lower() in _EDGE:
+            words.pop()
+        name = " ".join(words)
+        # jieba glues particles onto the name ("算法课有考试" -> 算法 / 课有); 算法课, 实习课: the name is before 课.
+        while len(name) > 2 and name[-1] in "有的是吗呢了啊呀吧课":
+            name = name[:-1]
+        if len(name) >= (2 if _CJK_CHAR.search(name) else 4):
+            names.append(name)
+    return max(names, key=len) if names else None
+
+
+def has_cue(question: str, cues: tuple[str, ...]) -> bool:
+    low = question.lower()
+    return any(c in low for c in cues)
+
+
+def _norm(s: str | None) -> str:
+    return re.sub(r"[\s（）()·\-]", "", (s or "").lower())
+
+
+def pick(results: list[dict[str, Any]], phrase: str, title_key: str = "title") -> dict[str, Any] | None:
+    """The one result the phrase clearly names: an exact title, or the only result and its title starts
+    with the phrase. Not just "the only result": 计算机科学学士 alone finds 商学学士与计算机科学学士."""
+    exact = [r for r in results if _norm(r.get(title_key)) == _norm(phrase)]
+    if len(exact) == 1:
+        return exact[0]
+    if len(results) == 1 and _norm(results[0].get(title_key)).startswith(_norm(phrase)):
+        return results[0]
+    return None
+
+
+def unit_candidates(results: list[dict[str, Any]], total: int, phrase: str) -> HubAnswer:
+    lines = [f"按「{phrase}」找到这些课程：" if total <= 5 else f"按「{phrase}」找到 {total} 门课程，最相关的几门："]
+    for r in results[:5]:
+        lines.append(f"· {r['unit_code']} {r.get('title') or ''}")
+    lines.append("回复课程代码加问题，比如「" + results[0]["unit_code"] + " 有期末考试吗」。")
+    lines.append(f"📘 更多：{config.HUB_SITE}/units")
+    return HubAnswer("medium", "\n".join(lines), "unit_candidates")
+
+
+def course_candidates(results: list[dict[str, Any]], total: int, phrase: str) -> HubAnswer:
+    lines = [f"按「{phrase}」找到这些学位：" if total <= 5 else f"按「{phrase}」找到 {total} 个学位，最相关的几个："]
+    for r in results[:5]:
+        where = "、".join(_campus_order(list(r.get("campuses") or [])))
+        lines.append(f"· {r['course_code']} {r.get('title') or ''}" + (f"（{where}）" if where else ""))
+    lines.append("回复学位代码（比如「" + results[0]["course_code"] + "」）看学分、专业方向和课程结构。")
+    lines.append(f"📘 更多：{config.HUB_SITE}/courses")
+    return HubAnswer("medium", "\n".join(lines), "course_candidates")
+
+
+# -- talking to Monash Hub ---------------------------------------------------------------------------
+
+class _Budget:
+    """WeChat waits 5 s for a 公众号 reply, and one question can take several Hub calls; every call
+    gets what is left of one overall budget instead of its own 2.5 s."""
+
+    def __init__(self, seconds: float, per_call: float):
+        self.end = time.monotonic() + seconds
+        self.per_call = per_call
+
+    def left(self) -> float:
+        return min(self.per_call, self.end - time.monotonic())
+
+
+async def _call(session: aiohttp.ClientSession, method: str, path: str, budget: _Budget | float, **kw: Any
                 ) -> tuple[int, Any]:
-    """(HTTP status, JSON body); (0, None) when the hub cannot be reached."""
+    """(HTTP status, JSON body); (0, None) when the hub cannot be reached in time."""
+    timeout = budget.left() if isinstance(budget, _Budget) else budget
+    if timeout < 0.2:
+        return 0, None
     try:
         async with session.request(method, f"{config.HUB_API}{path}", timeout=aiohttp.ClientTimeout(total=timeout),
                                    **kw) as resp:
             body = await resp.json() if resp.status == 200 else None
             return resp.status, body
     except Exception as exc:
-        log.warning("hub %s %s failed: %s", method, path, exc)
+        log.warning("hub %s %s failed: %s", method, path, exc or type(exc).__name__)
         return 0, None
 
 
-async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.5) -> HubAnswer | None:
-    """Monash Hub's answer, in Chinese. Two things /ask does not do for us, done here:
+def _down(status: int) -> bool:
+    return status == 0 or status >= 500
+
+
+async def ask_course(session: aiohttp.ClientSession, code: str, budget: _Budget | float = 2.5
+                     ) -> HubAnswer | HubError:
+    status, course = await _call(session, "GET", f"/courses/{code}", budget, params={"locale": "zh"})
+    if status == 404:
+        return course_not_found(code)
+    if not course:
+        return HubError(f"/courses/{code} {status}")
+    return format_course(course)
+
+
+async def find_unit(session: aiohttp.ClientSession, question: str, budget: _Budget | float
+                    ) -> tuple[dict[str, Any] | None, HubAnswer | None]:
+    """(the unit the question names, or None; a candidate list when the name is ambiguous)."""
+    phrase = name_phrase(question)
+    if not phrase:
+        return None, None
+    status, found = await _call(session, "GET", "/units", budget, params={"q": phrase, "locale": "zh", "limit": 8})
+    results = (found or {}).get("results") or []
+    if not results:
+        return None, None
+    chosen = pick(results, phrase)
+    if chosen:
+        return chosen, None
+    # Only a list of units whose titles carry the words: "考试时间表" and "选课" are not unit names,
+    # and the Hub's full-text matches for them are noise under the official pages.
+    if _norm(phrase) not in _norm(results[0].get("title")):
+        return None, None
+    return None, unit_candidates(results, found.get("total") or len(results), phrase)
+
+
+async def find_course(session: aiohttp.ClientSession, question: str, budget: _Budget | float
+                      ) -> HubAnswer | None:
+    phrase = name_phrase(question)
+    if not phrase:
+        return None
+    status, found = await _call(session, "GET", "/courses", budget, params={"q": phrase, "locale": "zh", "limit": 8})
+    results = (found or {}).get("results") or []
+    chosen = pick(results, phrase) if results else None
+    if not chosen and found and found.get("academic_year"):
+        # The default year can drop a degree that is still being taught out (C2001 is not in 2027).
+        status, older = await _call(session, "GET", "/courses", budget,
+                                    params={"q": phrase, "locale": "zh", "limit": 8,
+                                            "year": int(found["academic_year"]) - 1})
+        chosen = pick((older or {}).get("results") or [], phrase)
+    if chosen:
+        answer = await ask_course(session, chosen["course_code"], budget)
+        return answer if isinstance(answer, HubAnswer) else None
+    if results:
+        return course_candidates(results, found.get("total") or len(results), phrase)
+    return None
+
+
+async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.5, budget_s: float = 3.4
+              ) -> HubAnswer | HubError | None:
+    """Monash Hub's answer, in Chinese, or HubError when the Hub could not be reached. On top of /ask:
+    - a degree code (C2001) or a degree name ("计算机科学学士") gets the degree card from /courses;
     - an answer that is only a link ("FIT2102学什么") becomes the unit's summary, outcomes and assessment;
     - when the default Handbook year has dropped the unit (FIT2004 is gone from 2027), read the latest
-      year that lists it, and say so."""
+      year that lists it, and say so;
+    - a unit asked about by name ("编程范式有考试吗") is found by title and asked about by code."""
+    budget = _Budget(budget_s, timeout)
+    unit_like = bool(re.search(r"(?<![A-Za-z0-9])[A-Za-z]{3,4}\s?-?\s?[0-9]{4}(?![A-Za-z0-9])", question))
+    courses = [] if unit_like else course_codes(question)
+    if courses:
+        return await ask_course(session, courses[0], budget)
+
+    answer = await _ask(session, question, budget)
+    if isinstance(answer, HubError) or unit_like:
+        return answer
+    if answer and answer.strength == "strong":
+        return answer
+    if answer and answer.answer_type == "official_faq":
+        return answer       # a curated answer to a policy question; the words were not a name
+
+    found: HubAnswer | None = None
+    if has_cue(question, DEGREE_CUES):
+        found = await find_course(session, question, budget)
+    elif has_cue(question, UNIT_CUES):
+        unit, found = await find_unit(session, question, budget)
+        if unit:
+            by_code = await _ask(session, f"{unit['unit_code']} {question}", budget)
+            if isinstance(by_code, HubAnswer) and by_code.strength == "strong":
+                by_code.text = f"（按课程名找到：{unit['unit_code']} · {unit.get('title') or ''}）\n" + by_code.text
+                return by_code
+    if found and found.strength == "strong":
+        return found
+    if found and answer:
+        # A list of candidate units/degrees, after the official pages the words also matched.
+        return HubAnswer("medium", answer.text + "\n\n" + found.text, f"{answer.answer_type}+{found.answer_type}")
+    return found or answer
+
+
+async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -> HubAnswer | HubError | None:
     payload = {"query": question[:500]}
-    status, data = await _call(session, "POST", "/ask", timeout, params={"locale": "zh"}, json=payload)
+    status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"}, json=payload)
     if not data:
-        return None
+        return HubError(f"/ask {status}") if _down(status) else None
     code, missing, year = data.get("unit_code"), None, None
 
     if data.get("answer_type") == "unit_not_found" and code:
-        status, unit = await _call(session, "GET", f"/units/{code}", timeout, params={"locale": "zh"})
+        status, unit = await _call(session, "GET", f"/units/{code}", budget, params={"locale": "zh"})
         if status == 404:
             return not_found_answer(code)
         if not unit:
-            return None
+            return HubError(f"/units/{code} {status}")
         missing, year = unit.get("not_in_year") or (data.get("title_params") or {}).get("year"), unit.get("academic_year")
-        status, data = await _call(session, "POST", "/ask", timeout, params={"locale": "zh"},
+        status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"},
                                    json={**payload, "year": year})
         if not data:
-            return None
+            return HubError(f"/ask {status}")
 
-    if data.get("answer_type") == "handbook_overview" and code:
+    if data.get("answer_type") in ("handbook_overview", "handbook_outcomes") and code:
+        # Outcomes come back in English from /ask; the unit page has the site's Chinese for them.
         params = {"locale": "zh", **({"year": year} if year else {})}
-        status, unit = await _call(session, "GET", f"/units/{code}", timeout, params=params)
+        status, unit = await _call(session, "GET", f"/units/{code}", budget, params=params)
         if unit:
             return format_overview(unit, missing_year=missing)
 
@@ -360,7 +677,7 @@ async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.
         answer_year = (data.get("title_params") or {}).get("year") or year
         if english:
             params = {"locale": "zh", **({"year": answer_year} if answer_year else {})}
-            status, unit = await _call(session, "GET", f"/units/{code}", timeout, params=params)
+            status, unit = await _call(session, "GET", f"/units/{code}", budget, params=params)
             if unit and _zh(unit.get("workload_requirements")):
                 english[0]["text"] = unit["workload_requirements"]
 
