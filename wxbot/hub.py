@@ -144,7 +144,15 @@ def _translation_note(i18n: HubI18n, tr: dict[str, Any] | None) -> str | None:
     return note
 
 
-def format_answer(data: dict[str, Any], i18n: HubI18n | None = None) -> HubAnswer | None:
+def year_notice(code: str, missing: int | None, year: int | None) -> str | None:
+    """When the default Handbook dropped a unit and we read an earlier one (the site says the same)."""
+    if not (missing and year and missing != year):
+        return None
+    return (f"ℹ️ {code} 不在 {missing} 年 Handbook 中（可能已改课程代码或撤课），以下是 {year} 年 Handbook 的内容；"
+            f"规划明年选课前请向学院确认。")
+
+
+def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str | None = None) -> HubAnswer | None:
     i18n = i18n or _i18n.get()
     atype = data.get("answer_type") or ""
     strength = STRENGTH.get(atype)
@@ -171,6 +179,8 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None) -> HubAnswe
 
     title = i18n.say(data.get("title_key"), data.get("title"), data.get("title_params"))
     lines.append(f"最接近的官方说明：{title}" if atype == "official_faq" else title)
+    if notice:
+        lines.append(notice)
     lines.extend(_blocks(i18n, data.get("blocks") or [], handbook=bool(data.get("unit_code"))))
     caveat = i18n.say(data.get("caveat_key"), data.get("caveat"))
     if caveat:
@@ -190,15 +200,168 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None) -> HubAnswe
     return HubAnswer(strength, "\n".join(lines), atype)
 
 
-async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 3.0) -> HubAnswer | None:
-    try:
-        async with session.post(f"{config.HUB_API}/ask", params={"locale": "zh"}, json={"query": question[:500]},
-                                timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
-            if resp.status != 200:
-                log.warning("hub /ask HTTP %s", resp.status)
-                return None
-            data = await resp.json()
-    except Exception as exc:
-        log.warning("hub /ask failed: %s", exc)
+OVERVIEW_BUDGET = 1500      # bytes; a 订阅号 reply is capped at 2048 and may carry a welcome as well
+# (overview chars, learning-outcome chars, outcomes shown) - tried in order until the reply fits.
+PROFILES = [(170, 60, 4), (130, 46, 4), (100, 36, 4), (80, 28, 3), (60, 24, 3)]
+
+
+def _brief(text: str, n: int) -> str:
+    """At most n characters, ending on a sentence when there is one."""
+    text = " ".join((text or "").split())
+    if len(text) <= n:
+        return text
+    cut = text[:n]
+    end = max(cut.rfind("。"), cut.rfind("；"), cut.rfind("."))
+    return cut[: end + 1] if end >= n // 2 else cut.rstrip("，、 ") + "…"
+
+
+def _zh(text: str | None) -> bool:
+    return bool(text and _CJK.search(text))
+
+
+def _requisite_lines(i18n: HubI18n, unit: dict[str, Any]) -> list[str]:
+    out = []
+    for r in unit.get("requisites") or []:
+        codes = [str(i.get("code")) for i in r.get("items") or [] if isinstance(i, dict) and i.get("code")]
+        kind = i18n.term("requisiteType", r.get("requisite_type") or "") or "要求"
+        if codes:
+            out.append(f"{kind}：" + f" {i18n.term('connector', r.get('connector') or 'AND')} ".join(codes))
+        elif _zh(r.get("description")):
+            out.append(f"{kind}：" + _brief(r["description"], 60))
+    return out
+
+
+def _offering_line(i18n: HubI18n, unit: dict[str, Any]) -> str | None:
+    by_campus: dict[str, list[str]] = {}
+    for o in unit.get("offerings") or []:
+        campus = o.get("campus")
+        if campus:
+            by_campus.setdefault(campus, [])
+            if o.get("teaching_period") and o["teaching_period"] not in by_campus[campus]:
+                by_campus[campus].append(o["teaching_period"])
+    if not by_campus:
         return None
-    return format_answer(data)
+    # The reader is a Monash Malaysia student: their campus first.
+    order = sorted(by_campus, key=lambda c: (not c.startswith("马来西亚") and not c.startswith("Malaysia"), c))
+    return "📍 开课：" + "；".join(f"{c}（{'、'.join(by_campus[c])}）" if by_campus[c] else c for c in order[:3])
+
+
+def format_overview(unit: dict[str, Any], i18n: HubI18n | None = None, missing_year: int | None = None) -> HubAnswer:
+    """What a student means by "FIT2102 学什么": the unit's summary, learning outcomes and assessment,
+    from /units/{code}. The Chinese is the site's own (machine translated, partly reviewed - and it
+    says so); text with no Chinese is not pasted, the Handbook link is the way to the original."""
+    i18n = i18n or _i18n.get()
+    code, year = unit.get("unit_code"), unit.get("academic_year")
+    link_year = f"?year={year}" if missing_year else ""
+    tail = []
+    if unit.get("source_url"):
+        tail.append(f"🔗 Handbook 官网：{unit['source_url']}")
+    tail.append(f"📘 Monash Hub：{config.HUB_SITE}/units/{code}{link_year}")
+
+    def build(profile: tuple[int, int, int], extras: bool) -> str:
+        ov_n, out_n, out_k = profile
+        lines = [f"{code} · {unit.get('title') or ''}（{year} Handbook）"]
+        meta = [f"{unit['credit_points']} 学分" if unit.get("credit_points") else "", unit.get("level") or "",
+                unit.get("faculty") or unit.get("school") or ""]
+        lines.append("｜".join(m for m in meta if m))
+        notice = year_notice(code, missing_year, year)
+        if notice:
+            lines.append(notice)
+        if _zh(unit.get("overview")):
+            lines.append("📖 课程简介：" + _brief(unit["overview"], ov_n))
+        outcomes = [o for o in unit.get("learning_outcomes") or [] if _zh(o.get("description"))]
+        if outcomes:
+            lines.append("🎯 学习目标：")
+            lines.extend(f"{n}. {_brief(o['description'], out_n)}" for n, o in enumerate(outcomes[:out_k], 1))
+            if len(outcomes) > out_k:
+                lines.append(f"…共 {len(outcomes)} 条，全文见官网")
+        elif unit.get("learning_outcomes") or unit.get("overview"):
+            lines.append("📖 简介和学习目标暂无中文，英文原文见官网链接")
+        assessments = unit.get("assessments") or []
+        if assessments:
+            exam = {True: "含考试", False: "Handbook 未列期末考试"}.get(unit.get("has_exam"), "")
+            lines.append(f"📝 考核方式（{exam}）：" if exam else "📝 考核方式：")
+            for a in assessments[:6]:
+                weight = f"{a['weight']}%" if a.get("weight") not in (None, "") else ""
+                hurdle = i18n.term("hurdle", a.get("hurdle")) if a.get("hurdle") else ""
+                kind = i18n.term("assessmentType", a.get("type")) if a.get("type") else ""
+                cells = [_brief(str(a.get("name") or "").strip(), 36), kind, weight + (f"（{hurdle}）" if hurdle else "")]
+                lines.append("· " + "｜".join(c for c in cells if c))
+        if extras:
+            offering = _offering_line(i18n, unit)
+            if offering:
+                lines.append(offering)
+            lines.extend(_requisite_lines(i18n, unit))
+        note = _translation_note(i18n, unit.get("translation"))
+        if note and (_zh(unit.get("overview")) or outcomes):
+            lines.append(note)
+        return "\n".join(lines + tail)
+
+    text = build(PROFILES[0], True)
+    for profile in PROFILES:
+        text = build(profile, True)
+        if len(text.encode()) <= OVERVIEW_BUDGET:
+            break
+    else:
+        text = build(PROFILES[-1], False)
+    return HubAnswer("strong", text, "handbook_overview")
+
+
+def not_found_answer(code: str) -> HubAnswer:
+    return HubAnswer("strong", f"没有在已收录的各年 Handbook 里找到 {code}。请检查课程代码是否写对，"
+                     f"或者到 Monash Hub 按课程名称搜索：\n📘 {config.HUB_SITE}/units", "unit_not_found")
+
+
+async def _call(session: aiohttp.ClientSession, method: str, path: str, timeout: float, **kw: Any
+                ) -> tuple[int, Any]:
+    """(HTTP status, JSON body); (0, None) when the hub cannot be reached."""
+    try:
+        async with session.request(method, f"{config.HUB_API}{path}", timeout=aiohttp.ClientTimeout(total=timeout),
+                                   **kw) as resp:
+            body = await resp.json() if resp.status == 200 else None
+            return resp.status, body
+    except Exception as exc:
+        log.warning("hub %s %s failed: %s", method, path, exc)
+        return 0, None
+
+
+async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.5) -> HubAnswer | None:
+    """Monash Hub's answer, in Chinese. Two things /ask does not do for us, done here:
+    - an answer that is only a link ("FIT2102学什么") becomes the unit's summary, outcomes and assessment;
+    - when the default Handbook year has dropped the unit (FIT2004 is gone from 2027), read the latest
+      year that lists it, and say so."""
+    payload = {"query": question[:500]}
+    status, data = await _call(session, "POST", "/ask", timeout, params={"locale": "zh"}, json=payload)
+    if not data:
+        return None
+    code, missing, year = data.get("unit_code"), None, None
+
+    if data.get("answer_type") == "unit_not_found" and code:
+        status, unit = await _call(session, "GET", f"/units/{code}", timeout, params={"locale": "zh"})
+        if status == 404:
+            return not_found_answer(code)
+        if not unit:
+            return None
+        missing, year = unit.get("not_in_year") or (data.get("title_params") or {}).get("year"), unit.get("academic_year")
+        status, data = await _call(session, "POST", "/ask", timeout, params={"locale": "zh"},
+                                   json={**payload, "year": year})
+        if not data:
+            return None
+
+    if data.get("answer_type") == "handbook_overview" and code:
+        params = {"locale": "zh", **({"year": year} if year else {})}
+        status, unit = await _call(session, "GET", f"/units/{code}", timeout, params=params)
+        if unit:
+            return format_overview(unit, missing_year=missing)
+
+    if data.get("answer_type") == "handbook_workload" and code:
+        # /ask leaves the workload paragraph in English; the unit detail has the site's Chinese for it.
+        english = [b for b in data.get("blocks") or [] if b.get("type") == "text" and not _zh(b.get("text"))]
+        answer_year = (data.get("title_params") or {}).get("year") or year
+        if english:
+            params = {"locale": "zh", **({"year": answer_year} if answer_year else {})}
+            status, unit = await _call(session, "GET", f"/units/{code}", timeout, params=params)
+            if unit and _zh(unit.get("workload_requirements")):
+                english[0]["text"] = unit["workload_requirements"]
+
+    return format_answer(data, notice=year_notice(code or "", missing, year))

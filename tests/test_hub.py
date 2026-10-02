@@ -23,6 +23,7 @@ const zh: Messages = {
     '这不等于保证一定没有考试。',
   'answer.assessment.caption': '共 {count} 项，合计 {total}%',
   'answer.workload.requirements': '工作量要求',
+  'answer.workload.title': '{code} · 工作量（{year} Handbook）',
   'answer.caveat.moodle': '请以 Moodle 为准。',
   'translation.label.mixed': '机器翻译，部分已人工校对。',
   'it\\'s': 'escaped',
@@ -31,6 +32,7 @@ const zh: Messages = {
 TERMS_TS = """
 const zhAssessmentType: Dictionary = {
   'Portfolio': '作品集',
+  'Project': '项目作业',
   'Quiz / Test': '小测 / 测验'
 }
 const zhHurdle: Dictionary = {
@@ -115,3 +117,121 @@ def test_translated_faq_says_so_and_flags_australia():
 def test_without_i18n_files_everything_stays_english():
     text = format_answer(ASSESSMENT, HubI18n.empty()).text
     assert text.startswith("FIT2004 · Assessment (2026 Handbook)") and "English verdict" in text
+
+
+# ---- the unit summary, and falling back to an earlier Handbook year ---------------------------------
+import asyncio
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+
+from wxbot import config, hub
+
+UNIT_2102 = {
+    "unit_code": "FIT2102", "title": "编程范式", "academic_year": 2027, "credit_points": 6, "level": "第 2 级",
+    "faculty": "信息技术学院", "has_exam": False,
+    "overview": "本课程通过比较命令式、面向对象、函数式和声明式编程风格，介绍了思考程序的主要方式。" + "它侧重于基本理念。" * 30,
+    "learning_outcomes": [{"number": n, "description": f"学习目标{n}：" + "能够设计并评估程序" * 8} for n in range(1, 5)],
+    "assessments": [
+        {"number": 1, "name": "Assignment 1 Functional Reactive Programming ", "type": "Project", "weight": "30",
+         "hurdle": None},
+        {"number": 2, "name": "Applied quizzes", "type": "Quiz / Test", "weight": "20", "hurdle": "Competency"}],
+    "offerings": [{"campus": "Clayton 校区", "teaching_period": "第二学期"},
+                  {"campus": "马来西亚校区", "teaching_period": "第二学期"}],
+    "requisites": [{"requisite_type": "prerequisite", "connector": "OR", "description": None,
+                    "items": [{"code": "FIT1008"}, {"code": "FIT1054"}]}],
+    "translation": {"machine": True, "reviewed": True, "stale": False},
+    "source_url": "https://handbook.monash.edu/2027/units/FIT2102", "workload_requirements": "每学期 144 小时。",
+}
+
+
+def test_overview_has_summary_outcomes_assessment_then_links():
+    text = hub.format_overview(UNIT_2102, I18N).text
+    order = ["FIT2102 · 编程范式（2027 Handbook）", "6 学分｜第 2 级｜信息技术学院", "📖 课程简介：", "🎯 学习目标：",
+             "📝 考核方式（Handbook 未列期末考试）：", "📍 开课：马来西亚校区（第二学期）；Clayton 校区",
+             "先修要求：FIT1008 或 FIT1054", "ℹ️ 中文为机器翻译", "🔗 Handbook 官网：", "📘 Monash Hub："]
+    positions = [text.index(x) for x in order]
+    assert positions == sorted(positions)
+    assert "· Assignment 1 Functional Reactive Pro…｜项目作业｜30%" in text
+    assert "· Applied quizzes｜小测 / 测验｜20%（能力达标）" in text
+    assert len(text.encode()) <= hub.OVERVIEW_BUDGET
+
+
+def test_overview_never_pastes_english_prose():
+    unit = {**UNIT_2102, "overview": "English only.", "translation": None,
+            "learning_outcomes": [{"number": 1, "description": "English outcome"}]}
+    text = hub.format_overview(unit, I18N).text
+    assert "English only" not in text and "English outcome" not in text
+    assert "暂无中文" in text and "📝 考核方式" in text and "🔗 Handbook 官网" in text
+
+
+def test_overview_from_an_earlier_year_says_so():
+    text = hub.format_overview({**UNIT_2102, "academic_year": 2026,
+                                "source_url": "https://handbook.monash.edu/2026/units/FIT2102"}, I18N,
+                               missing_year=2027).text
+    assert "不在 2027 年 Handbook 中" in text and "2026 年 Handbook 的内容" in text
+    assert "/units/FIT2102?year=2026" in text
+
+
+def _fake_hub(unit_years: dict[str, list[int]]):
+    """A stand-in for Monash Hub: /ask knows only the default year (2027) unless told one; units
+    are listed in the given years."""
+    async def ask(request):
+        body = await request.json()
+        year = body.get("year") or 2027
+        code = "FIT2004" if "FIT2004" in body["query"] else "FIT2102" if "FIT2102" in body["query"] else "FIT9999"
+        if year not in unit_years.get(code, []):
+            return web.json_response({"answer_type": "unit_not_found", "unit_code": code,
+                                      "title_params": {"code": code, "year": year}, "blocks": []})
+        if "学什么" in body["query"]:
+            return web.json_response({"answer_type": "handbook_overview", "unit_code": code, "blocks": []})
+        return web.json_response({
+            "answer_type": "handbook_workload", "unit_code": code, "title": f"{code} · Workload ({year} Handbook)",
+            "title_key": "answer.workload.title", "title_params": {"code": code, "year": year},
+            "blocks": [{"type": "text", "title": "Workload requirements", "title_key": "answer.workload.requirements",
+                        "text": "Minimum total expected workload is 144 hours."}],
+            "sources": [{"kind": "handbook", "url": f"https://handbook.monash.edu/{year}/units/{code}"}]})
+
+    async def unit(request):
+        code = request.match_info["code"]
+        years = unit_years.get(code, [])
+        if not years:
+            return web.json_response({}, status=404)
+        year = int(request.query["year"]) if "year" in request.query else (2027 if 2027 in years else max(years))
+        return web.json_response({**UNIT_2102, "unit_code": code, "academic_year": year,
+                                  "not_in_year": None if 2027 in years or "year" in request.query else 2027})
+    app = web.Application()
+    app.router.add_post("/ask", ask)
+    app.router.add_get("/units/{code}", unit)
+    return app
+
+
+def _run_ask(monkeypatch, unit_years, question):
+    async def go():
+        async with TestServer(_fake_hub(unit_years)) as server:
+            monkeypatch.setattr(config, "HUB_API", f"http://127.0.0.1:{server.port}")
+            monkeypatch.setattr(hub, "_i18n", type("C", (), {"get": staticmethod(lambda: I18N)}))
+            async with aiohttp.ClientSession() as session:
+                return await hub.ask(session, question)
+    return asyncio.run(go())
+
+
+def test_ask_turns_a_bare_link_answer_into_the_unit_summary(monkeypatch):
+    answer = _run_ask(monkeypatch, {"FIT2102": [2027, 2026]}, "FIT2102学什么")
+    assert answer.answer_type == "handbook_overview" and "🎯 学习目标：" in answer.text
+
+
+def test_ask_falls_back_to_the_latest_year_that_lists_the_unit(monkeypatch):
+    answer = _run_ask(monkeypatch, {"FIT2004": [2026, 2025]}, "FIT2004 工作量")
+    assert answer.answer_type == "handbook_workload"
+    assert "FIT2004 不在 2027 年 Handbook 中" in answer.text and "（2026 Handbook）" in answer.text
+    assert "每学期 144 小时。" in answer.text                 # the Chinese workload text replaced the English one
+    assert "/2026/units/FIT2004" in answer.text
+    summary = _run_ask(monkeypatch, {"FIT2004": [2026, 2025]}, "FIT2004学什么")
+    assert "2026 年 Handbook 的内容" in summary.text and "🎯 学习目标：" in summary.text
+
+
+def test_ask_says_when_a_unit_is_in_no_year(monkeypatch):
+    answer = _run_ask(monkeypatch, {}, "FIT9999 工作量")
+    assert answer.answer_type == "unit_not_found" and "FIT9999" in answer.text
