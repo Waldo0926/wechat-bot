@@ -111,7 +111,7 @@ async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> None:
         log.warning("pcwx disabled; dropped message for %s", o.to[:16])
         return
     try:
-        await pc.send(o.to, o.text)
+        await pc.deliver(o)
     except Exception as exc:
         log.error("pcwx send to %s failed: %s", o.to[:16], exc)
 

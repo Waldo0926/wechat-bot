@@ -76,10 +76,14 @@ def sender_of(msg: dict[str, Any]) -> str:
     return ""
 
 
+def at_list(msg: dict[str, Any]) -> list[str]:
+    m = _AT_LIST.search(_extra(msg).decode(errors="ignore"))
+    return [w.strip() for w in m.group(1).split(",") if w.strip()] if m else []
+
+
 def mentions(msg: dict[str, Any], me: str) -> bool:
     """True when the message @-mentions this account by wxid (not "@所有人", not a name in passing)."""
-    m = _AT_LIST.search(_extra(msg).decode(errors="ignore"))
-    return bool(m and me in [w.strip() for w in m.group(1).split(",")])
+    return me in at_list(msg)
 
 
 def named(text: str, names: list[str]) -> bool:
@@ -103,6 +107,7 @@ class PCWeChat:
         self.seen: dict[str, float] = {}
         self.room_stamps: dict[str, list[float]] = {}
         self.names: dict[tuple[str, str], tuple[float, str]] = {}
+        self.owner = config.OWNER_WXID
 
     # -- wxbot API -------------------------------------------------------------------------------
     async def _api(self, method: str, path: str, **kw: Any) -> Any:
@@ -127,33 +132,59 @@ class PCWeChat:
             return
         await self._api("POST", "/api/sync-url", json={"url": url, "timeout": 3000, "type": "general-msg"})
 
+    async def _members(self, room: str) -> dict[str, Any]:
+        try:
+            data = await self._api("GET", "/api/dbchatroom", params={"wxid": room}) or {}
+        except Exception as exc:
+            log.info("pcwx: no member list for %s: %s", room[:12], exc)
+            return {}
+        return data.get("Members") or {}
+
     async def nickname(self, room: str, wxid: str) -> str:
         key = (room, wxid)
         hit = self.names.get(key)
         if hit and time.time() - hit[0] < 3600:
             return hit[1]
-        name = ""
-        try:
-            data = await self._api("GET", "/api/dbchatroom", params={"wxid": room}) or {}
-            # Members are under "Members" (the README shows them at the top level). NickName, never Remark:
-            # a remark is MonashGuide's private note about the person, not something to post in a group.
-            member = (data.get("Members") or {}).get(wxid) or data.get(wxid) or {}
-            name = str(member.get("NickName") or "")
-        except Exception as exc:
-            log.info("pcwx: no member list for %s: %s", room[:12], exc)
+        # Members are under "Members" (the README shows them at the top level). NickName, never Remark:
+        # a remark is MonashGuide's private note about the person, not something to post in a group.
+        name = str(((await self._members(room)).get(wxid) or {}).get("NickName") or "")
         name = re.sub(r"[\s@]", "", name)[:20]
         name = name if len(name) >= 2 else "同学"     # wxbot needs at least two characters after @
         self.names[key] = (time.time(), name)
         return name
 
     async def send(self, uid: str, text: str) -> None:
-        room, person = parse_user(uid)
-        text = text[:MAX_TEXT]
-        if room:
-            payload = {"wxid": room, "content": f"@{await self.nickname(room, person)} {text}", "atlist": [person]}
-        else:
-            payload = {"wxid": person, "content": text}
-        await self._api("POST", "/api/sendtxtmsg", json=payload)
+        await self.deliver(Out(uid, text))
+
+    async def deliver(self, o: Out) -> None:
+        room, person = parse_user(o.to)
+        text = o.text[:MAX_TEXT]
+        if not room:
+            await self._api("POST", "/api/sendtxtmsg", json={"wxid": person, "content": text})
+            return
+        content, atlist = f"@{await self.nickname(room, person)} {text}", [person]
+        if o.mention_owner:
+            # Every miss @-s him (the owner's choice: one student may really have many questions).
+            if self.owner and self.owner in await self._members(room):
+                content += f" @{await self.nickname(room, self.owner)} "
+                atlist.append(self.owner)
+            else:
+                # He is not in this group: tell him privately instead.
+                content = f"@{await self.nickname(room, person)} 这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，他看到后会回复你。"
+                if self.owner and o.note:
+                    await self._api("POST", "/api/sendtxtmsg", json={"wxid": self.owner, "content": o.note})
+        await self._api("POST", "/api/sendtxtmsg", json={"wxid": room, "content": content, "atlist": atlist})
+
+    def owner_reply(self, msg: dict[str, Any]) -> int:
+        """The owner, in a group, @-ing people the bot could not answer: that reply is the answer.
+        Only his messages are looked at, and only for askers with an open question from this group."""
+        room = str(msg.get("StrTalker") or "")
+        text = strip_mentions(str(msg.get("StrContent") or ""))
+        learned = 0
+        for asker in at_list(msg):
+            if asker not in (self.me, self.owner, "notify@all") and self.brain.learn(user_id(room, asker), text):
+                learned += 1
+        return learned
 
     # -- inbound ---------------------------------------------------------------------------------
     def _duplicate(self, key: str) -> bool:
@@ -185,6 +216,11 @@ class PCWeChat:
             sender = sender_of(msg)
             # Metadata only: what was said in a group is not logged unless it was addressed to us.
             log.info("pcwx group msg: room=%s at_me=%s sender_found=%s", talker[:8], at_me, bool(sender))
+            if not at_me and sender and sender == self.owner and str(msg.get("Type")) == "1":
+                n = self.owner_reply(msg)
+                if n:
+                    log.info("pcwx: learned %d answer(s) from the owner's reply in a group", n)
+                return None
             if not at_me or not sender or sender == self.me:
                 return None
             return user_id(talker, sender), strip_mentions(text) or "你好"
