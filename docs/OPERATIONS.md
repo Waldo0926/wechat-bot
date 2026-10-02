@@ -1,0 +1,128 @@
+# Operations runbook
+
+[中文](OPERATIONS.zh-CN.md) · English
+
+Production is one systemd service on the VPS reached as `ssh mcs21-vps` (the same box as Monash Hub).
+Nothing here needs the model-based tooling: every step is a shell command.
+
+## 1. What runs where
+
+| Thing | Where |
+|---|---|
+| Code, venv | `/opt/wechat-bot/` (root-owned; the service cannot modify its own code) |
+| Data | `/opt/wechat-bot/data/` (owner `wxbot`, mode 700): `kb.sqlite`, `account.json` (iLink token, mode 600), `mamo.ts`, `hub-i18n/` |
+| Secrets | `/opt/wechat-bot/.env` (root, mode 600; `WXBOT_MP_TOKEN`) |
+| Service | `wechat-bot.service` — one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop |
+| Sync job | `wechat-bot-mamo.timer` (every 6 h) → `wechat-bot-mamo.service`: copies Monash Hub's `frontend/data/mamo.ts` and `frontend/i18n/{index,handbook-terms}.ts` into `data/` (as root, because `/opt/monash-hub` is not readable by `wxbot`) and indexes new 马莫百科 posts |
+| nginx | site `wxbot` (`/etc/nginx/sites-available/wxbot`, source `deploy/nginx-wxbot.conf`): only `location = /mp` is proxied; everything else is 404 |
+| Certificate | Let's Encrypt via certbot webroot `/var/www/html`, renewed by the existing certbot timer |
+| DNS | `wxbot.secureview.tech` A record → the VPS (set at name.com) |
+| Monash Hub | `127.0.0.1:8100` (API), checkout `/opt/monash-hub/repo` |
+
+Health: `systemctl is-active wechat-bot`, `journalctl -u wechat-bot -n 50`, and
+`sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status` (JSON: login state,
+age of the last iLink poll, counts, pending questions). Normal operation needs no log-watching: problems are
+pushed to the owner's ClawBot chat by `wxbot/alerts.py`.
+
+## 2. Deploy a change
+
+From a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
+
+```bash
+.venv/bin/python -m pytest -q && ./deploy/push.sh
+```
+
+`push.sh` rsyncs the code (excluding `venv/`, `data/`, `.env`), runs `deploy/install.sh` (creates the `wxbot` user and
+venv if missing, installs requirements, installs the systemd units) and restarts the service. **Do not rsync by hand
+with `--delete`**: that once removed the VPS venv. The iLink update cursor is stored in the database, so a restart
+loses no messages.
+
+## 3. First install on a fresh server
+
+1. `rsync` the repo to `/opt/wechat-bot/` and run `sh /opt/wechat-bot/deploy/install.sh` as root.
+2. `/opt/wechat-bot/.env` with a random `WXBOT_MP_TOKEN` (see `.env.example`), `chmod 600`.
+3. DNS: an A record for the callback host (`wxbot.secureview.tech`) to the server.
+4. nginx: install `deploy/nginx-wxbot.conf` as `/etc/nginx/sites-available/wxbot`, symlink into `sites-enabled`.
+   Start with only the port-80 `server` block, run
+   `certbot certonly --webroot -w /var/www/html -d <host>`, then install the full file and `nginx -t && systemctl reload nginx`.
+5. If Monash Hub is on the same box, the sync job works as is. Otherwise point `WXBOT_HUB_API` at the Hub's public API and
+   provide `data/mamo.ts` and `data/hub-i18n/*.ts` another way (see [issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)).
+6. `systemctl enable --now wechat-bot-mamo.timer wechat-bot.service`.
+7. Log in (§4) and configure the 公众号 (§5).
+
+## 4. iLink (ClawBot) login — first time, and whenever the session expires
+
+Symptoms of an expired session: the owner's chat stops answering; `status` shows `session_expired`; the log says
+`iLink session expired`. (The 公众号 side keeps working.)
+
+```bash
+ssh mcs21-vps 'systemctl stop wechat-bot-login 2>/dev/null; systemd-run --unit=wechat-bot-login --uid=wxbot --gid=wxbot \
+  -p WorkingDirectory=/opt/wechat-bot -E WXBOT_HOME=/opt/wechat-bot \
+  /opt/wechat-bot/venv/bin/python -m wxbot login'
+scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # open it and scan with WeChat on the phone
+```
+
+- The QR code lasts about 2 minutes and is refreshed up to 10 times (`journalctl -u wechat-bot-login` shows the status);
+  re-copy `login-qr.png` after a refresh.
+- **Whoever scans becomes the owner/admin**, so scan with the account that should receive "待答" notes. In WeChat answer
+  "接入 OpenClaw: 是" and a chat named "WeChat ClawBot" appears; the bot's iLink identity is `…@im.bot`.
+- Accounts outside mainland China are served from `ilinkai.wechat.com`, which sits behind a CDN that ends long polls with
+  HTTP 524 after ~15 s. The client treats 524/504 as "no messages yet" (`ilink.EMPTY_POLL_STATUSES`).
+- Afterwards: `systemctl restart wechat-bot`.
+
+## 5. 公众号 (official account) setup
+
+微信开发者平台 (developers.weixin.qq.com) → 公众号 → 基础信息 → **域名与消息推送配置 → 消息推送 → 启用**:
+
+| Field | Value |
+|---|---|
+| URL | `https://wxbot.secureview.tech/mp` |
+| Token | the value of `WXBOT_MP_TOKEN` in `/opt/wechat-bot/.env` |
+| EncodingAESKey | "random generate" (unused in plaintext mode) |
+| Message encryption | **明文模式 (plaintext)**, data format **XML** |
+
+Tencent immediately calls the URL with a signed `GET`; the bot answers it (HTTP 200 with the `echostr`). Notes:
+
+- Enabling the server configuration switches off the backend's own auto-replies, including the welcome message.
+  The bot sends the welcome itself: set it from the owner chat with `关注语 <text>`.
+- Turn off 位置上报 (users' location is sent on every visit and ignored; [issue #16](https://github.com/Waldo0926/wechat-bot/issues/16)).
+- Unverified personal accounts cannot use the customer-service push API, so replies are passive only (≤ 5 s, ≤ 2048 bytes).
+- Changing the token needs the same value in `.env` and the backend, then `systemctl restart wechat-bot`.
+
+## 6. Everyday administration
+
+All from the owner's ClawBot chat (list: `管理`). Typical flow: a "❓ 待答 #12" note arrives → reply
+`答 12 <answer> | <link>` (or just `12 <answer>`; or quote the note and write the answer). The asker sees the answer on their next
+message and the pair is stored as a new Q&A; add other ways to ask it with `也问 <id> <phrasing>`. `试 <question>` shows what
+a stranger would get and which route produced it.
+
+From the server (e.g. before the owner chat is logged in again):
+
+```bash
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot teach "问题" "答案" --url https://...
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot ask "FIT2102学什么"
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+```
+
+The running service notices changes made by other processes (SQLite `PRAGMA data_version`), no restart needed.
+
+## 7. Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---|---|
+| Owner chat silent, `session_expired` in `status` | iLink session expired → §4 |
+| `getupdates HTTP 524` in the log | normal on the international host; handled as an empty poll. Only a problem if it also says `ret=`/`errcode` |
+| Followers get no reply at all | `systemctl status wechat-bot`; nginx/cert (`curl -I https://wxbot.secureview.tech/mp` should be 403 for an unsigned request); token mismatch → `bad signature` warnings |
+| "我还在查，稍等几秒再发一次" | the answer took > 4 s (usually Monash Hub slow); WeChat gives up at 5 s. The retry usually hits the finished answer |
+| Handbook answers in English | `data/hub-i18n/*.ts` missing/stale → `systemctl start wechat-bot-mamo.service` and check it succeeded |
+| New 马莫百科 post not found | wait for the 6-hour timer or `mamo-add <link>`; the post must be listed in Monash Hub's `mamo.ts` for the timer to see it |
+| `FIT…` "不在 2027 Handbook" shown with a 2026 answer | intended: the unit was dropped from the default year ([issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)) |
+| A question was forwarded though Monash Hub was down | known ([issue #9](https://github.com/Waldo0926/wechat-bot/issues/9)) |
+
+## 8. Backups, retention, end of life
+
+- **There is no backup of `data/kb.sqlite` yet** ([issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)). Until that is
+  fixed, take a copy by hand after teaching a lot (the `sqlite3` CLI is not installed on the VPS, so use Python, as `wxbot`):
+  `python -c "import sqlite3; s=sqlite3.connect('data/kb.sqlite'); d=sqlite3.connect('/tmp/kb.bak'); s.backup(d)"`.
+- Users' questions and openids are stored without a retention limit ([issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)).
+- The VPS is paid until about February 2027 ([issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)).

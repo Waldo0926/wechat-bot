@@ -1,0 +1,126 @@
+# 运维手册
+
+中文 · [English](OPERATIONS.md)
+
+线上是 VPS 上的一个 systemd 服务，用 `ssh mcs21-vps` 登录（和 Monash Hub 同一台）。所有步骤都是普通 shell 命令。
+
+## 1. 什么东西在哪
+
+| 内容 | 位置 |
+|---|---|
+| 代码、venv | `/opt/wechat-bot/`（root 所有，服务本身改不了自己的代码） |
+| 数据 | `/opt/wechat-bot/data/`（属主 `wxbot`，权限 700）：`kb.sqlite`、`account.json`（iLink 令牌，权限 600）、`mamo.ts`、`hub-i18n/` |
+| 密钥 | `/opt/wechat-bot/.env`（root，权限 600；`WXBOT_MP_TOKEN`） |
+| 服务 | `wechat-bot.service`——一个进程，同时跑 `127.0.0.1:8102` 上的 `/mp` 服务**和** iLink 长轮询 |
+| 同步任务 | `wechat-bot-mamo.timer`（每 6 小时）→ `wechat-bot-mamo.service`：把 Monash Hub 的 `frontend/data/mamo.ts` 和 `frontend/i18n/{index,handbook-terms}.ts` 复制到 `data/`（用 root 身份，因为 `wxbot` 读不了 `/opt/monash-hub`），并收录新的马莫百科文章 |
+| nginx | 站点 `wxbot`（`/etc/nginx/sites-available/wxbot`，源文件 `deploy/nginx-wxbot.conf`）：只转发 `location = /mp`，其余一律 404 |
+| 证书 | Let's Encrypt，certbot webroot `/var/www/html`，由现有 certbot 定时器续期 |
+| DNS | `wxbot.secureview.tech` 的 A 记录指向 VPS（在 name.com 设置） |
+| Monash Hub | `127.0.0.1:8100`（API），代码目录 `/opt/monash-hub/repo` |
+
+健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及
+`sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status`
+（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：
+出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。
+
+## 2. 部署改动
+
+在本机的仓库里，确认 `mcs21-vps` 这个 SSH 别名可用：
+
+```bash
+.venv/bin/python -m pytest -q && ./deploy/push.sh
+```
+
+`push.sh` 会 rsync 代码（排除 `venv/`、`data/`、`.env`），运行 `deploy/install.sh`（没有就创建 `wxbot` 用户和 venv、
+安装依赖和 systemd 单元），然后重启服务。**不要手写带 `--delete` 的 rsync**：曾经因此删掉过 VPS 上的 venv。
+iLink 的更新游标存在数据库里，所以重启不会丢消息。
+
+## 3. 在新服务器上首次安装
+
+1. 把仓库 `rsync` 到 `/opt/wechat-bot/`，用 root 运行 `sh /opt/wechat-bot/deploy/install.sh`。
+2. 写 `/opt/wechat-bot/.env`，放一个随机的 `WXBOT_MP_TOKEN`（见 `.env.example`），`chmod 600`。
+3. DNS：给回调域名（`wxbot.secureview.tech`）加指向服务器的 A 记录。
+4. nginx：把 `deploy/nginx-wxbot.conf` 装成 `/etc/nginx/sites-available/wxbot`，软链到 `sites-enabled`。
+   先只放 80 端口那个 `server` 块，运行 `certbot certonly --webroot -w /var/www/html -d <域名>`，
+   再换成完整文件，`nginx -t && systemctl reload nginx`。
+5. Monash Hub 在同一台机器上时，同步任务原样可用；否则把 `WXBOT_HUB_API` 指向 Hub 的公网 API，并另想办法提供
+   `data/mamo.ts` 和 `data/hub-i18n/*.ts`（见 [issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)）。
+6. `systemctl enable --now wechat-bot-mamo.timer wechat-bot.service`。
+7. 登录（§4）并配置公众号（§5）。
+
+## 4. iLink（ClawBot）登录——首次，以及会话过期时
+
+会话过期的表现：作者的对话不再回复；`status` 里有 `session_expired`；日志里有 `iLink session expired`。
+（公众号这一边照常工作。）
+
+```bash
+ssh mcs21-vps 'systemctl stop wechat-bot-login 2>/dev/null; systemd-run --unit=wechat-bot-login --uid=wxbot --gid=wxbot \
+  -p WorkingDirectory=/opt/wechat-bot -E WXBOT_HOME=/opt/wechat-bot \
+  /opt/wechat-bot/venv/bin/python -m wxbot login'
+scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机微信扫码
+```
+
+- 二维码约 2 分钟有效，最多自动刷新 10 次（`journalctl -u wechat-bot-login` 能看到状态）；刷新后要重新拷一次
+  `login-qr.png`。
+- **谁扫码，谁就是管理员**，所以请用应该收到"待答"通知的那个微信扫。手机上提示"是否接入 OpenClaw"选"是"，
+  就会出现一个叫「WeChat ClawBot」的对话；机器人的 iLink 身份是 `…@im.bot`。
+- 中国大陆以外的账号会被分到 `ilinkai.wechat.com`，它前面的 CDN 在约 15 秒后用 HTTP 524 断开长轮询。
+  客户端把 524/504 当作"暂时没有消息"（`ilink.EMPTY_POLL_STATUSES`）。
+- 登录完成后：`systemctl restart wechat-bot`。
+
+## 5. 公众号设置
+
+微信开发者平台（developers.weixin.qq.com）→ 公众号 → 基础信息 → **域名与消息推送配置 → 消息推送 → 启用**：
+
+| 字段 | 值 |
+|---|---|
+| URL | `https://wxbot.secureview.tech/mp` |
+| Token | `/opt/wechat-bot/.env` 里 `WXBOT_MP_TOKEN` 的值 |
+| EncodingAESKey | 点"随机生成"（明文模式用不到） |
+| 消息加解密方式 | **明文模式**，数据格式 **XML** |
+
+腾讯会立刻用带签名的 `GET` 请求这个地址，机器人返回 200 和 `echostr` 即通过。注意：
+
+- 启用服务器配置后，后台自己的自动回复（包括关注欢迎语）全部失效。欢迎语由机器人发：
+  在作者对话里用 `关注语 <内容>` 设置。
+- 关掉"位置上报"（用户每次进入公众号都会上报位置，机器人忽略它；见 [issue #16](https://github.com/Waldo0926/wechat-bot/issues/16)）。
+- 未认证的个人公众号不能用客服消息主动推送，所以只能被动回复（5 秒内、2048 字节内）。
+- 改 Token 时，`.env` 和后台要同时改成同一个值，然后 `systemctl restart wechat-bot`。
+
+## 6. 日常管理
+
+都在作者的 ClawBot 对话里做（命令列表：发 `管理`）。典型流程：收到"❓ 待答 #12"→ 回复
+`答 12 <答案> | <链接>`（或直接 `12 <答案>`；或引用那条通知，直接写答案）。提问人下次发消息时会看到答案，
+这组问答也存成新的问答；想让它认更多问法，用 `也问 <编号> <问法>`。`试 <问题>` 会显示陌生人会收到什么，
+以及是哪个来源给的答案。
+
+在服务器上（比如作者对话还没重新登录时）：
+
+```bash
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot teach "问题" "答案" --url https://...
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot ask "FIT2102学什么"
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+```
+
+运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
+
+## 7. 故障排查
+
+| 现象 | 可能原因 / 处理 |
+|---|---|
+| 作者对话没反应，`status` 里有 `session_expired` | iLink 会话过期 → §4 |
+| 日志里有 `getupdates HTTP 524` | 国际节点上的正常现象，已按空轮询处理；只有同时出现 `ret=`/`errcode` 才是问题 |
+| 关注者完全收不到回复 | `systemctl status wechat-bot`；nginx/证书（不带签名 `curl -I https://wxbot.secureview.tech/mp` 应为 403）；Token 不一致会有 `bad signature` 警告 |
+| 回复"我还在查，稍等几秒再发一次" | 回答用了超过 4 秒（通常是 Monash Hub 慢）；微信 5 秒就放弃。重发通常能拿到已算好的答案 |
+| Handbook 回答是英文 | `data/hub-i18n/*.ts` 缺失或过期 → `systemctl start wechat-bot-mamo.service` 并确认成功 |
+| 新发的马莫百科文章搜不到 | 等 6 小时的定时器，或 `mamo-add <链接>`；定时器只会看到已列在 Monash Hub `mamo.ts` 里的文章 |
+| "FIT… 不在 2027 Handbook" 但给了 2026 的答案 | 符合设计：默认年份已撤下这门课（[issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)） |
+| Monash Hub 挂了时问题被转给了作者 | 已知问题（[issue #9](https://github.com/Waldo0926/wechat-bot/issues/9)） |
+
+## 8. 备份、数据保留、到期
+
+- **目前没有 `data/kb.sqlite` 的备份**（[issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)）。修好之前，教了很多内容后请手动拷一份
+  （VPS 上没装 `sqlite3` 命令行，用 Python，以 `wxbot` 身份）：
+  `python -c "import sqlite3; s=sqlite3.connect('data/kb.sqlite'); d=sqlite3.connect('/tmp/kb.bak'); s.backup(d)"`。
+- 用户的提问和 openid 目前没有保留期限（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。
+- VPS 大约付费到 2027 年 2 月（[issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)）。

@@ -1,0 +1,144 @@
+# wechat-bot — 马莫百科 Q&A bot
+
+[中文](README.zh-CN.md) · English
+
+A WeChat question-answering bot for the **马莫百科** (MUMGuide) official account, which serves students of
+Monash University Malaysia. A student follows the account and asks a question; the bot answers in Chinese
+from three sources, **with no language model and no token cost**, and always attaches the official link so
+the student can check the English original. Anything it cannot answer is forwarded to the owner, whose reply
+is sent back and remembered.
+
+> Independent student project. Not affiliated with Monash University. Answers about enrolment, graduation or
+> visas must be confirmed against the university's official pages.
+
+## How it answers
+
+For each message the bot tries, in order:
+
+1. **Answers the owner taught it** (`教 问题 | 答案`) — fuzzy-matched, with extra phrasings (`也问`).
+2. **[Monash Hub](https://monashhub.secureview.tech)** (the sister project, `POST /api/v1/ask?locale=zh`):
+   Handbook facts for a unit code (assessment, prerequisites, offerings, workload, and a summary with learning
+   outcomes), curated official FAQs and official pages. Rendered with the website's own Chinese vocabulary.
+3. **马莫百科 articles** — title + digest + body of the account's posts, answered with the post link.
+
+If nothing matches, the student is told the question has been forwarded; the owner gets a "待答 #N" note in
+their own WeChat chat and replies `答 N <answer>`. The answer is sent to the asker (see *Constraints*) and stored
+as a new Q&A, so the same question is answered automatically next time.
+
+```
+Student ──► 马莫百科 公众号 ──► https://wxbot.secureview.tech/mp (nginx) ──► wxbot (aiohttp, 127.0.0.1:8102)
+                                                                               │
+                                           ┌──────────────┬───────────────┬────┴─────────────┐
+                                           ▼              ▼               ▼                  ▼
+                                   taught Q&A       Monash Hub API   马莫百科 articles   outbox / pending
+                                   (SQLite)       (127.0.0.1:8100)     (SQLite)          (SQLite)
+Owner ◄──► "WeChat ClawBot" chat (Tencent iLink long-poll, admin console + alerts) ◄─────────────┘
+```
+
+Two WeChat channels, because each can do only part of the job:
+
+| Channel | Who uses it | Why |
+|---|---|---|
+| 公众号 (official account) message callback | everyone | public front door; an unverified personal 订阅号 can only reply passively (≤ 5 s, ≤ 2048 bytes, one reply per message) |
+| iLink "ClawBot" (Tencent's official personal-bot API) | the owner only | private to the account that scanned the QR code; cannot be shared or join groups, so it is the admin console and the alert channel |
+
+## Why no AI
+
+Monash Hub is deliberately generative-AI-free, and so is this bot: matching is jieba words + CJK character
+bigrams with IDF-weighted overlap (`wxbot/kb.py`), and every answer can be traced to a Q&A row, a Handbook
+field, or an article link. Do not add an LLM to the answering path without the owner's decision.
+
+## Features
+
+- Chinese answers using Monash Hub's own translations; text with no reviewed Chinese is never pasted in English
+  — the Handbook link is given instead, and machine translations are labelled as such.
+- "FIT2102学什么" → summary, learning outcomes, assessment, offerings, prerequisites, links (≤ 1500 bytes).
+- Falls back to the latest Handbook year that lists a unit when the default year dropped it (FIT2004 is not in 2027).
+- First message from a new follower gets the **关注语** (welcome) followed by the answer, in one reply.
+- Owner console in WeChat: teach, edit, answer, rank, inspect (see below).
+- Problems are reported to the owner's ClawBot chat (rate-limited per kind), so nobody has to watch logs.
+
+### Owner commands (sent to the ClawBot chat)
+
+| Command | Meaning |
+|---|---|
+| `教 问题 \| 答案 [\| 链接]` | add a Q&A |
+| `也问 编号 另一种问法` | add a phrasing to a Q&A |
+| `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
+| `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |
+| `待答` · `答 编号 答案` · `忽略 编号` | pending questions; answer (also `编号 答案`, or quote the note) / skip |
+| `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | add / remove a 马莫百科 article (a bare link also works) |
+| `关注语 [新内容]` | show / set the welcome message |
+| `统计` · `管理` | usage summary / this list |
+
+## Constraints worth knowing
+
+- A personal 订阅号 cannot push: the owner's answer to a forwarded question is shown the next time that person
+  messages the account. Verifying the account would lift this ([#11](https://github.com/Waldo0926/wechat-bot/issues/11)).
+- The ClawBot channel is private to whoever scanned its QR code, so "@ the bot in the group chat" is not possible
+  officially ([#15](https://github.com/Waldo0926/wechat-bot/issues/15)); the group is reached via the `进群` Q&A.
+- iLink sessions expire; re-scan with `python -m wxbot login` (see [docs/OPERATIONS.md](docs/OPERATIONS.md)).
+
+## Quick start (development)
+
+Requires Python 3.12.
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest -q                          # 30+ tests, no network needed
+WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
+  .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
+```
+
+CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status}`.
+
+For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub files
+`frontend/i18n/index.ts` and `frontend/i18n/handbook-terms.ts` in `$WXBOT_HOME/data/hub-i18n/`
+(without them answers stay in English; the deployment keeps them in sync automatically).
+
+## Configuration (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WXBOT_HOME` | repo root | where `data/` lives |
+| `WXBOT_HUB_API` | `http://127.0.0.1:8100/api/v1` | Monash Hub API base |
+| `WXBOT_MP_TOKEN` | — | token typed into the 公众号 backend; the `/mp` server is off without it |
+| `WXBOT_MP_PORT` | `8102` | local port of the `/mp` server |
+| `WXBOT_OWNER_NAME` | `Waldo` | name used in "转给 …" replies |
+| `WXBOT_MAMO_TS`, `WXBOT_HUB_I18N_DIR` | under `data/` | copies of Monash Hub files, refreshed by the sync timer |
+| `WXBOT_QA_STRONG` / `WXBOT_QA_WEAK` | `0.6` / `0.42` | taught-answer thresholds (direct / "你问的是不是…") |
+| `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | article match thresholds |
+| `WXBOT_MP_APPID`, `WXBOT_MP_SECRET` | — | only for the unused `mamo-sync-api` |
+
+See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
+
+## Project layout
+
+```
+wxbot/
+  bot.py        runtime: QR login, iLink long-poll loop, wiring of everything
+  mp.py         公众号 message server (signature check, retries, welcome, outbox)
+  brain.py      the answering logic and the owner's commands (pure, no I/O to WeChat)
+  kb.py         SQLite store + the matching index (taught Q&A, articles, pending, outbox, log)
+  hub.py        Monash Hub client and message formatting (unit summary, year fallback)
+  hub_i18n.py   reads the website's Chinese strings and Handbook vocabulary from its TypeScript
+  ilink.py      Tencent iLink Bot API client
+  mamo.py       马莫百科 article fetching and the post-list sync
+  alerts.py     logging handler that reports problems to the owner's ClawBot chat
+deploy/         systemd units, nginx site, install/push scripts
+tests/          pytest (fake Monash Hub, fake 公众号 requests)
+docs/           operations runbook (EN / 中文)
+```
+
+## Deployment
+
+Runs on the same VPS as Monash Hub under `/opt/wechat-bot` as user `wxbot`; deploy with `./deploy/push.sh`.
+Everything — first install, nginx, certificate, 公众号 setup, QR login, troubleshooting — is in
+[docs/OPERATIONS.md](docs/OPERATIONS.md) ([中文](docs/OPERATIONS.zh-CN.md)).
+
+## Project status
+
+See [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md) and the [open issues](https://github.com/Waldo0926/wechat-bot/issues).
+Maintainers and AI agents: read [AGENTS.md](AGENTS.md) first.
+
+No licence has been chosen yet (private repository).
