@@ -87,6 +87,26 @@ scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机
 - 未认证的个人公众号不能用客服消息主动推送，所以只能被动回复（5 秒内、2048 字节内）。
 - 改 Token 时，`.env` 和后台要同时改成同一个值，然后 `systemctl restart wechat-bot`。
 
+## 5b. MonashGuide 个人号（群聊）
+
+同学在群里 @ **MonashGuide**（昵称 马莫百科），或者私聊它提问。它是一个单独的小号，登录在非官方项目
+[jwping/wxbot](https://github.com/jwping/wxbot) 的 Docker 镜像里（Wine 跑 PC 微信 3.9.8.25 并挂钩子）。**这个号有被封的风险**，
+绝不要把主号登进来。镜像不开源，所以只开本机端口、隔离运行。
+
+| 项目 | 值 |
+|---|---|
+| 容器 | `wxbot-wechat`（`--restart unless-stopped`，数据卷 `wxbot-wechat-home`，内存上限 3 GB） |
+| wxbot 接口 | `127.0.0.1:8110`（无鉴权，还会返回数据库密钥，只能留在本机） |
+| 我们的回调 | docker 网桥上的 `http://172.17.0.1:8112/pcwx/<WXBOT_PCWX_SECRET>`，机器人启动时自动注册 |
+| `.env` | `WXBOT_PCWX_API=http://127.0.0.1:8110`、`WXBOT_PCWX_SECRET=<随机串>` |
+
+只处理群里 @ 它的消息和私聊；群里其他聊天直接丢弃，不读不存。群里回复会 @ 提问人；转人工的问题用「答」回复后，会发回原来的群。
+
+首次运行 / 重新登录：用上面英文版里的 `docker run` 命令，等 3–5 分钟，`docker logs --tail 3 wxbot-wechat` 会出现
+`Not logged in, please login http://weixin.qq.com/x/...`，把链接转成二维码，用 MonashGuide 的手机扫码，几分钟内有效。
+容器重启后 `-b` 会自动点登录，手机上确认即可。检查：`curl -s 127.0.0.1:8110/api/checklogin` 返回 `"status":1`。
+已知风险：腾讯可能拒绝 3.9.8.25（"版本太低"）。
+
 ## 6. 日常管理
 
 都在作者的 ClawBot 对话里做（命令列表：发 `管理`）。典型流程：收到"❓ 待答 #12"→ 回复

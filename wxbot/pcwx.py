@@ -1,0 +1,247 @@
+"""The MonashGuide personal WeChat account, so students can ask in group chats by @-ing it.
+
+The account runs in PC WeChat 3.9.8.25 inside the jwping/wxbot Docker image on the same VPS
+(container `wxbot-wechat`, API on 127.0.0.1:8110). That project hooks the client: it is unofficial,
+and the account can be banned - which is why it is a separate small account, not the owner's.
+
+wxbot POSTs every message the account sees to our callback. We act on two kinds only:
+- a group message that @-mentions the account (anything else said in a group is dropped unread,
+  never stored or logged);
+- a private message to the account.
+Replies go back through /api/sendtxtmsg; in a group they @ the person who asked.
+
+User ids are "pc:<wxid>" for a private chat and "pc:<room>@chatroom|<wxid>" for a group, so a
+forwarded question answered later by the owner goes back to the same group, @-ing the asker.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import hmac
+import logging
+import re
+import time
+from typing import Any, Awaitable, Callable
+
+import aiohttp
+from aiohttp import web
+
+from . import config
+from .brain import Brain, Out
+from .kb import KB
+
+log = logging.getLogger(__name__)
+
+PREFIX = "pc:"
+MAX_TEXT = 3800
+ROOM_LIMIT = 20                 # answers per group per minute: an @-storm must not make the account spam
+DEDUP_TTL = 600
+SKIP_TALKERS = {"filehelper", "fmessage", "weixin", "floatbottle", "medianote", "newsapp", "notifymessage"}
+
+# A mention in the text is "@name" followed by U+2005 (what WeChat inserts) or a space.
+_MENTION = re.compile(r"@[^\s @]{1,40}[  ]?")
+_AT_LIST = re.compile(r"<atuserlist>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</atuserlist>", re.S)
+
+
+def user_id(room: str | None, sender: str) -> str:
+    return f"{PREFIX}{room}|{sender}" if room else f"{PREFIX}{sender}"
+
+
+def parse_user(uid: str) -> tuple[str | None, str]:
+    """(room or None, person wxid)."""
+    body = uid[len(PREFIX):]
+    if "|" in body:
+        room, sender = body.split("|", 1)
+        return room, sender
+    return None, body
+
+
+def _extra(msg: dict[str, Any]) -> bytes:
+    try:
+        return base64.b64decode(msg.get("BytesExtra") or "")
+    except Exception:
+        return b""
+
+
+def sender_of(msg: dict[str, Any]) -> str:
+    """Who wrote a group message. wxbot documents a Sender field; the same wxid is also the type-1
+    entry of BytesExtra (protobuf: 08 01 12 <len> <wxid>), which is what this version sends."""
+    if msg.get("Sender"):
+        return str(msg["Sender"])
+    raw = _extra(msg)
+    i = raw.find(b"\x08\x01\x12")
+    if i >= 0 and i + 3 < len(raw):
+        n = raw[i + 3]
+        return raw[i + 4:i + 4 + n].decode(errors="ignore")
+    return ""
+
+
+def mentions(msg: dict[str, Any], me: str) -> bool:
+    """True when the message @-mentions this account by wxid (not "@所有人", not a name in passing)."""
+    m = _AT_LIST.search(_extra(msg).decode(errors="ignore"))
+    return bool(m and me in [w.strip() for w in m.group(1).split(",")])
+
+
+def strip_mentions(text: str) -> str:
+    return _MENTION.sub(" ", text).strip()
+
+
+class PCWeChat:
+    def __init__(self, http: aiohttp.ClientSession, kb: KB, brain: Brain,
+                 route: Callable[[list[Out]], Awaitable[None]], api: str | None = None):
+        self.http = http
+        self.kb = kb
+        self.brain = brain
+        self.route = route            # delivers everything a reply produces (asker, admins, other channels)
+        self.api = (api or config.PCWX_API).rstrip("/")
+        self.me = ""
+        self.seen: dict[str, float] = {}
+        self.room_stamps: dict[str, list[float]] = {}
+        self.names: dict[tuple[str, str], tuple[float, str]] = {}
+
+    # -- wxbot API -------------------------------------------------------------------------------
+    async def _api(self, method: str, path: str, **kw: Any) -> Any:
+        async with self.http.request(method, f"{self.api}{path}", timeout=aiohttp.ClientTimeout(total=10),
+                                     **kw) as resp:
+            body = await resp.json(content_type=None)
+        if not isinstance(body, dict) or body.get("code") != 200:
+            raise RuntimeError(f"wxbot {path}: {str(body)[:200]}")
+        return body.get("data")
+
+    async def whoami(self) -> str:
+        data = await self._api("GET", "/api/checklogin")
+        if str((data or {}).get("status")) != "1":
+            raise RuntimeError("wxbot: the WeChat account is not logged in")
+        self.me = str(data["wxid"])
+        return self.me
+
+    async def register(self, url: str) -> None:
+        """wxbot keeps registered callbacks in its config; add ours once."""
+        data = await self._api("GET", "/api/sync-url") or {}
+        if any(c.get("url") == url for c in data.get("generalMsg") or []):
+            return
+        await self._api("POST", "/api/sync-url", json={"url": url, "timeout": 3000, "type": "general-msg"})
+
+    async def nickname(self, room: str, wxid: str) -> str:
+        key = (room, wxid)
+        hit = self.names.get(key)
+        if hit and time.time() - hit[0] < 3600:
+            return hit[1]
+        name = ""
+        try:
+            data = await self._api("GET", "/api/dbchatroom", params={"wxid": room}) or {}
+            member = data.get(wxid) or {}
+            name = str(member.get("Remark") or member.get("NickName") or "")
+        except Exception as exc:
+            log.info("pcwx: no member list for %s: %s", room[:12], exc)
+        name = re.sub(r"[\s@]", "", name)[:20]
+        name = name if len(name) >= 2 else "同学"     # wxbot needs at least two characters after @
+        self.names[key] = (time.time(), name)
+        return name
+
+    async def send(self, uid: str, text: str) -> None:
+        room, person = parse_user(uid)
+        text = text[:MAX_TEXT]
+        if room:
+            payload = {"wxid": room, "content": f"@{await self.nickname(room, person)} {text}", "atlist": [person]}
+        else:
+            payload = {"wxid": person, "content": text}
+        await self._api("POST", "/api/sendtxtmsg", json=payload)
+
+    # -- inbound ---------------------------------------------------------------------------------
+    def _duplicate(self, key: str) -> bool:
+        now = time.time()
+        if len(self.seen) > 5000:
+            self.seen = {k: t for k, t in self.seen.items() if now - t < DEDUP_TTL}
+        if key in self.seen:
+            return True
+        self.seen[key] = now
+        return False
+
+    def _room_busy(self, room: str) -> bool:
+        now = time.time()
+        stamps = [t for t in self.room_stamps.get(room, []) if now - t < 60]
+        stamps.append(now)
+        self.room_stamps[room] = stamps
+        return len(stamps) > ROOM_LIMIT
+
+    def question_of(self, msg: dict[str, Any]) -> tuple[str, str] | None:
+        """(user id, question) for a message the bot should answer, else None."""
+        if str(msg.get("IsSender")) == "1" or str(msg.get("Type")) != "1":
+            return None
+        talker = str(msg.get("StrTalker") or "")
+        text = str(msg.get("StrContent") or "").strip()
+        if not talker or talker in SKIP_TALKERS or talker.startswith("gh_") or talker.endswith("@openim"):
+            return None
+        if talker.endswith("@chatroom"):
+            if not self.me or not mentions(msg, self.me):
+                return None
+            sender = sender_of(msg)
+            if not sender or sender == self.me:
+                return None
+            return user_id(talker, sender), strip_mentions(text) or "你好"
+        return user_id(None, talker), text
+
+    async def process(self, msg: dict[str, Any]) -> None:
+        found = self.question_of(msg)
+        if not found:
+            return
+        mid = str(msg.get("MsgSvrID") or msg.get("localId") or "")
+        if mid and self._duplicate(mid):
+            return
+        uid, question = found
+        room, _ = parse_user(uid)
+        if room and self._room_busy(room):
+            log.info("pcwx: %s over %d answers/min, skipping", room[:12], ROOM_LIMIT)
+            return
+        self.kb.touch_contact(uid, None)
+        outs = await self.brain.handle(uid, question)
+        await self.route(outs)
+
+    async def callback(self, request: web.Request) -> web.Response:
+        if not (config.PCWX_SECRET and hmac.compare_digest(request.match_info.get("secret", ""), config.PCWX_SECRET)):
+            return web.Response(status=404)
+        try:
+            body = await request.json()
+        except Exception:
+            return web.Response(status=400)
+        msgs = body.get("data") if isinstance(body, dict) else None
+        for msg in msgs if isinstance(msgs, list) else [msgs] if isinstance(msgs, dict) else []:
+            asyncio.create_task(self._safe(msg))
+        return web.json_response({"code": 200})        # answer at once; wxbot gives a callback 3 s
+
+    async def _safe(self, msg: dict[str, Any]) -> None:
+        try:
+            await self.process(msg)
+        except Exception:
+            log.exception("pcwx: handling message failed")
+
+    def app(self) -> web.Application:
+        app = web.Application(client_max_size=1024 * 1024)
+        app.router.add_post("/pcwx/{secret}", self.callback)
+        return app
+
+
+async def start(pc: PCWeChat) -> web.AppRunner:
+    """Listen where the container can reach us (the docker bridge address), then make sure wxbot
+    calls us. The account may still be logging in, so whoami/register are retried in the background."""
+    host, port = config.PCWX_LISTEN.rsplit(":", 1)
+    runner = web.AppRunner(pc.app(), access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, host, int(port)).start()
+    log.info("pcwx callback on %s", config.PCWX_LISTEN)
+
+    async def attach() -> None:
+        delay = 10
+        while True:
+            try:
+                me = await pc.whoami()
+                await pc.register(f"http://{config.PCWX_LISTEN}/pcwx/{config.PCWX_SECRET}")
+                log.info("pcwx: answering as %s", me)
+                return
+            except Exception as exc:
+                log.info("pcwx: wxbot not ready (%s); retrying in %ds", exc, delay)
+                await asyncio.sleep(delay)
+                delay = min(delay * 2, 300)
+    asyncio.create_task(attach())
+    return runner

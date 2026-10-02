@@ -34,3 +34,10 @@ QA_STRONG = float(os.environ.get("WXBOT_QA_STRONG", "0.6"))
 QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))
 ARTICLE_MIN = float(os.environ.get("WXBOT_ARTICLE_MIN", "0.5"))
 ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this, articles go before a hub FAQ
+
+# The MonashGuide personal account through jwping/wxbot (container wxbot-wechat). Empty API = off.
+# The callback listens on the docker bridge so only the container (and the host) can reach it; the
+# secret is the last path segment of the URL registered with wxbot.
+PCWX_API = os.environ.get("WXBOT_PCWX_API", "")
+PCWX_LISTEN = os.environ.get("WXBOT_PCWX_LISTEN", "172.17.0.1:8112")
+PCWX_SECRET = os.environ.get("WXBOT_PCWX_SECRET", "")
