@@ -193,10 +193,11 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
             lines.append(f"{n}. {title}{where}")
             if n == 1 and _useful_summary(p.get("summary")):
                 # The page's own summary (the Hub's translation of it), so the top hit says something
-                # before anyone taps; the full page in Chinese is on Monash Hub.
+                # before anyone taps.
                 lines.append("   " + _brief(p["summary"], 90))
-                if p.get("slug"):
-                    lines.append(f"   📘 中文全文：{config.HUB_SITE}/guides/{p['slug']}")
+            if p.get("slug"):
+                # Every page has a Chinese version on Monash Hub, not only the top hit.
+                lines.append(f"   📘 中文全文：{config.HUB_SITE}/guides/{p['slug']}")
             lines.append(f"   🔗 {p.get('url')}")
             machine = machine or p.get("translation")
         if machine:
