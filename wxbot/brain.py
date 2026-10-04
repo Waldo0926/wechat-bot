@@ -20,9 +20,25 @@ NOT_PREFIXES = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
                 "PIN", "WIN", "MAC", "IOS", "TOP", "FROM", "TILL", "SINCE", "INTO", "ONTO", "AND", "THE", "FOR"}
 
 
+# Questions about the bot itself ("你能干什么", "你是什么大模型"): the answer is the introduction, not a
+# question for the owner. Short questions only, so "你能帮我查 FIT2102 吗" still goes to the knowledge.
+_YOU = r"(你|您|机器人|小助手|助手|bot)"
+_ABOUT_ME = re.compile(
+    _YOU + r"(都|还)?(能|会|可以)(干|做|帮|回答|答|查|问)?(些)?(什么|啥|哪些)"
+    r"|" + _YOU + r"(是|叫)(谁|什么|啥|哪个)|" + _YOU + r"是(不是)?(真人|人|ai|机器人|大模型|gpt|chatgpt)"
+    r"|" + _YOU + r"(有)?(什么|哪些)功能|什么(大)?模型", re.I)
+# A bare "怎么用" / "能问什么" with nothing else in it is about the bot too.
+_ABOUT_SHORT = re.compile(r"^(怎么用|如何使用|使用说明|能问什么|可以问什么|问什么|有什么功能|有哪些功能|功能介绍|能干嘛|能干什么)$")
+
+
 def is_greeting(text: str) -> bool:
-    low = text.lower().strip(" !！。.~")
+    low = text.lower().strip(" !！。.~?？")
     return low in GREETINGS or len(low) < 2
+
+
+def is_about_me(text: str) -> bool:
+    low = text.lower().strip(" !！。.~?？")
+    return len(low) <= 16 and not codes_in(low) and bool(_ABOUT_ME.search(low) or _ABOUT_SHORT.match(low))
 
 
 def unit_codes(text: str) -> set[str]:
@@ -31,7 +47,7 @@ def unit_codes(text: str) -> set[str]:
 
 def codes_in(text: str) -> set[str]:
     """Unit and degree codes: what a question is specifically about."""
-    return unit_codes(text) | set(hub.course_codes(text))
+    return unit_codes(text) | set(hub.course_codes(text)) | set(hub.aos_codes(text))
 
 
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
@@ -46,22 +62,24 @@ class Out:
     note: str = ""                  # the 待答 note to send him privately when he cannot be @-ed there
 
 
-def intro() -> str:
+def intro(group: bool = False) -> str:
+    how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我就行，比如："
     return (
         "你好，我是 Monash 问答小助手 🤖\n"
-        "直接把问题发给我就行，比如：\n"
-        "· FIT2004 有期末考试吗\n"
-        "· FIT2004 的先修课是什么\n"
-        "· 怎么申请延期交作业\n"
+        f"{how}\n"
+        "· 课程：FIT2102 有期末考试吗 / 编程范式学什么 / FIT1045 的先修课\n"
+        "· 学位：C2001 要修多少学分 / 计算机科学学士有哪些专业方向\n"
+        "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
         "· “马莫百科”公众号写过的内容\n"
-        f"涉及官方规定的，我会附上官网链接，方便你自己核实。答不上来的我会转给 {config.OWNER_NAME} 人工回复。"
+        "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。"
+        f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。"
     )
 
 
 def intro_short() -> str:
     """Tacked onto a custom 关注语, which already invites questions - just show what to ask."""
     return ("🤖 自动问答已开启，可以直接问，比如：\n"
-            "· FIT2004 有期末考试吗\n"
+            "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
             f"答不上来的会转给 {config.OWNER_NAME} 人工回复。")
 
@@ -230,8 +248,8 @@ class Brain:
         if not is_admin and self._rate_limited(user_id):
             return []
         low = text.lower().strip(" !！。.~")
-        if is_greeting(text):
-            return [Out(user_id, intro())]
+        if is_greeting(text) or is_about_me(text):
+            return [Out(user_id, intro(group=_in_group(user_id)))]
         if low in HUMAN:
             return self._escalate(user_id, explicit=True)
 

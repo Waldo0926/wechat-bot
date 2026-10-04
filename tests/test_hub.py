@@ -373,3 +373,38 @@ def test_degree_by_code_and_by_name(monkeypatch):
 
 def test_hub_down_is_an_error_not_a_miss(monkeypatch):
     assert isinstance(_run2(monkeypatch, "学生签证怎么续签", down=True), hub.HubError)
+
+
+def test_campus_suffix_is_not_doubled_and_crumbs_are_not_a_summary():
+    data = {"answer_type": "official_search", "blocks": [{"type": "page_list", "items": [
+        {"slug": "fees", "title": "费用和资金（马来西亚校区）", "applies_to": "malaysia", "url": "https://x/fees",
+         "summary": "学位课程与课程信息 • Handbook • 团队领导 • 学院政策"},
+        {"slug": "transfer", "title": "内部转学位课程", "applies_to": "all", "url": "https://x/t"}]}]}
+    text = hub.format_answer(data, I18N).text
+    assert "（马来西亚校区）（马来西亚校区）" not in text and "费用和资金（马来西亚校区）" in text
+    assert "团队领导" not in text
+    assert text.index("费用和资金") < text.index("内部转学位课程")          # Hub order kept
+
+
+def test_teach_out_notice_keeps_the_faculty_wording():
+    unit = {**UNIT_2102, "teach_out": {"entries": [{"change": "No longer offered", "course": "BCS, BSE",
+                                                     "plan": "Replace with FIT3234 (S1 and S2)"}],
+                                       "sources": {"it": {"url": "https://www.monash.edu/it/re-enrolment"}}}}
+    text = hub.format_overview(unit, I18N).text
+    assert "· No longer offered（BCS, BSE）：Replace with FIT3234 (S1 and S2)" in text
+    assert "🔗 https://www.monash.edu/it/re-enrolment" in text
+    assert len(text.encode()) <= hub.OVERVIEW_BUDGET
+
+
+def test_area_of_study_card():
+    assert hub.aos_codes("MMEDCHEM01介绍") == ["MMEDCHEM01"] and hub.aos_codes("FIT2102") == []
+    aos = {"aos_code": "MMEDCHEM01", "title": "药物化学", "aos_type": "主修", "study_level": "本科", "credit_points": 48,
+           "faculty": "马来西亚校区理学院", "academic_year": 2026, "not_in_year": 2027,
+           "source_url": "https://handbook.monash.edu/2026/aos/MMEDCHEM01",
+           "containers": [{"title": "核心课程", "credit_points": 42,
+                           "items": [{"code": "CHM2922", "name": "Spectroscopy"}, {"code": "PHA3801", "name": "x"}]}],
+           "units": {"CHM2922": {"title": "光谱学与分析化学"}}}
+    text = hub.format_aos(aos, I18N).text
+    assert text.startswith("🧭 MMEDCHEM01 · 药物化学（主修，2026 Handbook）")
+    assert "· 核心课程（42 学分）：CHM2922 光谱学与分析化学、PHA3801 x" in text
+    assert "不在 2027 年 Handbook 中" in text and "/courses/aos/MMEDCHEM01?year=2026" in text
