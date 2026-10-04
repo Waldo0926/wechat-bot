@@ -12,6 +12,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 import jieba
@@ -62,6 +63,13 @@ class HubAnswer:
     strength: str      # strong | medium | weak
     text: str
     answer_type: str
+
+
+def search_link(question: str) -> str:
+    """Monash Hub's search page for a question: the same answer card the bot read, plus the units,
+    degrees and official pages that match. For replies that have no page of their own on the Hub."""
+    q = " ".join((question or "").split())[:40]
+    return f"{config.HUB_SITE}/search?q={quote(q)}"
 
 
 def _clip(text: str, n: int = MAX_TEXT) -> str:
@@ -191,10 +199,10 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
             if where and (where.strip("（）") in title or ("澳大利亚" in title and "澳洲" in where)):
                 where = ""
             lines.append(f"{n}. {title}{where}")
-            if n == 1 and _useful_summary(p.get("summary")):
-                # The page's own summary (the Hub's translation of it), so the top hit says something
-                # before anyone taps.
-                lines.append("   " + _brief(p["summary"], 90))
+            if _useful_summary(p.get("summary")):
+                # The page's own summary (the Hub's translation of it), so every hit says something
+                # before anyone taps. The top hit gets the longest one.
+                lines.append("   " + _brief(p["summary"], 90 if n == 1 else 60))
             if p.get("slug"):
                 # Every page has a Chinese version on Monash Hub, not only the top hit.
                 lines.append(f"   📘 中文全文：{config.HUB_SITE}/guides/{p['slug']}")
@@ -223,11 +231,25 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
         if s.get("url"):
             label = "Handbook 官网" if s.get("kind") == "handbook" else "官网原文"
             lines.append(f"🔗 {label}：{s['url']}")
-    if data.get("unit_code"):
-        lines.append(f"📘 Monash Hub：{config.HUB_SITE}/units/{data['unit_code']}")
+    lines.extend(_hub_links(data))
     if atype == "official_faq":
         lines.extend(_suggestions(data))
     return HubAnswer(strength, "\n".join(lines), atype)
+
+
+def _hub_links(data: dict[str, Any]) -> list[str]:
+    """Where the answer is on Monash Hub: the guide page an FAQ comes from (it shows the FAQ with the
+    whole page in Chinese), the unit, and any page the answer links to. Each URL once."""
+    links: dict[str, str] = {}
+    if data.get("page_slug"):
+        links[f"{config.HUB_SITE}/guides/{data['page_slug']}"] = "📘 Monash Hub 中文全文"
+    if data.get("unit_code"):
+        links.setdefault(f"{config.HUB_SITE}/units/{data['unit_code']}", "📘 Monash Hub")
+    for b in data.get("blocks") or []:
+        to = b.get("to") if b.get("type") == "link" else None
+        if isinstance(to, str) and to.startswith("/"):
+            links.setdefault(config.HUB_SITE + to, "📘 Monash Hub")
+    return [f"{label}：{url}" for url, label in links.items()]
 
 
 def _useful_summary(text: str | None) -> bool:

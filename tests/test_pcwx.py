@@ -116,7 +116,8 @@ def test_group_question_is_answered_with_an_at_and_misses_reach_the_owner(tmp_pa
             return kb
     kb = asyncio.run(go())
     assert len(registered) == 1
-    assert sent[0] == {"wxid": ROOM, "content": "@WaldoWen 签证答案", "atlist": [ASKER]}
+    assert sent[0]["wxid"] == ROOM and sent[0]["atlist"] == [ASKER]
+    assert sent[0]["content"].startswith("@WaldoWen 签证答案\n📘 Monash Hub 上查看更多：https://monashhub.secureview.tech/search?q=")
     assert sum("答不上来" in s["content"] for s in sent) == 1                  # one reply despite the retry
     assert any("微信群" in o.text and "食堂哪家好吃" in o.text for o in admin_notes)
     assert sent[-1]["wxid"] == ROOM and "Campus Centre" in sent[-1]["content"] and sent[-1]["atlist"] == [ASKER]

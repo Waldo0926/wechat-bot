@@ -283,7 +283,7 @@ def test_official_pages_put_malaysia_first_with_a_summary():
         "suggestions": ["学生准证怎么续签？"]}
     text = hub.format_answer(data, I18N).text
     assert text.index("学生准证（马来西亚校区）") < text.index("延长你的停留（澳洲校区）")
-    assert "马来西亚学生准证续签说明。" in text and "澳洲的签证说明" not in text
+    assert "马来西亚学生准证续签说明。" in text and "澳洲的签证说明。" in text       # every page says what it is
     assert "📘 中文全文：https://monashhub.secureview.tech/guides/pass-my" in text
     assert "📘 中文全文：https://monashhub.secureview.tech/guides/visa-au" in text
     assert "💡 也可以问：「学生准证怎么续签？」" in text
@@ -409,3 +409,17 @@ def test_area_of_study_card():
     assert text.startswith("🧭 MMEDCHEM01 · 药物化学（主修，2026 Handbook）")
     assert "· 核心课程（42 学分）：CHM2922 光谱学与分析化学、PHA3801 x" in text
     assert "不在 2027 年 Handbook 中" in text and "/courses/aos/MMEDCHEM01?year=2026" in text
+
+
+def test_faq_links_its_guide_page_on_monash_hub_once():
+    data = {"answer_type": "official_faq", "title": "怎么退选一门课？", "page_slug": "discontinue-units",
+            "unit_code": "FIT2102", "blocks": [{"type": "text", "text": "在 WES 退选。"},
+                                               {"type": "link", "to": "/units/FIT2102", "label": "FIT2102"}],
+            "sources": [{"kind": "official", "url": "https://www.monash.edu/discontinue"}]}
+    text = hub.format_answer(data, I18N).text
+    assert "📘 Monash Hub 中文全文：https://monashhub.secureview.tech/guides/discontinue-units" in text
+    assert text.count("https://monashhub.secureview.tech/units/FIT2102") == 1
+
+
+def test_search_link_is_encoded():
+    assert hub.search_link("怎么 退课") == "https://monashhub.secureview.tech/search?q=%E6%80%8E%E4%B9%88%20%E9%80%80%E8%AF%BE"

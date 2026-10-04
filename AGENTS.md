@@ -73,8 +73,10 @@ ignores a taught Q&A that does not mention that unit.
   `frontend/i18n/handbook-terms.ts`, parsed by `hub_i18n.py` and copied to `data/hub-i18n/` by the sync job. The lookup rule is
   the website's: **unknown value → stays English, never guessed.** Do not machine-translate Handbook prose here; the Hub's
   translation policy allows it only under conditions the bot cannot meet. If Chinese is missing, point to the Handbook link.
-- Always end an answer with the official link and (for units) the Monash Hub page; the owner's requirement is that students can
-  verify the English original.
+- Always end an answer with the official link and the Monash Hub page; the owner's requirement is that students can
+  verify the English original, and the bot exists to bring students to Monash Hub. Every reply that answers something has a
+  Hub link: the unit, degree or guide page when there is one, otherwise `hub.search_link(question)` (`Brain._with_hub`).
+  FAQ answers link the guide page they come from (`page_slug`, which needs Monash Hub after 2026-10-04).
 - A unit code glued to Chinese ("FIT2004有…") was a Hub bug (`\b`), fixed there; don't re-add a workaround.
 
 **Operations**

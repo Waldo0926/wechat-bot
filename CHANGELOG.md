@@ -5,6 +5,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-04
 
+### Changed / 改动
+- **Every reply links to Monash Hub.** Official pages each get their Chinese summary as well as the link. An FAQ answer links
+  the Hub guide page it comes from (`page_slug`, added to Monash Hub's `/ask` the same day). Taught answers, articles and
+  anything else without a Hub page of its own get a link to the Hub's search for the question. Matching official pages are
+  shown under the 马莫百科 articles too, instead of being dropped. The introduction, the short 关注语 introduction and the
+  "答不上来" reply carry the Hub link.
+  / 每条回复都带 Monash Hub 链接：官方页面每条都有中文摘要和中文全文链接；FAQ 链到 Hub 上对应的指南页；人工教的问答、公众号文章等
+  没有 Hub 页面的回答附 Hub 搜索链接；匹配到文章时也一起列出 Hub 上的官方页面；自我介绍、关注语和转人工的回复也加了 Hub 链接。
+
 ### Fixed / 修复
 - Official pages after the first had only the English link, although Monash Hub has a Chinese page for each. Every page in the
   list now gets its "📘 中文全文" link; the summary is still only on the first.

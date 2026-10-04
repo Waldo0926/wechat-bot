@@ -124,8 +124,8 @@ def test_unit_question_is_not_taken_by_an_unrelated_qa(b, monkeypatch):
     monkeypatch.setattr(hub, "ask", hub_answer)
     b.kb.add_qa("马来西亚校区开吗", "在 Bandar Sunway")
     b.kb.add_qa("FIT2004 马来西亚开吗", "Waldo 说开")
-    assert say(b, USER, "FIT2004 马来西亚开吗")[0].text == "Waldo 说开"     # taught about this unit: wins
-    assert say(b, USER, "FIT1008 马来西亚开吗")[0].text == "FIT2004 开课安排"
+    assert say(b, USER, "FIT2004 马来西亚开吗")[0].text.startswith("Waldo 说开\n📘")  # taught about this unit: wins
+    assert say(b, USER, "FIT1008 马来西亚开吗")[0].text.startswith("FIT2004 开课安排\n📘")
 
 
 def test_hub_down_does_not_reach_waldo(b, monkeypatch):
@@ -151,3 +151,19 @@ def test_questions_about_the_bot_get_the_introduction(b):
     assert not b.kb.open_pending()
     assert "在群里 @我" in say(b, "pc:1@chatroom|wxid_a", "你能干什么")[0].text
     assert not brain_mod.is_about_me("学校有什么功能性课程") and not brain_mod.is_about_me("你能帮我查FIT2102吗")
+
+
+def test_every_reply_points_to_monash_hub(b, monkeypatch):
+    site = "https://monashhub.secureview.tech"
+    assert site in say(b, USER, "你好")[0].text
+    b.kb.add_qa("图书馆几点关门", "晚上十点")
+    assert f"晚上十点\n📘 Monash Hub 上查看更多：{site}/search?q=" in say(b, USER, "图书馆几点关门")[0].text
+    miss = say(b, "other@im.wechat", "食堂哪家好吃")
+    assert f"{site}/search?q=" in miss[0].text and site not in miss[1].text      # not in the owner's note
+
+    async def pages(http, q):
+        return hub.HubAnswer("weak", f"Monash Hub 里找到这些相关的官方页面：\n📘 中文全文：{site}/guides/visa", "official_search")
+    monkeypatch.setattr(hub, "ask", pages)
+    _articles(b)
+    reply = say(b, "third@im.wechat", "学生签证怎么续签")[0].text
+    assert "续签完整指南" in reply and f"{site}/guides/visa" in reply           # the article and the Hub's pages
