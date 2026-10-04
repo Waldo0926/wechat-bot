@@ -170,7 +170,8 @@ class PCWeChat:
                 atlist.append(self.owner)
             else:
                 # He is not in this group: tell him privately instead.
-                content = f"@{await self.nickname(room, person)} 这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，他看到后会回复你。"
+                content = f"@{await self.nickname(room, person)} " + text.replace(
+                    f"已经请 {config.OWNER_NAME} 来回答：", f"已经转给 {config.OWNER_NAME}，他看到后会回复你。")
                 if self.owner and o.note:
                     await self._api("POST", "/api/sendtxtmsg", json={"wxid": self.owner, "content": o.note})
         await self._api("POST", "/api/sendtxtmsg", json={"wxid": room, "content": content, "atlist": atlist})

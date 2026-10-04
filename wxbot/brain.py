@@ -72,7 +72,8 @@ def intro(group: bool = False) -> str:
         "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
         "· “马莫百科”公众号写过的内容\n"
         "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。"
-        f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。"
+        f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"
+        f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
     )
 
 
@@ -81,7 +82,8 @@ def intro_short() -> str:
     return ("🤖 自动问答已开启，可以直接问，比如：\n"
             "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
-            f"答不上来的会转给 {config.OWNER_NAME} 人工回复。")
+            f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n"
+            f"📘 Monash Hub：{config.HUB_SITE}")
 
 
 ADMIN_HELP = """管理命令（只有你能用）：
@@ -144,6 +146,16 @@ class Brain:
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
 
     # -- answering ------------------------------------------------------------------------------
+    @staticmethod
+    def _with_hub(reply: str, question: str, sep: str = "\n") -> str:
+        """Every answer points to Monash Hub: each official link gets the same page on the Hub under it,
+        and a reply with no Hub page at all (an article, a taught answer without a link) gets the Hub's
+        search for the question, which shows its answer and related pages."""
+        reply = hub.with_guides(reply)
+        if config.HUB_SITE in reply:
+            return reply
+        return reply + sep + "📘 Monash Hub 上查看更多：" + hub.search_link(question)
+
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:
         row = self.kb.get_qa(m.id)
         text = row["answer"]
@@ -162,6 +174,7 @@ class Brain:
 
     async def answer(self, question: str) -> tuple[str | None, str, str]:
         """(reply or None, route, detail). route is qa | hub | article | mixed | miss."""
+        hub.guides.refresh_soon(self.http)
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
@@ -171,14 +184,14 @@ class Brain:
             top = None
         if top and top.score >= config.QA_STRONG:
             self.kb.hit(top.id)
-            return self._fmt_qa(top, unsure=False), "qa", f"qa#{top.id} {top.score:.2f}"
+            return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}"
 
         h = await hub.ask(self.http, question)
         hub_down = isinstance(h, hub.HubError)
         if hub_down:
             h = None
         if h and h.strength == "strong":
-            return h.text, "hub", h.answer_type
+            return self._with_hub(h.text, question), "hub", h.answer_type
 
         arts = [m for m in self.kb.match_articles(question, limit=2) if m.score >= config.ARTICLE_MIN]
         arts = [m for m in arts if m.score >= 0.8 * arts[0].score]
@@ -187,7 +200,7 @@ class Brain:
             reply = self._fmt_qa(top, unsure=True)
             if arts:
                 reply += "\n\n" + self._fmt_articles(arts)
-            return reply, "qa", f"qa#{top.id} {top.score:.2f} (weak)"
+            return self._with_hub(reply, question), "qa", f"qa#{top.id} {top.score:.2f} (weak)"
 
         parts, route = [], []
         # A clearly matching 马莫百科 article is usually closer than Monash Hub's nearest FAQ,
@@ -202,13 +215,15 @@ class Brain:
         if arts and not arts_first:
             parts.append(self._fmt_articles(arts))
             route.append("article")
-        if not parts and h and h.strength == "weak":
+        if h and h.strength == "weak":
+            # The official pages go in after the articles too: their Chinese pages are on Monash Hub.
             parts.append(h.text)
             route.append("hub")
         if parts:
-            parts.append("如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。")
+            body = self._with_hub("\n\n".join(parts), question, sep="\n\n")
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
-            return "\n\n".join(parts), "+".join(route), detail
+            return (body + "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。",
+                    "+".join(route), detail)
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
             # (alerts.py already tells him the Hub is down).
@@ -281,11 +296,13 @@ class Brain:
         if _in_group(user_id) and self.owner_pc:
             # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
             # cooldown), and his reply @-ing the asker is learned as the answer (pcwx.owner_reply).
-            return [Out(user_id, f"这个问题我还答不上来 🙏 已经请 {config.OWNER_NAME} 来回答：", mention_owner=True,
+            return [Out(user_id, f"这个问题我还答不上来 🙏 可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n"
+                                 f"已经请 {config.OWNER_NAME} 来回答：", mention_owner=True,
                         note=self._note(pid, user_id, question))]
         later = ("他看到后会回复你" if _can_push(user_id) else "他补充答案后，你再给我发任意一条消息就能看到")
         outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
-                              f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。"))]
+                              f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。\n"
+                              f"等的时候可以先在 Monash Hub 搜搜看：{hub.search_link(question)}"))]
         note = self._note(pid, user_id, question)
         outs.extend(Out(a, note) for a in self.note_targets())
         return outs
@@ -367,8 +384,8 @@ class Brain:
                     return "格式：答 编号 答案 [| 链接]"
                 qa_id = kb.add_qa(p["question"], answer, url)
                 kb.close_pending(n, "answered", qa_id)
-                self._deferred.append(Out(p["user_id"], f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n"
-                                          f"{answer}" + (f"\n🔗 {url}" if url else "")))
+                reply = f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
+                self._deferred.append(Out(p["user_id"], self._with_hub(reply, p["question"])))
                 if _can_push(p["user_id"]):
                     return f"✅ 已回复提问人，并记为问答 #{qa_id}"
                 return f"✅ 已记为问答 #{qa_id}。对方是公众号用户，没法主动推送，他下次发消息时会看到你的回复。"
