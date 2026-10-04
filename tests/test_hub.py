@@ -285,6 +285,7 @@ def test_official_pages_put_malaysia_first_with_a_summary():
     assert text.index("学生准证（马来西亚校区）") < text.index("延长你的停留（澳洲校区）")
     assert "马来西亚学生准证续签说明。" in text and "澳洲的签证说明" not in text
     assert "📘 中文全文：https://monashhub.secureview.tech/guides/pass-my" in text
+    assert "📘 中文全文：https://monashhub.secureview.tech/guides/visa-au" in text
     assert "💡 也可以问：「学生准证怎么续签？」" in text
 
 
