@@ -142,3 +142,12 @@ def test_month_and_year_are_not_unit_codes(b):
     assert brain_mod.unit_codes("fit 2004 和 FIT1008") == {"FIT2004", "FIT1008"}
     b.kb.add_qa("Nov 2026 什么时候考试", "11 月 2 日开始")
     assert "11 月 2 日" in say(b, USER, "Nov 2026 什么时候考试")[0].text
+
+
+def test_questions_about_the_bot_get_the_introduction(b):
+    for q in ["你能干什么", "你会什么", "你是什么大模型", "能问什么", "你是真人吗"]:
+        out = say(b, USER, q)
+        assert len(out) == 1 and "Monash 问答小助手" in out[0].text, q
+    assert not b.kb.open_pending()
+    assert "在群里 @我" in say(b, "pc:1@chatroom|wxid_a", "你能干什么")[0].text
+    assert not brain_mod.is_about_me("学校有什么功能性课程") and not brain_mod.is_about_me("你能帮我查FIT2102吗")

@@ -3,6 +3,30 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-04
+
+### Fixed / 修复
+- **"你能干什么" was forwarded to the owner.** Questions about the bot itself ("你会什么", "你是什么大模型", "能问什么",
+  "你是真人吗") now get the introduction; in a group it says to @ the bot. The introduction lists units, degrees and
+  policies, says it is not a chat model, and no longer uses FIT2004 (dropped from 2027) as the example.
+  / 问机器人本身（"你能干什么""你是什么大模型"等）不再转人工，直接回自我介绍；群里会说明要 @ 它。介绍里不再拿已停开的 FIT2004 举例。
+- Page titles from Monash Hub now carry the campus, so "（马来西亚校区）（马来西亚校区）" was doubled; and navigation crumbs
+  ("• Handbook • 团队领导 …") were shown as a summary.
+  / Hub 标题已自带校区，机器人又加了一遍；导航碎片被当成摘要显示。均已修复。
+- Official pages keep Monash Hub's relevance order (only Australia-only pages move last); ranking every Malaysia page first put a
+  pharmacy page above "internal course transfer" for 转专业.
+  / 官方页面保留 Hub 的相关度顺序，只把澳洲专用页面放后面。
+- Removed four taught answers (GPA / 绩点 / WAM / 平均分, 2026-09-27) that were copies of an old Hub reply and hid the Hub's
+  current FAQ answers; backed up on the server first.
+  / 删除了 4 条测试时存下的旧 Hub 回复（GPA、绩点、WAM、平均分），它们挡住了 Hub 现在更准确的 FAQ；删除前已在服务器上备份。
+
+### Added / 新增
+- **Faculty teach-out notices** (Monash Hub #143): unit answers show "📌 学院通知：这门课有变动" with the faculty's wording
+  ("No longer offered - Replace with FIT3234") and its link.
+  / 课程答案显示学院的停开/替代通知（原文照录，附链接）。
+- **Areas of study by code** ("MMEDCHEM01介绍"): type, credit points, structure with unit codes and names, links.
+  / 支持按专业方向代码查询（如 MMEDCHEM01），显示类型、学分、结构和课程。
+
 ## 2026-10-02 (4)
 
 ### Changed / 变更
