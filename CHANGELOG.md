@@ -6,6 +6,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-04
 
 ### Fixed / 修复
+- Official pages after the first had only the English link, although Monash Hub has a Chinese page for each. Every page in the
+  list now gets its "📘 中文全文" link; the summary is still only on the first.
+  / 官方页面列表里第 2、3 条之前只有官网英文链接，现在每条都附 Monash Hub 中文全文链接，摘要仍只给第一条。
 - **"你能干什么" was forwarded to the owner.** Questions about the bot itself ("你会什么", "你是什么大模型", "能问什么",
   "你是真人吗") now get the introduction; in a group it says to @ the bot. The introduction lists units, degrees and
   policies, says it is not a chat model, and no longer uses FIT2004 (dropped from 2027) as the example.
