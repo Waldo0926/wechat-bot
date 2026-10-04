@@ -76,6 +76,8 @@ ignores a taught Q&A that does not mention that unit.
 - Always end an answer with the official link and the Monash Hub page; the owner's requirement is that students can
   verify the English original, and the bot exists to bring students to Monash Hub. Every reply that answers something has a
   Hub link: the unit, degree or guide page when there is one, otherwise `hub.search_link(question)` (`Brain._with_hub`).
+  Any official link in a reply gets the same page on the Hub under it (`hub.with_guides`, from `hub.guides`, which reads
+  `/guides` in the background every 6 hours).
   FAQ answers link the guide page they come from (`page_slug`, which needs Monash Hub after 2026-10-04).
 - A unit code glued to Chinese ("FIT2004有…") was a Hub bug (`\b`), fixed there; don't re-add a workaround.
 

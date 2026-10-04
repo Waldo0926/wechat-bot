@@ -7,12 +7,13 @@ link always goes with the answer, so the English original is one tap away.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 import jieba
@@ -647,6 +648,80 @@ async def _call(session: aiohttp.ClientSession, method: str, path: str, budget: 
     except Exception as exc:
         log.warning("hub %s %s failed: %s", method, path, exc or type(exc).__name__)
         return 0, None
+
+
+# -- official links -> their pages on Monash Hub --------------------------------------------------------
+
+_URL = re.compile(r"https?://[^\s，。；）)」】]+")
+
+
+def _url_key(url: str) -> str:
+    """Two spellings of one official page match: no scheme, no www., no query or trailing slash."""
+    parts = urlsplit(url.strip())
+    host = parts.netloc.lower().removeprefix("www.")
+    return (host + parts.path.rstrip("/")).lower()
+
+
+class GuideIndex:
+    """Official page URL -> the slug of its guide page on Monash Hub. With it, any official link the bot
+    sends (a taught answer, the owner's reply, an FAQ's source) goes out with the Hub's Chinese page
+    under it. /guides lists every indexed page (762 on 2026-10-04), read in the background so no
+    answer waits for it, and again every REFRESH_S."""
+    REFRESH_S = 6 * 3600
+    RETRY_S = 300
+    PAGE = 500
+
+    def __init__(self) -> None:
+        self.by_url: dict[str, str] = {}
+        self.next_load = 0.0
+        self._task: asyncio.Task[None] | None = None
+
+    def refresh_soon(self, session: aiohttp.ClientSession | None) -> None:
+        if session is None or time.monotonic() < self.next_load or (self._task and not self._task.done()):
+            return
+        self._task = asyncio.ensure_future(self._load(session))
+
+    async def _load(self, session: aiohttp.ClientSession) -> None:
+        by_url: dict[str, str] = {}
+        offset = 0
+        while True:
+            status, body = await _call(session, "GET", "/guides", 20.0, params={"limit": self.PAGE, "offset": offset})
+            results = (body or {}).get("results")
+            if results is None:
+                # Keep what we had and try again soon; a reply without the Hub page still has the search link.
+                self.next_load = time.monotonic() + self.RETRY_S
+                return
+            for p in results:
+                if p.get("url") and p.get("slug"):
+                    by_url.setdefault(_url_key(p["url"]), p["slug"])
+            offset += len(results)
+            if not results or offset >= (body.get("total") or 0):
+                break
+        self.by_url = by_url
+        self.next_load = time.monotonic() + self.REFRESH_S
+        log.info("hub guides: %d official pages", len(by_url))
+
+    def link(self, url: str) -> str | None:
+        slug = self.by_url.get(_url_key(url))
+        return f"{config.HUB_SITE}/guides/{slug}" if slug else None
+
+
+guides = GuideIndex()
+
+
+def with_guides(text: str) -> str:
+    """Under every line with an official link, the same page on Monash Hub, unless the reply has it."""
+    seen = set(_URL.findall(text))
+    out = []
+    for line in text.split("\n"):
+        out.append(line)
+        for url in _URL.findall(line):
+            link = None if url.startswith(config.HUB_SITE) else guides.link(url)
+            if link and link not in seen:
+                seen.add(link)
+                indent = line[: len(line) - len(line.lstrip())]
+                out.append(f"{indent}📘 Monash Hub 中文全文：{link}")
+    return "\n".join(out)
 
 
 def _down(status: int) -> bool:

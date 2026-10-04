@@ -40,7 +40,8 @@ def test_miss_escalates_and_answer_flows_back(b):
     pid = b.kb.open_pending()[0]["id"]
     out = say(b, ADMIN, f"答 {pid} 推荐 Campus Centre 的越南粉")
     assert {o.to for o in out} == {ADMIN, USER}
-    assert "越南粉" in next(o.text for o in out if o.to == USER)
+    relayed = next(o.text for o in out if o.to == USER)
+    assert "越南粉" in relayed and "📘 Monash Hub 上查看更多：https://monashhub.secureview.tech/search?q=" in relayed
     assert not b.kb.open_pending()
     # ... and it is now known.
     assert "越南粉" in say(b, USER, "食堂哪家好吃")[0].text

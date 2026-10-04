@@ -147,12 +147,14 @@ class Brain:
 
     # -- answering ------------------------------------------------------------------------------
     @staticmethod
-    def _with_hub(reply: str, question: str) -> str:
-        """Every answer points to Monash Hub. A reply that has no Hub page of its own (a taught answer,
-        an article) gets the Hub's search for the question, which shows its answer and related pages."""
+    def _with_hub(reply: str, question: str, sep: str = "\n") -> str:
+        """Every answer points to Monash Hub: each official link gets the same page on the Hub under it,
+        and a reply with no Hub page at all (an article, a taught answer without a link) gets the Hub's
+        search for the question, which shows its answer and related pages."""
+        reply = hub.with_guides(reply)
         if config.HUB_SITE in reply:
             return reply
-        return reply + "\n📘 Monash Hub 上查看更多：" + hub.search_link(question)
+        return reply + sep + "📘 Monash Hub 上查看更多：" + hub.search_link(question)
 
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:
         row = self.kb.get_qa(m.id)
@@ -172,6 +174,7 @@ class Brain:
 
     async def answer(self, question: str) -> tuple[str | None, str, str]:
         """(reply or None, route, detail). route is qa | hub | article | mixed | miss."""
+        hub.guides.refresh_soon(self.http)
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
@@ -217,11 +220,10 @@ class Brain:
             parts.append(h.text)
             route.append("hub")
         if parts:
-            if not any(config.HUB_SITE in p for p in parts):
-                parts.append("📘 Monash Hub 上查看更多：" + hub.search_link(question))
-            parts.append("如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。")
+            body = self._with_hub("\n\n".join(parts), question, sep="\n\n")
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
-            return "\n\n".join(parts), "+".join(route), detail
+            return (body + "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。",
+                    "+".join(route), detail)
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
             # (alerts.py already tells him the Hub is down).
@@ -382,8 +384,8 @@ class Brain:
                     return "格式：答 编号 答案 [| 链接]"
                 qa_id = kb.add_qa(p["question"], answer, url)
                 kb.close_pending(n, "answered", qa_id)
-                self._deferred.append(Out(p["user_id"], f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n"
-                                          f"{answer}" + (f"\n🔗 {url}" if url else "")))
+                reply = f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
+                self._deferred.append(Out(p["user_id"], self._with_hub(reply, p["question"])))
                 if _can_push(p["user_id"]):
                     return f"✅ 已回复提问人，并记为问答 #{qa_id}"
                 return f"✅ 已记为问答 #{qa_id}。对方是公众号用户，没法主动推送，他下次发消息时会看到你的回复。"
