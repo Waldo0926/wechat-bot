@@ -1,4 +1,4 @@
-# AGENTS.md — read this before changing anything
+# AGENTS.md: read this before changing anything
 
 For AI coding agents and for human maintainers taking over. The previous maintainer worked in a tool session whose
 notes do not carry over, so what a newcomer needs is written here. Start with [README.md](README.md) (what it is),
@@ -55,7 +55,7 @@ ignores a taught Q&A that does not mention that unit.
 - Group chats go through a different, unofficial channel: the MonashGuide account in jwping/wxbot (`wxbot/pcwx.py`,
   docs/OPERATIONS.md §5b). The owner chose it on 2026-10-02 knowing the ban risk; it must stay a separate small account,
   and group messages that do not @ it must never be stored.
-- Accounts outside mainland China are served by `ilinkai.wechat.com`; its CDN returns **HTTP 524 after ~15 s** — that is an
+- Accounts outside mainland China are served by `ilinkai.wechat.com`; its CDN returns **HTTP 524 after ~15 s**; that is an
   empty long poll (`ilink.EMPTY_POLL_STATUSES`), not an error. The update cursor (`kv.sync_buf`) only advances on success.
 - `ret/errcode -14` (or `-2` + "unknown error") = session expired → the owner must re-scan (`python -m wxbot login`). Alerts
   cannot be delivered then (they go through iLink): issue #3.
@@ -85,7 +85,7 @@ ignores a taught Q&A that does not mention that unit.
 - Deploy only with `deploy/push.sh`. A hand-written `rsync --delete` once wiped the server venv.
 - `/opt/monash-hub` is not readable by the `wxbot` user, hence `wechat-bot-mamo.service` copies files with `ExecStartPre=+`.
 - The `sqlite3` CLI is not installed on the VPS; use Python.
-- The VPS expires around February 2027 (issue #2). Data (`kb.sqlite`) is **not backed up** (issue #1).
+- The VPS expires around February 2027 (issue #2). `kb.sqlite` is backed up nightly to `data/backups/` on the same disk; the off-site copy is still open (issue #1).
 
 ## Testing
 

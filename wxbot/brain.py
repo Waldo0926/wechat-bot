@@ -91,6 +91,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 也问 编号 另一种问法    —— 给问答加同义问法
 改 编号 新答案 [| 链接]  —— 修改答案
 删 编号 / 看 编号        —— 删除 / 查看问答
+列表 [页码]             —— 所有问答，每页 20 组
 查 关键词              —— 看知识库里会匹配到什么
 试 问题                —— 模拟回答并显示命中来源
 待答                  —— 没答上来的问题
@@ -102,7 +103,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
+_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 # The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
@@ -124,6 +125,12 @@ def _short(user_id: str) -> str:
         return ("微信群 " + body.split("@")[0][-6:] + " 的 " + body.split("|", 1)[1][:12]) if "|" in body \
             else "MonashGuide 私聊 " + body[:12]
     return user_id.split("@")[0][:10]
+
+
+def _waited(created_at: float, now: float | None = None) -> str:
+    """How long a pending question has waited; over 3 days it is flagged (issue #5)."""
+    days = int(((now or time.time()) - created_at) // 86400)
+    return "今天" if days < 1 else f"{days} 天前" + (" ⏰" if days > 3 else "")
 
 
 def _in_group(user_id: str) -> bool:
@@ -416,7 +423,19 @@ class Brain:
             rows = kb.open_pending()
             if not rows:
                 return "没有待答问题 👍"
-            return "\n".join(f"#{r['id']}（{_short(r['user_id'])}）{r['question']}" for r in rows)
+            return "\n".join(f"#{r['id']}（{_short(r['user_id'])}，{_waited(r['created_at'])}）{r['question']}"
+                             for r in rows)
+
+        if cmd == "列表":
+            page = int(rest) if rest.isdigit() and int(rest) > 0 else 1
+            total = kb.count("qa")
+            rows = kb.list_qa(offset=(page - 1) * 20, limit=20)
+            if not rows:
+                return "还没有教过的问答" if not total else f"没有第 {page} 页（共 {total} 组）"
+            pages = (total + 19) // 20
+            lines = [f"#{r['id']}（命中 {r['hits']}）{r['question']}" for r in rows]
+            more = f"\n发「列表 {page + 1}」看下一页" if page < pages else ""
+            return f"问答第 {page}/{pages} 页，共 {total} 组：\n" + "\n".join(lines) + more
 
         if cmd == "收录":
             url_m = mamo.ARTICLE_URL.search(rest)
@@ -440,7 +459,9 @@ class Brain:
             routes = kb.db.execute("SELECT route, COUNT(*) FROM log WHERE at>? AND route!='command' GROUP BY route",
                                    (day,)).fetchall()
             r = "，".join(f"{a} {b}" for a, b in routes) or "无"
+            expired = kb.expired_outbox(config.OUTBOX_DAYS * 86400)
+            stale = f"\n超过 {config.OUTBOX_DAYS:g} 天没送出、已作废的回复：{expired} 条" if expired else ""
             return (f"问答 {kb.count('qa')} 组（{kb.count('qa_phrase')} 种问法），文章 {kb.count('article')} 篇，"
-                    f"联系人 {kb.count('contact')} 个，待答 {len(kb.open_pending(999))} 个\n近 24 小时：{r}")
+                    f"联系人 {kb.count('contact')} 个，待答 {len(kb.open_pending(999))} 个\n近 24 小时：{r}" + stale)
 
         return ADMIN_HELP

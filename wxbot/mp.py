@@ -70,6 +70,23 @@ def reply_xml(to: str, frm: str, content: str) -> str:
             f"<Content><![CDATA[{content}]]></Content></xml>")
 
 
+def queued_texts(items: list[tuple[float, str]], now: float | None = None) -> list[str]:
+    """Outbox messages for a reply. One that waited days says which day it was written, so
+    "Waldo 的回复" does not read as something he just said."""
+    now = now or time.time()
+    out = []
+    for at, text in items:
+        if now - at > config.OUTBOX_DATED_DAYS * 86400:
+            day = time.localtime(at)
+            text = f"（{day.tm_mon} 月 {day.tm_mday} 日的回复）\n{text}"
+        out.append(text)
+    return out
+
+
+def take_queued(kb: KB, user: str) -> list[str]:
+    return queued_texts(kb.take_outbox(user, config.OUTBOX_DAYS * 86400))
+
+
 def default_welcome() -> str:
     return "欢迎关注“马莫百科”公众号！"
 
@@ -148,14 +165,14 @@ class MPServer:
         have not seen the 关注语 - it goes ahead of the answer."""
         if is_greeting(text):
             # "1" after a 稍等 is a request for the queued answer, not for the introduction again.
-            queued = self.kb.take_outbox(user)
+            queued = take_queued(self.kb, user)
             return "\n\n".join(queued) if queued else self.welcome()
         outs = await self.brain.handle(user, text)
         mine = [o.text for o in outs if o.to == user]
         others = [o for o in outs if o.to != user]
         if others:
             spawn(self.forward(others))
-        queued = self.kb.take_outbox(user)
+        queued = take_queued(self.kb, user)
         reply = "\n\n".join(queued + mine)
         if first:
             custom = self.kb.kv_get("mp_welcome") or default_welcome()

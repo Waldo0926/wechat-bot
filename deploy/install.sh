@@ -8,6 +8,6 @@ venv/bin/pip install -q --upgrade pip
 venv/bin/pip install -q -r requirements.txt
 install -d -o wxbot -g wxbot -m 700 data
 find . -path ./data -prune -o -exec chown root:root {} +
-for u in wechat-bot.service wechat-bot-mamo.service wechat-bot-mamo.timer; do install -m 644 deploy/$u /etc/systemd/system/$u; done
+for u in wechat-bot.service wechat-bot-mamo.service wechat-bot-mamo.timer wechat-bot-backup.service wechat-bot-backup.timer; do install -m 644 deploy/$u /etc/systemd/system/$u; done
 systemctl daemon-reload
 echo "installed"

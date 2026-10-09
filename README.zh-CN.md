@@ -1,10 +1,15 @@
-# wechat-bot — 马莫百科问答机器人
+# wechat-bot：马莫百科问答机器人
+
+[![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![aiohttp](https://img.shields.io/badge/aiohttp-3.9%2B-2C5BB4?logo=aiohttp&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
+![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
+![No LLM](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E4%B8%8D%E4%BD%BF%E7%94%A8-lightgrey)
 
 中文 · [English](README.md)
 
-「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，
-机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会
-转给作者，作者的回复会发回给提问人，并被机器人记住。
+「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会转给作者，作者的回复会发回给提问人，并被机器人记住。
 
 > 学生个人项目，与 Monash University 无官方隶属关系。涉及选课、毕业、签证的决定请以学校官方页面为准。
 
@@ -12,14 +17,11 @@
 
 每条消息按顺序尝试三个来源：
 
-1. **作者教过的问答**（`教 问题 | 答案`）——模糊匹配，可以给同一个答案补多种问法（`也问`）。
-2. **[Monash Hub](https://monashhub.secureview.tech)**（姊妹项目，`POST /api/v1/ask?locale=zh`）：
-   课程代码对应的 Handbook 信息（考核、先修、开课、工作量，以及课程简介和学习目标）、官方 FAQ 和官方页面。
-   用网站自己的中文和术语表渲染。
-3. **马莫百科文章**——对公众号文章的标题、摘要和正文做匹配，回复文章链接。
+1. **作者教过的问答**（`教 问题 | 答案`）：模糊匹配，可以给同一个答案补多种问法（`也问`）。
+2. **[Monash Hub](https://monashhub.secureview.tech)**（姊妹项目，`POST /api/v1/ask?locale=zh`）：课程代码对应的 Handbook 信息（考核、先修、开课、工作量，以及课程简介和学习目标）、官方 FAQ 和官方页面。用网站自己的中文和术语表渲染。
+3. **马莫百科文章**：对公众号文章的标题、摘要和正文做匹配，回复文章链接。
 
-都匹配不上时，机器人告诉提问人"已转给作者"，同时作者在自己的微信里收到一条"待答 #N"，回复 `答 N 你的答案`
-即可。答案会发给提问人（见"限制"），并存成新的问答，下次同样的问题机器人自己就能答。
+都匹配不上时，机器人告诉提问人"已转给作者"，同时作者在自己的微信里收到一条"待答 #N"，回复 `答 N 你的答案` 即可。答案会发给提问人（见"限制"），并存成新的问答，下次同样的问题机器人自己就能答。
 
 ```
 同学 ──► 马莫百科 公众号 ──► https://wxbot.secureview.tech/mp（nginx）──► wxbot（aiohttp，127.0.0.1:8102）
@@ -37,12 +39,11 @@
 |---|---|---|
 | 公众号消息回调 | 所有人 | 对外入口；未认证的个人订阅号只能被动回复（5 秒内、2048 字节内、每条消息回一条） |
 | iLink「ClawBot」（腾讯官方个人机器人接口） | 只有作者 | 只属于扫码的那个号，别人加不了、也拉不进群，所以用作管理后台和告警渠道 |
+| MonashGuide 个人号，通过 jwping/wxbot（`wxbot/pcwx.py`） | 群聊、私聊 | 在群里被 @ 时回答；非官方方案，所以用单独的小号（封号风险作者已知晓）。设置 `WXBOT_OWNER_WXID` 后，待答通知通过它发到作者微信，ClawBot 掉线时告警也改走它 |
 
 ## 为什么不用 AI
 
-Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 jieba 分词 + 中文双字组 + IDF 加权重叠
-（`wxbot/kb.py`），每条回答都能追溯到一条问答、一个 Handbook 字段或一个文章链接。没有作者的决定，不要往
-回答流程里加大模型。
+Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 jieba 分词 + 中文双字组 + IDF 加权重叠（`wxbot/kb.py`），每条回答都能追溯到一条问答、一个 Handbook 字段或一个文章链接。没有作者的决定，不要往回答流程里加大模型。
 
 ## 功能
 
@@ -51,26 +52,28 @@ Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 ji
 - 默认年份的 Handbook 里没有这门课时（FIT2004 不在 2027 年），退回最近收录它的年份，并说明。
 - 新关注的人第一次发消息，会先收到**关注语**，再收到答案，合在一条回复里。
 - 作者在微信里管理：教、改、答、统计、查看（见下表）。
-- 出问题时机器人自己把提醒推到作者的 ClawBot（同类问题限频），不用盯日志。
+- 出问题时机器人自己把提醒推到作者的 ClawBot（同类问题限频），ClawBot 掉线时改走 MonashGuide，不用盯日志。
+- 每晚自动备份知识库；可以单独导出教过的问答（不含用户数据）。
 
-### 作者命令（发给 ClawBot 对话）
+### 作者命令（发给 ClawBot 对话，或者用作者自己的微信发给 MonashGuide）
 
 | 命令 | 含义 |
 |---|---|
 | `教 问题 \| 答案 [\| 链接]` | 新增问答 |
 | `也问 编号 另一种问法` | 给问答补一种问法 |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | 修改 / 删除 / 查看 |
+| `列表 [页码]` | 所有问答，每页 20 组，带命中次数 |
 | `查 关键词` · `试 问题` | 看会匹配到什么 / 模拟完整回答并显示来源 |
-| `待答` · `答 编号 答案` · `忽略 编号` | 待答问题；回答（也可发「编号 答案」，或引用待答通知）/ 跳过 |
+| `待答` · `答 编号 答案` · `忽略 编号` | 待答问题（显示等了多久）；回答（也可发「编号 答案」，或引用待答通知；再答一次就是更正）/ 跳过 |
 | `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | 收录 / 移除马莫百科文章（直接发链接也行） |
 | `关注语 [新内容]` | 查看 / 设置欢迎语 |
 | `统计` · `管理` | 使用情况 / 命令列表 |
 
 ## 需要知道的限制
 
-- 个人订阅号不能主动推送：作者对转人工问题的回答，要等提问人下一次给公众号发消息时才显示。公众号认证后可以解决
-  （[#11](https://github.com/Waldo0926/wechat-bot/issues/11)）。
-- ClawBot 只属于扫码的那个号，官方渠道做不到"在群里 @ 机器人"（[#15](https://github.com/Waldo0926/wechat-bot/issues/15)）；进群靠 `进群` 问答。
+- 个人订阅号不能主动推送：作者对转人工问题的回答，要等提问人下一次给公众号发消息时才显示。公众号认证后可以解决（[#11](https://github.com/Waldo0926/wechat-bot/issues/11)）。
+- ClawBot 只属于扫码的那个号，进不了群（[#15](https://github.com/Waldo0926/wechat-bot/issues/15)）。群聊走 MonashGuide，这是非官方方案，有封号风险。
+- 提问人一直不再发消息的话，待发回复 `WXBOT_OUTBOX_DAYS`（30）天后作废；超过 3 天的会注明是哪天的回复。
 - iLink 会话会过期，需要重新扫码 `python -m wxbot login`（见 [docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md)）。
 
 ## 快速开始（开发）
@@ -84,10 +87,9 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,export-qa,import-qa}`。
 
-要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts`
-复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
+要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
 ## 配置（环境变量）
 
@@ -95,13 +97,18 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 |---|---|---|
 | `WXBOT_HOME` | 仓库根目录 | `data/` 所在位置 |
 | `WXBOT_HUB_API` | `http://127.0.0.1:8100/api/v1` | Monash Hub API 地址 |
-| `WXBOT_MP_TOKEN` | — | 填在公众号后台的 Token；不设置则不启动 `/mp` 服务 |
+| `WXBOT_MP_TOKEN` | 无 | 填在公众号后台的 Token；不设置则不启动 `/mp` 服务 |
 | `WXBOT_MP_PORT` | `8102` | `/mp` 服务的本地端口 |
 | `WXBOT_OWNER_NAME` | `Waldo` | "转给 …" 回复里的名字 |
 | `WXBOT_MAMO_TS`、`WXBOT_HUB_I18N_DIR` | `data/` 下 | Monash Hub 文件的副本，由同步定时器更新 |
 | `WXBOT_QA_STRONG` / `WXBOT_QA_WEAK` | `0.6` / `0.42` | 教过的问答阈值（直接回答 / "你问的是不是…"） |
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | 文章匹配阈值 |
-| `WXBOT_MP_APPID`、`WXBOT_MP_SECRET` | — | 仅用于没在用的 `mamo-sync-api` |
+| `WXBOT_OUTBOX_DAYS` | `30` | 超过这个天数的公众号待发回复不再显示 |
+| `WXBOT_PCWX_API`、`WXBOT_PCWX_SECRET` | 无 | MonashGuide（jwping/wxbot）的 API 地址和回调密钥；都为空则关闭 |
+| `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | MonashGuide 回调监听地址（docker 网桥） |
+| `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | 手打的"@名字"也算 @ 了机器人 |
+| `WXBOT_OWNER_WXID` | 无 | 作者的 wxid：待答通知和备用告警通过 MonashGuide 发到这里 |
+| `WXBOT_MP_APPID`、`WXBOT_MP_SECRET` | 无 | 仅用于没在用的 `mamo-sync-api` |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 
@@ -116,6 +123,7 @@ wxbot/
   hub.py        Monash Hub 客户端和消息排版（课程简介、年份回退）
   hub_i18n.py   从网站的 TypeScript 里读中文界面文案和 Handbook 术语表
   ilink.py      腾讯 iLink Bot API 客户端
+  pcwx.py       MonashGuide 个人号（群聊），通过 jwping/wxbot
   mamo.py       马莫百科文章抓取和文章列表同步
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
   tasks.py      spawn()：启动后台任务并保留引用，保证跑完
@@ -126,13 +134,10 @@ docs/           运维手册（中文 / English）
 
 ## 部署
 
-和 Monash Hub 在同一台 VPS，目录 `/opt/wechat-bot`，运行用户 `wxbot`，用 `./deploy/push.sh` 部署。
-首次安装、nginx、证书、公众号设置、扫码登录、故障排查，全部在
-[docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md)（[English](docs/OPERATIONS.md)）。
+和 Monash Hub 在同一台 VPS，目录 `/opt/wechat-bot`，运行用户 `wxbot`，用 `./deploy/push.sh` 部署。首次安装、nginx、证书、公众号设置、扫码登录、故障排查，全部在 [docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md)（[English](docs/OPERATIONS.md)）。
 
 ## 项目状态
 
-见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md) 和[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues)。
-维护者和 AI 助手：先读 [AGENTS.md](AGENTS.md)。
+见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md) 和[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues)。维护者和 AI 助手：先读 [AGENTS.md](AGENTS.md)。
 
 还没有选择开源许可证（私有仓库）。

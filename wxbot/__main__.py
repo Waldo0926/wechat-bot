@@ -1,4 +1,4 @@
-"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status}"""
+"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,export-qa,import-qa}"""
 from __future__ import annotations
 
 import argparse
@@ -53,6 +53,16 @@ def _status() -> None:
     }, ensure_ascii=False, indent=1))
 
 
+def _backup(directory: Path, keep: int) -> None:
+    """kb-YYYYmmdd-HHMMSS.sqlite in directory, keeping the newest `keep` (issue #1)."""
+    dest = directory / time.strftime("kb-%Y%m%d-%H%M%S.sqlite")
+    KB(config.DB_FILE).backup(dest)
+    old = sorted(directory.glob("kb-*.sqlite"))[:-keep] if keep > 0 else []
+    for f in old:
+        f.unlink()
+    print(f"backed up to {dest} ({dest.stat().st_size} bytes); removed {len(old)} old")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("aiohttp").setLevel(logging.WARNING)
@@ -72,6 +82,12 @@ def main() -> None:
     sub.add_parser("mamo-sync")
     sub.add_parser("mamo-sync-api")
     sub.add_parser("status")
+    bk = sub.add_parser("backup")
+    bk.add_argument("--dir", default=str(config.DATA / "backups"))
+    bk.add_argument("--keep", type=int, default=14)
+    sub.add_parser("export-qa")
+    im = sub.add_parser("import-qa")
+    im.add_argument("file")
     args = p.parse_args()
 
     if args.cmd == "login":
@@ -86,6 +102,13 @@ def main() -> None:
         asyncio.run(_mamo(args))
     elif args.cmd == "status":
         _status()
+    elif args.cmd == "backup":
+        _backup(Path(args.dir), args.keep)
+    elif args.cmd == "export-qa":
+        print(json.dumps(KB(config.DB_FILE).export_qa(), ensure_ascii=False, indent=1))
+    elif args.cmd == "import-qa":
+        items = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        print(f"added {KB(config.DB_FILE).import_qa(items)} of {len(items)}")
 
 
 if __name__ == "__main__":
