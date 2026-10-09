@@ -25,6 +25,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / `mamo-sync-api` 里的 `time.sleep` 会卡住事件循环；`/health` 改成 async 处理函数。
 
 ### Added / 新增
+- **Nightly backup** (issue #1): `python -m wxbot backup` writes a consistent copy of `kb.sqlite` (SQLite online backup) to
+  `data/backups/` and keeps the newest 14; `wechat-bot-backup.timer` runs it at 03:30. `export-qa` / `import-qa` move the
+  taught answers on their own, with no user data. The off-site copy is still to be set up on the server.
+  / 每晚备份知识库：`python -m wxbot backup` 把 `kb.sqlite` 的一致副本写到 `data/backups/`，保留 14 份，由 `wechat-bot-backup.timer` 每天 03:30 运行。`export-qa` / `import-qa` 单独导出、导入教过的问答，不含用户数据。异地备份还需要在服务器上配置。
+- **Stale outbox replies expire** (issue #5): a queued 公众号 reply older than `WXBOT_OUTBOX_DAYS` (30) is no longer
+  shown and is counted in `统计`; one older than 3 days says which day it was written. `待答` shows how long each
+  question has waited and flags those over 3 days with ⏰.
+  / 待发回复超过 30 天不再显示，`统计` 里会列出条数；超过 3 天的回复会注明日期。`待答` 显示每个问题等了多久，超过 3 天加 ⏰。
+- **`列表 [页码]`** (issue #4, part): every Q&A with its first phrasing and hit count, 20 per page.
+  / 新命令 `列表`：分页列出所有问答和命中次数。
 - **CI** (issue #12): GitHub Actions runs `ruff check --select E9,F` and the tests on every push to `main` and every pull request.
   / 加了 GitHub Actions：每次推送和 PR 都跑 ruff 基本检查和全部测试。
 - **Tests for the iLink client, the ClawBot loop and the 马莫百科 sync** (issue #13, except the QR login): 524 as an empty
@@ -36,6 +46,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / ClawBot 掉线时告警改走 MonashGuide 发到作者自己的微信（需要配置 `WXBOT_OWNER_WXID` 和 MonashGuide）。
 
 ### Changed / 改动
+- Docs: the READMEs describe the MonashGuide group-chat channel and its settings (they still said group chats were not
+  possible), carry badges, and the Chinese docs are no longer hard-wrapped (GitHub showed a space at every line break).
+  / 文档：README 补上 MonashGuide 群聊通道和相关配置（之前还写着群聊做不到），加了徽章；中文文档去掉手动换行（GitHub 会在换行处显示多余空格）。
 - A unit answer reads each year's unit page from Monash Hub once instead of up to three times, which leaves more of the
   4-second 公众号 budget for the answer. SQLite indexes for the outbox, pending questions, the log and phrasings.
   / 一个课程问题对同一年的课程页只请求一次 Monash Hub（之前最多三次），给公众号 4 秒的时限留出余量；给待发、待答、日志和问法表加了索引。
@@ -51,8 +64,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **Every official link goes out with its Monash Hub page.** The bot reads the Hub's list of indexed official pages
   (`/guides`, 762 pages) in the background every 6 hours, and under any line with an official link (a taught answer, the
   owner's 「答」 reply, an FAQ's source) adds "📘 Monash Hub 中文全文" for the same page.
-  / 每条回复都带 Monash Hub 链接：官方页面每条都有中文摘要和中文全文链接；FAQ 链到 Hub 上对应的指南页；人工教的问答、公众号文章等
-  没有 Hub 页面的回答附 Hub 搜索链接；匹配到文章时也一起列出 Hub 上的官方页面；自我介绍、关注语和转人工的回复也加了 Hub 链接。
+  / 每条回复都带 Monash Hub 链接：官方页面每条都有中文摘要和中文全文链接；FAQ 链到 Hub 上对应的指南页；人工教的问答、公众号文章等没有 Hub 页面的回答附 Hub 搜索链接；匹配到文章时也一起列出 Hub 上的官方页面；自我介绍、关注语和转人工的回复也加了 Hub 链接。
   / 回复里只要有官网链接（人工教的问答、Waldo 的人工回复、FAQ 原文），下面就附上 Hub 上同一页的中文全文链接。
 
 ### Fixed / 修复
@@ -89,8 +101,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   @-s the asker and the owner in that group (every time); when the owner replies in the group @-ing the asker, the reply is
   learned as the answer. 公众号 and private-chat misses go to the owner's own WeChat through MonashGuide, where he can use
   「答」 and the other admin commands; ClawBot keeps only the alerts. If he is not in the group, he gets a private note.
-  / 群里答不上来的问题直接在群里 @ 提问人和 Waldo；Waldo 在群里 @ 提问人回答后自动记进知识库。公众号和私聊答不上来的，
-  由 MonashGuide 私聊发给 Waldo 的微信，在那里直接「答 编号」；ClawBot 只用来收告警。Waldo 不在群里时改为私聊通知。
+  / 群里答不上来的问题直接在群里 @ 提问人和 Waldo；Waldo 在群里 @ 提问人回答后自动记进知识库。公众号和私聊答不上来的，由 MonashGuide 私聊发给 Waldo 的微信，在那里直接「答 编号」；ClawBot 只用来收告警。Waldo 不在群里时改为私聊通知。
 - Group replies @ the asker by their WeChat nickname (was "@同学"); a hand-typed "@马莫百科" counts as a mention.
   / 群里回复用提问人的微信昵称 @ 对方；手打的「@马莫百科」也算 @ 机器人。
 
@@ -101,13 +112,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   privately; it answers like the 公众号 and @-s the asker. Runs on the unofficial jwping/wxbot (PC WeChat in Docker) with a
   separate account; only @-mentions and private messages are read. Forwarded questions answered with 「答」 go back to the group.
   Owner's decision (2026-10-02), replacing the "tracking only" position of #15.
-  / 通过 MonashGuide 个人号支持微信群：同学在群里 @ 它或私聊提问，机器人回答并 @ 提问人。基于非官方的 jwping/wxbot，
-  用单独的小号；只读 @ 它的消息和私聊。转人工的问题回答后发回原群。
+  / 通过 MonashGuide 个人号支持微信群：同学在群里 @ 它或私聊提问，机器人回答并 @ 提问人。基于非官方的 jwping/wxbot，用单独的小号；只读 @ 它的消息和私聊。转人工的问题回答后发回原群。
 
 ## 2026-10-02 (2)
 
 ### Added / 新增
-- **Degrees**: a degree code (C2001) or name ("计算机科学学士要修多少学分") gets a degree card from `/courses` — type,
+- **Degrees**: a degree code (C2001) or name ("计算机科学学士要修多少学分") gets a degree card from `/courses`: type,
   credit points, years, campuses (Malaysia first), majors/minors, structure, with the Handbook and Monash Hub links. A degree
   the default year dropped is read from the year before, and the card says so.
   / 学位：问学位代码或学位名，回复学位卡片（学分、年限、校区、专业方向、辅修、课程结构，附官网和 Monash Hub 链接）。
@@ -136,8 +146,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-02
 
 ### Changed / 变更
-- **"FIT2102学什么" now answers with the unit itself** — summary, learning outcomes, assessment, offerings, prerequisites,
-  then the Handbook and Monash Hub links (≤ 1500 bytes) — instead of only a link. Monash Hub's `/ask` returns a bare
+- **"FIT2102学什么" now answers with the unit itself**: summary, learning outcomes, assessment, offerings, prerequisites,
+  then the Handbook and Monash Hub links (≤ 1500 bytes), instead of only a link. Monash Hub's `/ask` returns a bare
   link block for a unit code with no intent keyword; the bot now fetches `/units/{code}?locale=zh`.
   / "FIT2102学什么"这类问题现在直接回答课程简介、学习目标、考核方式、开课安排和先修，最后才是官网链接，不再只给链接。
 - **Falls back to the latest Handbook year that lists the unit** when the default year dropped it (FIT2004 and others are
@@ -146,7 +156,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - Workload text uses the website's Chinese instead of the English paragraph from `/ask`.
   / 工作量说明改用网站里的中文，不再贴英文长段落。
 
-## 2026-09-27 — first working version / 第一个可用版本
+## 2026-09-27: first working version / 第一个可用版本
 
 ### Added / 新增
 - **iLink (ClawBot) channel** with QR login, long-polling and send; used as the owner's admin console.
@@ -176,7 +186,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ### Fixed / 修复
 - iLink on the international host answers long polls with HTTP 524 after ~15 s; treated as an empty poll.
   / 国际节点 15 秒后返回 524，按空轮询处理。
-- Unit codes glued to Chinese ("FIT2004有期末考试吗") were missed by Monash Hub's `\b` regex — worked around in the bot,
+- Unit codes glued to Chinese ("FIT2004有期末考试吗") were missed by Monash Hub's `\b` regex; worked around in the bot,
   then fixed in Monash Hub itself and the workaround removed.
   / 课程代码紧贴中文时 Monash Hub 识别不出：先在机器人侧绕过，Monash Hub 修好后删除了绕过代码。
 - A unit question is no longer taken by a taught Q&A that names no unit.

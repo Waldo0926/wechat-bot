@@ -158,6 +158,8 @@ def test_a_late_answer_waits_in_the_outbox(env, monkeypatch):
     async def go(c):
         first = content_of(await (await c.post("/mp", params=sign(), data=msg("u9", "问题", msgid="77"))).text())
         await asyncio.sleep(0.3)
+        # Only the first reply is meant to be late; 50 ms is too tight for a busy CI runner.
+        monkeypatch.setattr(mp, "REPLY_BUDGET_S", 4.0)
         later = content_of(await (await c.post("/mp", params=sign(), data=msg("u9", "1", msgid="78"))).text())
         return first, later
     first, later = run(server, go)

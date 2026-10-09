@@ -12,8 +12,9 @@ Nothing here needs the model-based tooling: every step is a shell command.
 | Code, venv | `/opt/wechat-bot/` (root-owned; the service cannot modify its own code) |
 | Data | `/opt/wechat-bot/data/` (owner `wxbot`, mode 700): `kb.sqlite`, `account.json` (iLink token, mode 600), `mamo.ts`, `hub-i18n/` |
 | Secrets | `/opt/wechat-bot/.env` (root, mode 600; `WXBOT_MP_TOKEN`) |
-| Service | `wechat-bot.service` — one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop |
+| Service | `wechat-bot.service`, one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop |
 | Sync job | `wechat-bot-mamo.timer` (every 6 h) → `wechat-bot-mamo.service`: copies Monash Hub's `frontend/data/mamo.ts` and `frontend/i18n/{index,handbook-terms}.ts` into `data/` (as root, because `/opt/monash-hub` is not readable by `wxbot`) and indexes new 马莫百科 posts |
+| Backup | `wechat-bot-backup.timer` (03:30) → `wechat-bot-backup.service`: `python -m wxbot backup`, a copy of `kb.sqlite` in `data/backups/`, newest 14 kept (§8) |
 | nginx | site `wxbot` (`/etc/nginx/sites-available/wxbot`, source `deploy/nginx-wxbot.conf`): only `location = /mp` is proxied; everything else is 404 |
 | Certificate | Let's Encrypt via certbot webroot `/var/www/html`, renewed by the existing certbot timer |
 | DNS | `wxbot.secureview.tech` A record → the VPS (set at name.com) |
@@ -48,10 +49,10 @@ loses no messages.
    `certbot certonly --webroot -w /var/www/html -d <host>`, then install the full file and `nginx -t && systemctl reload nginx`.
 5. If Monash Hub is on the same box, the sync job works as is. Otherwise point `WXBOT_HUB_API` at the Hub's public API and
    provide `data/mamo.ts` and `data/hub-i18n/*.ts` another way (see [issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)).
-6. `systemctl enable --now wechat-bot-mamo.timer wechat-bot.service`.
+6. `systemctl enable --now wechat-bot-mamo.timer wechat-bot-backup.timer wechat-bot.service`.
 7. Log in (§4) and configure the 公众号 (§5).
 
-## 4. iLink (ClawBot) login — first time, and whenever the session expires
+## 4. iLink (ClawBot) login: first time, and whenever the session expires
 
 Symptoms of an expired session: the owner's chat stops answering; `status` shows `session_expired`; the log says
 `iLink session expired`. (The 公众号 side keeps working.)
@@ -148,8 +149,15 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 
 ## 8. Backups, retention, end of life
 
-- **There is no backup of `data/kb.sqlite` yet** ([issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)). Until that is
-  fixed, take a copy by hand after teaching a lot (the `sqlite3` CLI is not installed on the VPS, so use Python, as `wxbot`):
-  `python -c "import sqlite3; s=sqlite3.connect('data/kb.sqlite'); d=sqlite3.connect('/tmp/kb.bak'); s.backup(d)"`.
+- **Nightly backup.** `wechat-bot-backup.timer` (03:30) runs `python -m wxbot backup`, which writes a consistent copy
+  (SQLite online backup) to `data/backups/kb-YYYYmmdd-HHMMSS.sqlite` and keeps the newest 14. Enable it once with
+  `systemctl enable --now wechat-bot-backup.timer`. These copies are on the same disk: add `/opt/wechat-bot/data/backups`
+  to the off-site / j1900 pull ([issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)).
+- **Restore:** `systemctl stop wechat-bot`, copy the chosen `kb-*.sqlite` over `data/kb.sqlite` (owner `wxbot`, delete
+  `kb.sqlite-wal` and `kb.sqlite-shm` first), `systemctl start wechat-bot`.
+- **Taught answers on their own:** `python -m wxbot export-qa > qa.json` writes every Q&A with its phrasings, answer and
+  link, and nothing about users; `python -m wxbot import-qa qa.json` adds them to another database (pairs already there
+  are skipped). Handy for review, or for moving to a new server.
+- Undelivered 公众号 replies older than `WXBOT_OUTBOX_DAYS` (30) are no longer shown; `统计` counts them.
 - Users' questions and openids are stored without a retention limit ([issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)).
 - The VPS is paid until about February 2027 ([issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)).

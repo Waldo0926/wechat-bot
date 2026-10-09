@@ -38,6 +38,11 @@ QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))
 ARTICLE_MIN = float(os.environ.get("WXBOT_ARTICLE_MIN", "0.5"))
 ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this, articles go before a hub FAQ
 
+# A 公众号 user sees a queued reply with their next message. After this many days it is dropped
+# (still in the table, counted in 统计); after OUTBOX_DATED_DAYS it says which day it was written.
+OUTBOX_DAYS = float(os.environ.get("WXBOT_OUTBOX_DAYS", "30"))
+OUTBOX_DATED_DAYS = 3
+
 # The MonashGuide personal account through jwping/wxbot (container wxbot-wechat). Empty API = off.
 # The callback listens on the docker bridge so only the container (and the host) can reach it; the
 # secret is the last path segment of the URL registered with wxbot.

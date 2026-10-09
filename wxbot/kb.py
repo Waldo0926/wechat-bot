@@ -335,12 +335,20 @@ class KB:
     def queue_outbox(self, user_id: str, text: str) -> None:
         self.db.execute("INSERT INTO outbox(user_id, text, created_at) VALUES (?,?,?)", (user_id, text, time.time()))
 
-    def take_outbox(self, user_id: str) -> list[str]:
-        rows = self.db.execute("SELECT id, text FROM outbox WHERE user_id=? AND delivered_at IS NULL ORDER BY id",
-                               (user_id,)).fetchall()
+    def take_outbox(self, user_id: str, max_age_s: float | None = None) -> list[tuple[float, str]]:
+        """(queued at, text) of everything waiting for user_id, marked delivered. Rows older than
+        max_age_s are left out and stay undelivered: after a month the asker has moved on, and a
+        reply out of nowhere reads as spam (issue #5)."""
+        since = time.time() - max_age_s if max_age_s else 0
+        rows = self.db.execute("SELECT id, text, created_at FROM outbox WHERE user_id=? AND delivered_at IS NULL "
+                               "AND created_at>=? ORDER BY id", (user_id, since)).fetchall()
         if rows:
             self.db.executemany("UPDATE outbox SET delivered_at=? WHERE id=?", [(time.time(), r["id"]) for r in rows])
-        return [r["text"] for r in rows]
+        return [(r["created_at"], r["text"]) for r in rows]
+
+    def expired_outbox(self, max_age_s: float) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL AND created_at<?",
+                               (time.time() - max_age_s,)).fetchone()[0]
 
     # -- contacts / kv / log --------------------------------------------------------------------
     def touch_contact(self, user_id: str, context_token: str | None) -> bool:
@@ -370,3 +378,45 @@ class KB:
     def log(self, user_id: str, question: str, route: str, detail: str = "") -> None:
         self.db.execute("INSERT INTO log(at, user_id, question, route, detail) VALUES (?,?,?,?,?)",
                         (time.time(), user_id, question, route, detail))
+
+    # -- listing, backup and export -------------------------------------------------------------------
+    def list_qa(self, offset: int = 0, limit: int = 20) -> list[sqlite3.Row]:
+        """Q&A pairs in id order, with the first phrasing (the "main" question) of each."""
+        return self.db.execute(
+            "SELECT qa.id, qa.hits, (SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa ORDER BY qa.id LIMIT ? OFFSET ?", (limit, offset)).fetchall()
+
+    def backup(self, dest: Path) -> None:
+        """A consistent copy while the bot keeps running (SQLite's online backup, not a file copy,
+        which can catch the WAL halfway)."""
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_suffix(".tmp")
+        out = sqlite3.connect(str(tmp))
+        try:
+            with self._lock:
+                self.db.backup(out)
+        finally:
+            out.close()
+        tmp.replace(dest)
+
+    def export_qa(self) -> list[dict]:
+        """What the owner taught, without anyone's questions or ids: safe to keep in git (issue #1, #10)."""
+        return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
+                for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
+
+    def import_qa(self, items: list[dict]) -> int:
+        """Add exported pairs. One whose first phrasing and answer are already here is skipped, so
+        importing the same file twice changes nothing. Returns how many were added."""
+        known = {(self.phrases(r["id"])[:1] or [""])[0] + "\0" + r["answer"]
+                 for r in self.db.execute("SELECT id, answer FROM qa").fetchall()}
+        added = 0
+        for item in items:
+            phrases = [p for p in item.get("phrases") or [] if p.strip()]
+            if not phrases or not item.get("answer") or phrases[0] + "\0" + item["answer"] in known:
+                continue
+            qa_id = self.add_qa(phrases[0], item["answer"], item.get("url"))
+            for p in phrases[1:]:
+                self.add_phrase(qa_id, p)
+            known.add(phrases[0] + "\0" + item["answer"])
+            added += 1
+        return added
