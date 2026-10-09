@@ -79,7 +79,7 @@ Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 ji
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                          # 30 多个测试，不需要联网
+.venv/bin/python -m pytest -q                          # 80 多个测试，不需要联网
 WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
@@ -117,9 +117,10 @@ wxbot/
   hub_i18n.py   从网站的 TypeScript 里读中文界面文案和 Handbook 术语表
   ilink.py      腾讯 iLink Bot API 客户端
   mamo.py       马莫百科文章抓取和文章列表同步
-  alerts.py     把问题推送到作者 ClawBot 的日志处理器
+  alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
+  tasks.py      spawn()：启动后台任务并保留引用，保证跑完
 deploy/         systemd 单元、nginx 站点、安装/部署脚本
-tests/          pytest（模拟 Monash Hub、模拟公众号请求）
+tests/          pytest（模拟 Monash Hub、模拟 iLink 服务器、模拟公众号请求）
 docs/           运维手册（中文 / English）
 ```
 

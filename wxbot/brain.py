@@ -105,6 +105,8 @@ ADMIN_HELP = """管理命令（只有你能用）：
 _CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
+# The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
+_ID_THEN_ANSWER = re.compile(r"^#?(\d+)\s+(\S.*)$", re.S)
 
 
 def _split_answer(rest: str) -> tuple[str, str | None]:
@@ -237,8 +239,8 @@ class Brain:
         m = _PENDING_NOTE.search(quoted or "")
         if m:
             return f"{m.group(1)} {text}"
-        m = _ID.match(text)
-        if m and m.group(2).strip():
+        m = _ID_THEN_ANSWER.match(text)
+        if m:
             p = self.kb.get_pending(int(m.group(1)))
             if p and p["status"] == "open":
                 return text
@@ -335,7 +337,7 @@ class Brain:
         if cmd == "教":
             if "|" not in rest and "｜" not in rest and "\n" not in rest:
                 return "格式：教 问题 | 答案 [| 链接]"
-            q, a = (re.split(r"\s*[|｜]\s*", rest, 1) if re.search(r"[|｜]", rest) else rest.split("\n", 1))
+            q, a = (re.split(r"\s*[|｜]\s*", rest, maxsplit=1) if re.search(r"[|｜]", rest) else rest.split("\n", 1))
             answer, url = _split_answer(a)
             if not q.strip() or not answer:
                 return "问题和答案都不能为空。格式：教 问题 | 答案 [| 链接]"
@@ -382,8 +384,12 @@ class Brain:
                 answer, url = _split_answer(body)
                 if not answer:
                     return "格式：答 编号 答案 [| 链接]"
-                qa_id = kb.add_qa(p["question"], answer, url)
-                kb.close_pending(n, "answered", qa_id)
+                if p["status"] == "answered" and p["qa_id"] and kb.update_qa(p["qa_id"], answer, url):
+                    # Answering the same question again corrects the answer instead of adding a second Q&A.
+                    qa_id = p["qa_id"]
+                else:
+                    qa_id = kb.add_qa(p["question"], answer, url)
+                    kb.close_pending(n, "answered", qa_id)
                 reply = f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
                 self._deferred.append(Out(p["user_id"], self._with_hub(reply, p["question"])))
                 if _can_push(p["user_id"]):

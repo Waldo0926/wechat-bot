@@ -21,7 +21,7 @@
 健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及
 `sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status`
 （JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：
-出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。
+出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。
 
 ## 2. 部署改动
 

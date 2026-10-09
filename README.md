@@ -85,7 +85,7 @@ Requires Python 3.12.
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                          # 30+ tests, no network needed
+.venv/bin/python -m pytest -q                          # 80+ tests, no network needed
 WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
 ```
@@ -124,9 +124,10 @@ wxbot/
   hub_i18n.py   reads the website's Chinese strings and Handbook vocabulary from its TypeScript
   ilink.py      Tencent iLink Bot API client
   mamo.py       马莫百科 article fetching and the post-list sync
-  alerts.py     logging handler that reports problems to the owner's ClawBot chat
+  alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
+  tasks.py      spawn(): background tasks that are kept alive until they finish
 deploy/         systemd units, nginx site, install/push scripts
-tests/          pytest (fake Monash Hub, fake 公众号 requests)
+tests/          pytest (fake Monash Hub, fake iLink server, fake 公众号 requests)
 docs/           operations runbook (EN / 中文)
 ```
 

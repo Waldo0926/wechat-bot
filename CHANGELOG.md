@@ -3,6 +3,43 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-09
+
+### Fixed / 修复
+- **Monash Hub outages were reported as "程序报了一个错误".** The alert pattern looked for `hub /ask`, but `hub._call` logs
+  `hub POST /ask failed` and `hub GET /units/... failed`, so it never matched, and every path and error became its own
+  alert kind. All Hub call failures are now one kind with the plain "连不上 Monash Hub" text. Failed sends and an expired
+  iLink session have their own plain text too; the expired-session reminder repeats every 6 hours instead of 30 minutes.
+  / Monash Hub 连不上时，告警之前只显示"程序报了一个错误"，而且不同接口各算一类，可能连发好几条。现在所有 Hub 调用失败合成一类，显示"连不上 Monash Hub"。消息发送失败和 ClawBot 登录过期也有了中文说明，登录过期每 6 小时提醒一次。
+- Background tasks (handling each message, forwarding notes, sending alerts, attaching to MonashGuide) were started without
+  keeping a reference, which lets Python garbage-collect them before they finish. They now go through `tasks.spawn`.
+  / 后台任务之前没有保留引用，Python 可能在任务跑完前把它回收掉，现在统一用 `tasks.spawn` 启动。
+- 「答 N ...」 for a question that was already answered added a second Q&A with the same question; it now corrects the
+  existing one (and still sends the new answer to the asker).
+  / 对已经答过的待答再发「答 N …」会多出一组重复的问答，现在改为更新原来那组，新答案照样发给提问人。
+- The "N 答案" shortcut took "3门课都挂了怎么办" as an answer to 待答 #3. It now needs a space after the number.
+  / 「编号 答案」快捷回复之前会把"3门课都挂了怎么办"当成对 #3 的回答，现在编号后面必须有空格。
+- Missing Monash Hub i18n files at start-up were never logged, so the "读不到中文词典" alert could not fire.
+  / 启动时就缺少 Monash Hub 中文词典文件的情况之前不会记日志，对应的告警也就发不出来。
+- `mamo-sync-api` blocked the event loop with `time.sleep`; `/health` used a plain function (deprecated in aiohttp).
+  / `mamo-sync-api` 里的 `time.sleep` 会卡住事件循环；`/health` 改成 async 处理函数。
+
+### Added / 新增
+- **CI** (issue #12): GitHub Actions runs `ruff check --select E9,F` and the tests on every push to `main` and every pull request.
+  / 加了 GitHub Actions：每次推送和 PR 都跑 ruff 基本检查和全部测试。
+- **Tests for the iLink client, the ClawBot loop and the 马莫百科 sync** (issue #13, except the QR login): 524 as an empty
+  poll, the tokenless retry, session expiry, dedupe and group handling in `Bot.process`, the update cursor only moving on a
+  good poll, and `mamo.sync_from_hub`.
+  / 补了 iLink 客户端、ClawBot 收消息循环和马莫百科同步的测试（扫码登录还没测）。
+- **Alerts reach the owner when ClawBot is down** (issue #3, partly). With `WXBOT_OWNER_WXID` and MonashGuide set up, an
+  alert that ClawBot cannot deliver (expired login, no iLink login) goes to the owner's own WeChat through MonashGuide.
+  / ClawBot 掉线时告警改走 MonashGuide 发到作者自己的微信（需要配置 `WXBOT_OWNER_WXID` 和 MonashGuide）。
+
+### Changed / 改动
+- A unit answer reads each year's unit page from Monash Hub once instead of up to three times, which leaves more of the
+  4-second 公众号 budget for the answer. SQLite indexes for the outbox, pending questions, the log and phrasings.
+  / 一个课程问题对同一年的课程页只请求一次 Monash Hub（之前最多三次），给公众号 4 秒的时限留出余量；给待发、待答、日志和问法表加了索引。
+
 ## 2026-10-04
 
 ### Changed / 改动

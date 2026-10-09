@@ -22,7 +22,8 @@ Nothing here needs the model-based tooling: every step is a shell command.
 Health: `systemctl is-active wechat-bot`, `journalctl -u wechat-bot -n 50`, and
 `sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status` (JSON: login state,
 age of the last iLink poll, counts, pending questions). Normal operation needs no log-watching: problems are
-pushed to the owner's ClawBot chat by `wxbot/alerts.py`.
+pushed to the owner's ClawBot chat by `wxbot/alerts.py`. When ClawBot cannot deliver (expired login), alerts go to the
+owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set.
 
 ## 2. Deploy a change
 

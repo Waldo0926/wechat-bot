@@ -29,6 +29,7 @@ from aiohttp import web
 from . import config
 from .brain import Brain, Out
 from .kb import KB
+from .tasks import spawn
 
 log = logging.getLogger(__name__)
 
@@ -256,7 +257,7 @@ class PCWeChat:
         msgs = body.get("data") if isinstance(body, dict) else None
         log.info("pcwx callback: %d message(s)", len(msgs) if isinstance(msgs, list) else int(isinstance(msgs, dict)))
         for msg in msgs if isinstance(msgs, list) else [msgs] if isinstance(msgs, dict) else []:
-            asyncio.create_task(self._safe(msg))
+            spawn(self._safe(msg))
         return web.json_response({"code": 200})        # answer at once; wxbot gives a callback 3 s
 
     async def _safe(self, msg: dict[str, Any]) -> None:
@@ -292,5 +293,5 @@ async def start(pc: PCWeChat) -> web.AppRunner:
                 log.info("pcwx: wxbot not ready (%s); retrying in %ds", exc, delay)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 300)
-    asyncio.create_task(attach())
+    spawn(attach())
     return runner

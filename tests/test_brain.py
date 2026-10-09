@@ -168,3 +168,23 @@ def test_every_reply_points_to_monash_hub(b, monkeypatch):
     _articles(b)
     reply = say(b, "third@im.wechat", "学生签证怎么续签")[0].text
     assert "续签完整指南" in reply and f"{site}/guides/visa" in reply           # the article and the Hub's pages
+
+
+def test_answering_again_corrects_the_answer(b):
+    say(b, USER, "食堂哪家好吃")
+    pid = b.kb.open_pending()[0]["id"]
+    say(b, ADMIN, f"答 {pid} 越南粉")
+    out = say(b, ADMIN, f"答 {pid} 改成 Campus Centre 的麻辣烫")
+    assert b.kb.count("qa") == 1                                  # corrected, not a second Q&A
+    assert any(o.to == USER and "麻辣烫" in o.text for o in out)
+    assert "麻辣烫" in say(b, USER, "食堂哪家好吃")[0].text
+
+
+def test_number_glued_to_words_is_a_question_not_an_answer(b):
+    say(b, USER, "食堂哪家好吃")
+    say(b, "other@im.wechat", "健身房几点开")
+    say(b, "third@im.wechat", "图书馆在哪")
+    assert len(b.kb.open_pending()) == 3
+    out = say(b, ADMIN, "3门课都挂了怎么办")
+    assert [o.to for o in out] == [ADMIN] and "没命中" in out[0].text
+    assert len(b.kb.open_pending()) == 3

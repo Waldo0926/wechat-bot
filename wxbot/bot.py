@@ -7,6 +7,7 @@ import logging
 import os
 import time
 from pathlib import Path
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import aiohttp
@@ -15,6 +16,7 @@ from . import config, ilink, mp, pcwx
 from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
+from .tasks import spawn
 
 log = logging.getLogger("wxbot")
 
@@ -116,6 +118,29 @@ async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> None:
         log.error("pcwx send to %s failed: %s", o.to[:16], exc)
 
 
+def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | None,
+                 owner_wxid: str) -> Callable[[str], Awaitable[None]] | None:
+    """Where alerts go: the admins' ClawBot chat, and the owner's own WeChat through MonashGuide when
+    ClawBot cannot deliver. The expired iLink session is the alert that matters most and the one
+    ClawBot can never send, so the second channel is what makes it reach anyone (issue #3)."""
+    backup = pc if pc and owner_wxid else None
+    if not ilink_bot and not backup:
+        return None
+
+    async def send(text: str) -> None:
+        if ilink_bot:
+            try:
+                for admin in sorted(admins):
+                    await ilink_bot.client.send_text(admin, text, ilink_bot.kb.context_token(admin))
+                return
+            except Exception as exc:
+                if not backup:
+                    raise
+                logging.getLogger("wxbot.alerts").info("ClawBot could not take the alert (%s); using MonashGuide", exc)
+        await backup.send(pcwx.user_id(None, owner_wxid), text)
+    return send
+
+
 class Bot:
     """The iLink side: Waldo's own ClawBot chat, used as the admin console."""
 
@@ -205,7 +230,7 @@ class Bot:
                     self.kb.kv_set("sync_buf", sync_buf)
                 self.kb.kv_set("last_poll", str(int(time.time())))
                 for msg in resp.get("msgs") or []:
-                    asyncio.create_task(self._safe(msg))
+                    spawn(self._safe(msg))
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
@@ -229,12 +254,6 @@ async def run() -> None:
     async with aiohttp.ClientSession() as http:
         brain = Brain(kb, http, admins_for(kb, account))
         ilink_bot = Bot(http, kb, account, brain) if account else None
-        if ilink_bot:
-            async def alert_admins(text: str) -> None:
-                for admin in brain.admins:
-                    await ilink_bot.client.send_text(admin, text, kb.context_token(admin))
-            logging.getLogger().addHandler(AlertHandler(alert_admins, asyncio.get_running_loop()))
-
         pc: pcwx.PCWeChat | None = None
 
         async def forward(outs: list[Out]) -> None:
@@ -257,6 +276,10 @@ async def run() -> None:
             pc_runner = await pcwx.start(pc)
         else:
             log.info("WXBOT_PCWX_API/SECRET not set; personal-account (group chat) channel disabled")
+
+        send_alert = alert_sender(ilink_bot, brain.admins, pc, config.OWNER_WXID)
+        if send_alert:
+            logging.getLogger().addHandler(AlertHandler(send_alert, asyncio.get_running_loop()))
 
         runner = None
         if config.MP_TOKEN:
