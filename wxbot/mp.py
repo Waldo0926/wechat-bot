@@ -22,6 +22,7 @@ from aiohttp import web
 from . import config
 from .brain import Brain, Out, intro, intro_short, is_greeting
 from .kb import KB
+from .tasks import spawn
 
 log = logging.getLogger(__name__)
 
@@ -153,7 +154,7 @@ class MPServer:
         mine = [o.text for o in outs if o.to == user]
         others = [o for o in outs if o.to != user]
         if others:
-            asyncio.ensure_future(self.forward(others))
+            spawn(self.forward(others))
         queued = self.kb.take_outbox(user)
         reply = "\n\n".join(queued + mine)
         if first:
@@ -209,8 +210,12 @@ class MPServer:
         app = web.Application(client_max_size=64 * 1024)
         app.router.add_route("GET", "/mp", self.handle)
         app.router.add_route("POST", "/mp", self.handle)
-        app.router.add_route("GET", "/health", lambda r: web.Response(text="ok"))
+        app.router.add_route("GET", "/health", health)
         return app
+
+
+async def health(request: web.Request) -> web.Response:
+    return web.Response(text="ok")
 
 
 async def start(server: MPServer) -> web.AppRunner:

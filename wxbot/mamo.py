@@ -156,5 +156,5 @@ async def sync_official(session: aiohttp.ClientSession, kb: KB) -> int:
                                   text, published)
                 stored += 1
         offset += len(items)
-        time.sleep(0.3)
+        await asyncio.sleep(0.3)
     return stored

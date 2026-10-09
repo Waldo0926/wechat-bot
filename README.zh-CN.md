@@ -117,7 +117,8 @@ wxbot/
   hub_i18n.py   从网站的 TypeScript 里读中文界面文案和 Handbook 术语表
   ilink.py      腾讯 iLink Bot API 客户端
   mamo.py       马莫百科文章抓取和文章列表同步
-  alerts.py     把问题推送到作者 ClawBot 的日志处理器
+  alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
+  tasks.py      spawn()：启动后台任务并保留引用，保证跑完
 deploy/         systemd 单元、nginx 站点、安装/部署脚本
 tests/          pytest（模拟 Monash Hub、模拟公众号请求）
 docs/           运维手册（中文 / English）

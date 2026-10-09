@@ -124,7 +124,8 @@ wxbot/
   hub_i18n.py   reads the website's Chinese strings and Handbook vocabulary from its TypeScript
   ilink.py      Tencent iLink Bot API client
   mamo.py       马莫百科 article fetching and the post-list sync
-  alerts.py     logging handler that reports problems to the owner's ClawBot chat
+  alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
+  tasks.py      spawn(): background tasks that are kept alive until they finish
 deploy/         systemd units, nginx site, install/push scripts
 tests/          pytest (fake Monash Hub, fake 公众号 requests)
 docs/           operations runbook (EN / 中文)

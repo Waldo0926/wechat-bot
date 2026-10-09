@@ -75,6 +75,11 @@ CREATE TABLE IF NOT EXISTS log (
     route TEXT NOT NULL,          -- qa | hub | article | miss | command
     detail TEXT
 );
+-- take_outbox runs on every 公众号 message, open_pending on every miss; the log only grows.
+CREATE INDEX IF NOT EXISTS outbox_by_user ON outbox(user_id, delivered_at);
+CREATE INDEX IF NOT EXISTS pending_by_status ON pending(status);
+CREATE INDEX IF NOT EXISTS log_by_time ON log(at);
+CREATE INDEX IF NOT EXISTS phrase_by_qa ON qa_phrase(qa_id);
 """
 
 STOPWORDS = set(

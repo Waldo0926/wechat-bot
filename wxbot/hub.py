@@ -833,6 +833,15 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
     if not data:
         return HubError(f"/ask {status}") if _down(status) else None
     code, missing, year = data.get("unit_code"), None, None
+    # One answer can need the unit page up to three times (year fallback, Chinese outcomes or workload,
+    # teach-out notice); within one budget each year's page is read once.
+    pages: dict[Any, dict[str, Any] | None] = {}
+
+    async def unit_page(page_year: Any) -> dict[str, Any] | None:
+        if page_year not in pages:
+            params = {"locale": "zh", **({"year": page_year} if page_year else {})}
+            pages[page_year] = (await _call(session, "GET", f"/units/{code}", budget, params=params))[1]
+        return pages[page_year]
 
     if data.get("answer_type") == "unit_not_found" and code:
         status, unit = await _call(session, "GET", f"/units/{code}", budget, params={"locale": "zh"})
@@ -841,6 +850,7 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
         if not unit:
             return HubError(f"/units/{code} {status}")
         missing, year = unit.get("not_in_year") or (data.get("title_params") or {}).get("year"), unit.get("academic_year")
+        pages[year] = unit          # without a year the Hub serves the latest year that lists the unit
         status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"},
                                    json={**payload, "year": year})
         if not data:
@@ -848,8 +858,7 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
 
     if data.get("answer_type") in ("handbook_overview", "handbook_outcomes") and code:
         # Outcomes come back in English from /ask; the unit page has the site's Chinese for them.
-        params = {"locale": "zh", **({"year": year} if year else {})}
-        status, unit = await _call(session, "GET", f"/units/{code}", budget, params=params)
+        unit = await unit_page(year)
         if unit:
             return format_overview(unit, missing_year=missing)
 
@@ -858,8 +867,7 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
         english = [b for b in data.get("blocks") or [] if b.get("type") == "text" and not _zh(b.get("text"))]
         answer_year = (data.get("title_params") or {}).get("year") or year
         if english:
-            params = {"locale": "zh", **({"year": answer_year} if answer_year else {})}
-            status, unit = await _call(session, "GET", f"/units/{code}", budget, params=params)
+            unit = await unit_page(answer_year)
             if unit and _zh(unit.get("workload_requirements")):
                 english[0]["text"] = unit["workload_requirements"]
 
@@ -869,8 +877,6 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
         # The faculty's teach-out notice ("No longer offered - replace with FIT3234") is on the unit
         # detail, not in /ask; a student asking about FIT2004's exam needs to see it too.
         answer_year = (data.get("title_params") or {}).get("year") or year
-        params = {"locale": "zh", **({"year": answer_year} if answer_year else {})}
-        status, unit = await _call(session, "GET", f"/units/{code}", budget, params=params)
-        extra = teach_out_lines(_i18n.get(), unit)
+        extra = teach_out_lines(_i18n.get(), await unit_page(answer_year))
         notice = "\n".join(x for x in [notice, *extra] if x) or None
     return format_answer(data, notice=notice)

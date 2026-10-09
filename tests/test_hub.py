@@ -174,7 +174,7 @@ def test_overview_from_an_earlier_year_says_so():
     assert "/units/FIT2102?year=2026" in text
 
 
-def _fake_hub(unit_years: dict[str, list[int]]):
+def _fake_hub(unit_years: dict[str, list[int]], calls: list[str] | None = None):
     """A stand-in for Monash Hub: /ask knows only the default year (2027) unless told one; units
     are listed in the given years."""
     async def ask(request):
@@ -194,6 +194,8 @@ def _fake_hub(unit_years: dict[str, list[int]]):
             "sources": [{"kind": "handbook", "url": f"https://handbook.monash.edu/{year}/units/{code}"}]})
 
     async def unit(request):
+        if calls is not None:
+            calls.append(request.path_qs)
         code = request.match_info["code"]
         years = unit_years.get(code, [])
         if not years:
@@ -207,9 +209,9 @@ def _fake_hub(unit_years: dict[str, list[int]]):
     return app
 
 
-def _run_ask(monkeypatch, unit_years, question):
+def _run_ask(monkeypatch, unit_years, question, calls=None):
     async def go():
-        async with TestServer(_fake_hub(unit_years)) as server:
+        async with TestServer(_fake_hub(unit_years, calls)) as server:
             monkeypatch.setattr(config, "HUB_API", f"http://127.0.0.1:{server.port}")
             monkeypatch.setattr(hub, "_i18n", type("C", (), {"get": staticmethod(lambda: I18N)}))
             async with aiohttp.ClientSession() as session:
@@ -230,6 +232,15 @@ def test_ask_falls_back_to_the_latest_year_that_lists_the_unit(monkeypatch):
     assert "/2026/units/FIT2004" in answer.text
     summary = _run_ask(monkeypatch, {"FIT2004": [2026, 2025]}, "FIT2004学什么")
     assert "2026 年 Handbook 的内容" in summary.text and "🎯 学习目标：" in summary.text
+
+
+def test_each_unit_page_is_read_once_per_answer(monkeypatch):
+    calls = []
+    _run_ask(monkeypatch, {"FIT2004": [2026, 2025]}, "FIT2004 工作量", calls)
+    assert len(calls) == 1          # year fallback, Chinese workload and teach-out notice share one read
+    calls.clear()
+    _run_ask(monkeypatch, {"FIT2102": [2027]}, "FIT2102 工作量", calls)
+    assert len(calls) == 1
 
 
 def test_ask_says_when_a_unit_is_in_no_year(monkeypatch):
@@ -445,3 +456,12 @@ def test_guide_index_reads_every_page(monkeypatch):
     index = hub.GuideIndex()
     asyncio.run(index._load(None))
     assert index.link("https://monash.edu/p2/") == "https://monashhub.secureview.tech/guides/p2"
+
+
+def test_missing_i18n_files_are_reported_once(tmp_path, caplog):
+    from wxbot.hub_i18n import Cached
+    cached = Cached(tmp_path)
+    with caplog.at_level("WARNING", logger="wxbot.hub_i18n"):
+        assert cached.get().t("answer.col.type") is None
+        cached.get()
+    assert sum("i18n files unavailable" in r.getMessage() for r in caplog.records) == 1
