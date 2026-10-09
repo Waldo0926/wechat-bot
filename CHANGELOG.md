@@ -25,6 +25,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / `mamo-sync-api` 里的 `time.sleep` 会卡住事件循环；`/health` 改成 async 处理函数。
 
 ### Added / 新增
+- **CI** (issue #12): GitHub Actions runs `ruff check --select E9,F` and the tests on every push to `main` and every pull request.
+  / 加了 GitHub Actions：每次推送和 PR 都跑 ruff 基本检查和全部测试。
+- **Tests for the iLink client, the ClawBot loop and the 马莫百科 sync** (issue #13, except the QR login): 524 as an empty
+  poll, the tokenless retry, session expiry, dedupe and group handling in `Bot.process`, the update cursor only moving on a
+  good poll, and `mamo.sync_from_hub`.
+  / 补了 iLink 客户端、ClawBot 收消息循环和马莫百科同步的测试（扫码登录还没测）。
 - **Alerts reach the owner when ClawBot is down** (issue #3, partly). With `WXBOT_OWNER_WXID` and MonashGuide set up, an
   alert that ClawBot cannot deliver (expired login, no iLink login) goes to the owner's own WeChat through MonashGuide.
   / ClawBot 掉线时告警改走 MonashGuide 发到作者自己的微信（需要配置 `WXBOT_OWNER_WXID` 和 MonashGuide）。
