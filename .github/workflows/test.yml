@@ -9,8 +9,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -18,4 +18,5 @@ jobs:
       - run: pip install -r requirements-dev.txt ruff
       # Syntax errors and pyflakes only: undefined names, unused imports and the like.
       - run: ruff check --select E9,F .
-      - run: pytest -q
+      # python -m puts the repo root on sys.path, so the tests can import wxbot
+      - run: python -m pytest -q
