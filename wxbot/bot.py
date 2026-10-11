@@ -25,6 +25,12 @@ DEDUP_TTL = 300
 TEXT_DEDUP_TTL = 15
 
 
+def _poll_level(failures: int) -> int:
+    """The iLink CDN fails a single long poll now and then (HTTP 522 every hour or two) and the retry two
+    seconds later works, so only a run of MAX_FAILURES in a row is worth an alert (WARNING and up)."""
+    return logging.ERROR if failures >= MAX_FAILURES else logging.INFO
+
+
 def load_account() -> dict[str, str] | None:
     if not config.ACCOUNT_FILE.exists():
         return None
@@ -219,7 +225,7 @@ class Bot:
                         await asyncio.sleep(600)
                         continue
                     failures += 1
-                    log.warning("getupdates error %s (%d/%d)", resp, failures, MAX_FAILURES)
+                    log.log(_poll_level(failures), "getupdates error %s (%d/%d)", resp, failures, MAX_FAILURES)
                     await asyncio.sleep(BACKOFF_DELAY if failures >= MAX_FAILURES else RETRY_DELAY)
                     failures %= MAX_FAILURES
                     continue
@@ -235,7 +241,7 @@ class Bot:
                 raise
             except Exception as exc:
                 failures += 1
-                log.error("poll error (%d/%d): %s", failures, MAX_FAILURES, exc)
+                log.log(_poll_level(failures), "poll error (%d/%d): %s", failures, MAX_FAILURES, exc)
                 await asyncio.sleep(BACKOFF_DELAY if failures >= MAX_FAILURES else RETRY_DELAY)
                 failures %= MAX_FAILURES
 

@@ -111,6 +111,7 @@ sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbo
 |---|---|
 | 作者对话没反应，`status` 里有 `session_expired` | iLink 会话过期 → §4 |
 | 日志里有 `getupdates HTTP 524` | 国际节点上的正常现象，已按空轮询处理；只有同时出现 `ret=`/`errcode` 才是问题 |
+| 日志里有 HTTP 522 的 `poll error (1/3)` 或 `(2/3)` | CDN 丢了一次轮询，重试就好，只记普通日志；连续 3 次（`3/3`）才会提醒作者 |
 | 关注者完全收不到回复 | `systemctl status wechat-bot`；nginx/证书（不带签名 `curl -I https://wxbot.secureview.tech/mp` 应为 403）；Token 不一致会有 `bad signature` 警告 |
 | 回复"我还在查，稍等几秒再发一次" | 回答用了超过 4 秒（通常是 Monash Hub 慢）；微信 5 秒就放弃。重发通常能拿到已算好的答案 |
 | Handbook 回答是英文 | `data/hub-i18n/*.ts` 缺失或过期 → `systemctl start wechat-bot-mamo.service` 并确认成功 |

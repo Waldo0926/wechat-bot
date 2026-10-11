@@ -1,5 +1,6 @@
 """The iLink client against a fake iLink server, the ClawBot message loop, and the 马莫百科 sync (issue #13)."""
 import asyncio
+import logging
 
 import aiohttp
 import pytest
@@ -215,3 +216,22 @@ def test_mamo_sync_indexes_new_posts_and_skips_known_ones(tmp_path, monkeypatch)
     fetched.clear()
     assert asyncio.run(mamo.sync_from_hub(None, kb, str(ts))) == (1, 2)
     assert fetched == ["https://mp.weixin.qq.com/s/bbb"]                       # only the one without a body is retried
+
+
+def test_a_single_failed_poll_is_not_an_alert(clawbot, monkeypatch, caplog):
+    """iLink's CDN answers one long poll in an hour or two with HTTP 522 and the retry works; only a run of
+    MAX_FAILURES in a row reaches the owner (alerts pick up WARNING and above)."""
+    async def no_wait(_):
+        return None
+    monkeypatch.setattr(bot_mod.asyncio, "sleep", no_wait)
+    clawbot.client = FakeClient([
+        ilink.HTTPError(522, ""),
+        {"ret": 0, "get_updates_buf": "B1", "msgs": []},
+        ilink.HTTPError(522, ""), {"ret": 1, "errmsg": "boom"}, RuntimeError("network"),
+        asyncio.CancelledError(),
+    ])
+    caplog.set_level("INFO", logger="wxbot")
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(clawbot.run())
+    loud = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(loud) == 1 and "(3/3)" in loud[0]
