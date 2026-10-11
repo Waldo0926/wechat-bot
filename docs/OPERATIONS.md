@@ -115,7 +115,10 @@ registry.cn-shanghai.aliyuncs.com/jwping/wxbot:v1.10.1-9-3.9.8.25`, wait 3-5 min
 `docker logs --tail 3 wxbot-wechat` shows `Not logged in, please login http://weixin.qq.com/x/...`: turn that URL into a QR
 code (`python -c "import qrcode,sys;qrcode.make(sys.argv[1]).save('qr.png')" URL`) and scan it with MonashGuide's phone.
 It expires in a few minutes. After a container restart `-b` clicks "log in" and the phone only has to confirm.
-Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. Known risk: Tencent may refuse 3.9.8.25 ("版本太低").
+Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. The bot checks this every 10 minutes and alerts the
+owner's ClawBot chat when the account has been logged out for 10 minutes (logged out on the phone, or `wxbot-wechat`
+restarted, for example by a Docker restart or prune); `docker restart wxbot-wechat` and confirm on the MonashGuide
+phone. It picks the account up again by itself, no bot restart needed. Known risk: Tencent may refuse 3.9.8.25 ("版本太低").
 
 ## 6. Everyday administration
 

@@ -3,6 +3,16 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-11
+
+### Fixed / 修复
+- **MonashGuide could be logged out for days without anyone knowing.** The bot only checked the account's login when it
+  started, and while waiting logged at INFO level, which never alerts. After the PC WeChat in `wxbot-wechat` lost its login,
+  group @s went unanswered and the owner found out from the silence. `pcwx.watch` now checks every 10 minutes for as long as
+  the bot runs, registers the callback again when the account is back, and after 10 minutes away sends a ClawBot alert
+  (repeated every 6 hours) with the re-login steps.
+  / MonashGuide 小号掉线可能好几天都没人知道：之前只在启动时检查一次登录，等待时只写普通日志，不会触发提醒。这次 `wxbot-wechat` 里的 PC 微信掉线后，群里 @ 都没有回复，是靠群里没反应才发现的。现在 `pcwx.watch` 在机器人运行期间每 10 分钟检查一次，小号重新登录后自动重新注册回调；掉线超过 10 分钟就给 ClawBot 推送提醒（每 6 小时重复一次），提醒里写了重新登录的步骤。
+
 ## 2026-10-09
 
 ### Fixed / 修复
