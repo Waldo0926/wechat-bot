@@ -26,6 +26,9 @@ PLAIN = [
     (re.compile(r"^hub (GET|POST) "), "连不上 Monash Hub（课程和官方政策的问题暂时答不了），看看网站是不是挂了", COOLDOWN_S),
     # Logged every 10 minutes until someone scans again; a reminder every 6 hours is enough.
     (re.compile(r"session expired"), "ClawBot 登录过期了，需要在 VPS 上重新扫码：python -m wxbot login", 6 * 3600),
+    # pcwx.watch repeats this every 5 minutes while MonashGuide is away.
+    (re.compile(r"MonashGuide not logged in"),
+     "MonashGuide 小号掉线了，群里 @ 它不会回复。在 VPS 上 docker restart wxbot-wechat，再用 MonashGuide 的手机确认登录", 6 * 3600),
     (re.compile(r"getupdates|poll error"), "ClawBot 收消息出错了，正在自动重试", COOLDOWN_S),
     (re.compile(r"handling message failed"), "处理一条消息时程序出错了", COOLDOWN_S),
     (re.compile(r"send to .* failed|dropped message"), "有一条消息没能发出去", COOLDOWN_S),

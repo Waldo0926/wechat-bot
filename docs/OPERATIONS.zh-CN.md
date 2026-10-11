@@ -89,7 +89,7 @@ scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机
 
 只处理群里 @ 它的消息和私聊；群里其他聊天直接丢弃，不读不存。群里回复会 @ 提问人；转人工的问题用「答」回复后，会发回原来的群。
 
-首次运行 / 重新登录：用上面英文版里的 `docker run` 命令，等 3–5 分钟，`docker logs --tail 3 wxbot-wechat` 会出现 `Not logged in, please login http://weixin.qq.com/x/...`，把链接转成二维码，用 MonashGuide 的手机扫码，几分钟内有效。容器重启后 `-b` 会自动点登录，手机上确认即可。检查：`curl -s 127.0.0.1:8110/api/checklogin` 返回 `"status":1`。已知风险：腾讯可能拒绝 3.9.8.25（"版本太低"）。
+首次运行 / 重新登录：用上面英文版里的 `docker run` 命令，等 3–5 分钟，`docker logs --tail 3 wxbot-wechat` 会出现 `Not logged in, please login http://weixin.qq.com/x/...`，把链接转成二维码，用 MonashGuide 的手机扫码，几分钟内有效。容器重启后 `-b` 会自动点登录，手机上确认即可。检查：`curl -s 127.0.0.1:8110/api/checklogin` 返回 `"status":1`。机器人每 10 分钟检查一次，小号掉线超过 10 分钟（手机上退出了，或者 `wxbot-wechat` 被重启过，比如重启 Docker、跑 `docker system prune`）会推送提醒到作者的 ClawBot。处理办法：`docker restart wxbot-wechat`，再用 MonashGuide 的手机确认登录。登录上以后机器人会自动接上，不用重启。已知风险：腾讯可能拒绝 3.9.8.25（"版本太低"）。
 
 ## 6. 日常管理
 

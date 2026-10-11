@@ -94,3 +94,8 @@ def test_alert_goes_to_monashguide_when_clawbot_cannot_send():
     assert pc.sent[-1] == ("pc:wxid_owner", "c")
     assert bot.alert_sender(None, set(), pc, "") is None                        # nowhere to send
     assert bot.alert_sender(None, set(), None, "wxid_owner") is None
+
+
+def test_monashguide_logout_is_a_six_hour_reminder():
+    kind, plain, cooldown = alerts._match("pcwx: MonashGuide not logged in for 15 min (wxbot: not logged in)")
+    assert "MonashGuide 小号掉线" in plain and cooldown == 6 * 3600

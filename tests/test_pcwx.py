@@ -216,3 +216,35 @@ def test_mp_miss_note_goes_to_the_owner_wechat(tmp_path, monkeypatch):
     brain = Brain(KB(tmp_path / "kb.sqlite"), http=None, admins={"admin@im.wechat"})
     outs = asyncio.run(brain.handle("mp:openid1", "食堂哪家好吃"))
     assert {o.to for o in outs} == {"mp:openid1", f"pc:{OWNER}"}
+
+
+def test_watch_reattaches_after_a_logout_and_warns_when_it_lasts(monkeypatch, caplog):
+    """MonashGuide logging out (issue seen on 2026-10-11) left group @s unanswered with only INFO lines."""
+    clock = [0.0]
+    states = [True] + [False] * 8 + [True]                        # logged in, out for about 15 minutes, back
+    calls = []
+
+    class Fake:
+        async def whoami(self):
+            calls.append("whoami")
+            if not states.pop(0):
+                raise RuntimeError("wxbot: the WeChat account is not logged in")
+            return ME
+
+        async def register(self, url):
+            calls.append("register")
+
+    async def fake_sleep(seconds):
+        if not states:
+            raise asyncio.CancelledError
+        clock[0] += seconds
+    monkeypatch.setattr(pcwx.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(pcwx.time, "monotonic", lambda: clock[0])
+    caplog.set_level("INFO", logger="wxbot.pcwx")
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(pcwx.watch(Fake()))
+    assert calls.count("register") == 2                            # once at start, once after the login came back
+    warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings and all("MonashGuide not logged in" in w for w in warnings)
+    first_warning = next(i for i, r in enumerate(caplog.records) if r.levelname == "WARNING")
+    assert any("not ready" in r.getMessage() for r in caplog.records[:first_warning])   # quiet at first

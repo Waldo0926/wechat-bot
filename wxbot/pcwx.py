@@ -37,6 +37,8 @@ PREFIX = "pc:"
 MAX_TEXT = 3800
 ROOM_LIMIT = 20                 # answers per group per minute: an @-storm must not make the account spam
 DEDUP_TTL = 600
+CHECK_EVERY_S = 600             # while logged in; checklogin is a local call, so a logout is noticed within 10 min
+DOWN_ALERT_S = 600              # how long MonashGuide may be away before the owner is told
 SKIP_TALKERS = {"filehelper", "fmessage", "weixin", "floatbottle", "medianote", "newsapp", "notifymessage"}
 
 # A mention in the text is "@name" followed by U+2005 (what WeChat inserts) or a space.
@@ -272,26 +274,45 @@ class PCWeChat:
         return app
 
 
+async def watch(pc: PCWeChat) -> None:
+    """Keep MonashGuide attached for as long as the bot runs. wxbot can lose its WeChat login at any
+    time (logged out on the phone, or a container restart waiting for the phone to confirm), and then
+    group @s simply go unanswered: nothing fails on our side. So keep checking, register the callback
+    again when the account is back, and warn (which alerts the owner) once it has been away for
+    DOWN_ALERT_S."""
+    delay, down_since, up = 10, None, False
+    while True:
+        try:
+            me = await pc.whoami()
+            if not up:
+                await pc.register(f"http://{config.PCWX_LISTEN}/pcwx/{config.PCWX_SECRET}")
+                log.info("pcwx: answering as %s", me)
+            up, down_since, delay = True, None, 10
+            await asyncio.sleep(CHECK_EVERY_S)
+            continue
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            now = time.monotonic()
+            if down_since is None:
+                down_since = now
+            up = False
+            away = now - down_since
+            if away >= DOWN_ALERT_S:
+                log.warning("pcwx: MonashGuide not logged in for %d min (%s)", away // 60, exc)
+            else:
+                log.info("pcwx: wxbot not ready (%s); retrying in %ds", exc, delay)
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, 300)
+
+
 async def start(pc: PCWeChat) -> web.AppRunner:
-    """Listen where the container can reach us (the docker bridge address), then make sure wxbot
-    calls us. The account may still be logging in, so whoami/register are retried in the background."""
+    """Listen where the container can reach us (the docker bridge address), then keep MonashGuide
+    attached in the background (it may still be logging in, or log out later)."""
     host, port = config.PCWX_LISTEN.rsplit(":", 1)
     runner = web.AppRunner(pc.app(), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, host, int(port)).start()
     log.info("pcwx callback on %s", config.PCWX_LISTEN)
-
-    async def attach() -> None:
-        delay = 10
-        while True:
-            try:
-                me = await pc.whoami()
-                await pc.register(f"http://{config.PCWX_LISTEN}/pcwx/{config.PCWX_SECRET}")
-                log.info("pcwx: answering as %s", me)
-                return
-            except Exception as exc:
-                log.info("pcwx: wxbot not ready (%s); retrying in %ds", exc, delay)
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, 300)
-    spawn(attach())
+    spawn(watch(pc))
     return runner
