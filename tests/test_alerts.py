@@ -99,3 +99,32 @@ def test_alert_goes_to_monashguide_when_clawbot_cannot_send():
 def test_monashguide_logout_is_a_six_hour_reminder():
     kind, plain, cooldown = alerts._match("pcwx: MonashGuide not logged in for 15 min (wxbot: not logged in)")
     assert "MonashGuide 小号掉线" in plain and cooldown == 6 * 3600
+
+
+def test_one_slow_hub_call_is_not_an_alert(monkeypatch, caplog):
+    """A unit search that runs out of reply budget once (2026-10-12, 12:44) is not the Hub being down;
+    SLOW_ALERT_AFTER timeouts in a row with no answer in between is."""
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    async def slow(request):
+        await asyncio.sleep(1)
+        return web.json_response({})
+
+    async def fast(request):
+        return web.json_response({})
+    app = web.Application()
+    app.router.add_get("/api/v1/slow", slow)
+    app.router.add_get("/api/v1/fast", fast)
+    monkeypatch.setattr(hub, "_timeouts_in_row", 0)
+    caplog.set_level("INFO", logger="wxbot.hub")
+
+    async def go():
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            monkeypatch.setattr(config, "HUB_API", f"http://127.0.0.1:{server.port}/api/v1")
+            for path in ["/slow", "/slow", "/fast", "/slow", "/slow", "/slow"]:
+                await hub._call(http, "GET", path, 0.3)
+    asyncio.run(go())
+    lines = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "wxbot.hub"]
+    assert [lvl for lvl, _ in lines] == [logging.INFO] * 4 + [logging.WARNING]
+    assert lines[-1][1].endswith("TimeoutError") and "连不上 Monash Hub" in alerts._match(lines[-1][1])[1]

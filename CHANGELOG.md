@@ -10,6 +10,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   two seconds later works, and the owner still got "ClawBot 收消息出错了". Poll errors are now logged at INFO and only the
   third failure in a row is an alert.
   / ClawBot 偶尔一次收消息失败也会推送提醒：iLink 的 CDN 每隔一两个小时会有一次轮询返回 HTTP 522，两秒后重试就好了，但作者还是会收到"ClawBot 收消息出错了"。现在单次失败只写普通日志，连续 3 次失败才提醒。
+- **One slow Monash Hub call was reported as "连不上 Monash Hub".** A unit search that runs out of the 公众号 reply budget
+  times out even when the Hub is up, and a timeout's message is empty, so the alert ended in "failed:" with no reason.
+  A timeout is now an alert only after three in a row with no Hub answer in between (a refused connection still alerts at
+  once), and the log line names the error and the time allowed.
+  / Monash Hub 偶尔一次响应慢也会提醒"连不上 Monash Hub"：公众号回复的时间快用完时，课程搜索即使 Hub 正常也会超时，而且超时的报错内容是空的，提醒末尾只有"failed:"。现在超时要连续 3 次（中间 Hub 没有正常回过）才提醒，连接被拒绝仍然立刻提醒；日志里会写明是什么错误、给了多少秒。
 - **MonashGuide could be logged out for days without anyone knowing.** The bot only checked the account's login when it
   started, and while waiting logged at INFO level, which never alerts. After the PC WeChat in `wxbot-wechat` lost its login,
   group @s went unanswered and the owner found out from the silence. `pcwx.watch` now checks every 10 minutes for as long as

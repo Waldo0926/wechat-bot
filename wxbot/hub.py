@@ -634,9 +634,16 @@ class _Budget:
         return min(self.per_call, self.end - time.monotonic())
 
 
+# A call can time out only because the reply budget ran low (a slow unit search late in a 公众号 reply),
+# so one timeout is not "the Hub is down". Several in a row with nothing answering in between is.
+SLOW_ALERT_AFTER = 3
+_timeouts_in_row = 0
+
+
 async def _call(session: aiohttp.ClientSession, method: str, path: str, budget: _Budget | float, **kw: Any
                 ) -> tuple[int, Any]:
     """(HTTP status, JSON body); (0, None) when the hub cannot be reached in time."""
+    global _timeouts_in_row
     timeout = budget.left() if isinstance(budget, _Budget) else budget
     if timeout < 0.2:
         return 0, None
@@ -644,9 +651,16 @@ async def _call(session: aiohttp.ClientSession, method: str, path: str, budget: 
         async with session.request(method, f"{config.HUB_API}{path}", timeout=aiohttp.ClientTimeout(total=timeout),
                                    **kw) as resp:
             body = await resp.json() if resp.status == 200 else None
+            _timeouts_in_row = 0
             return resp.status, body
     except Exception as exc:
-        log.warning("hub %s %s failed: %s", method, path, exc or type(exc).__name__)
+        level = logging.WARNING
+        if isinstance(exc, TimeoutError):
+            _timeouts_in_row += 1
+            if _timeouts_in_row < SLOW_ALERT_AFTER:
+                level = logging.INFO
+        # str() of a timeout is empty, which made the alert end in "failed:" with no reason.
+        log.log(level, "hub %s %s failed after %.1fs: %s", method, path, timeout, str(exc) or type(exc).__name__)
         return 0, None
 
 
