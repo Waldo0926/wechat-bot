@@ -143,6 +143,7 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 |---|---|
 | Owner chat silent, `session_expired` in `status` | iLink session expired → §4 |
 | `getupdates HTTP 524` in the log | normal on the international host; handled as an empty poll. Only a problem if it also says `ret=`/`errcode` |
+| `poll error (1/3)` or `(2/3)` with HTTP 522 | the CDN dropped one poll; the retry fixes it, so it is logged at INFO. Three in a row (`3/3`) alerts the owner |
 | Followers get no reply at all | `systemctl status wechat-bot`; nginx/cert (`curl -I https://wxbot.secureview.tech/mp` should be 403 for an unsigned request); token mismatch → `bad signature` warnings |
 | "我还在查，稍等几秒再发一次" | the answer took > 4 s (usually Monash Hub slow); WeChat gives up at 5 s. The retry usually hits the finished answer |
 | Handbook answers in English | `data/hub-i18n/*.ts` missing/stale → `systemctl start wechat-bot-mamo.service` and check it succeeded |

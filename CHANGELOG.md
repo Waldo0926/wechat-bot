@@ -6,6 +6,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-11
 
 ### Fixed / 修复
+- **A single failed ClawBot poll sent an alert.** iLink's CDN answers a long poll with HTTP 522 every hour or two, the retry
+  two seconds later works, and the owner still got "ClawBot 收消息出错了". Poll errors are now logged at INFO and only the
+  third failure in a row is an alert.
+  / ClawBot 偶尔一次收消息失败也会推送提醒：iLink 的 CDN 每隔一两个小时会有一次轮询返回 HTTP 522，两秒后重试就好了，但作者还是会收到"ClawBot 收消息出错了"。现在单次失败只写普通日志，连续 3 次失败才提醒。
 - **MonashGuide could be logged out for days without anyone knowing.** The bot only checked the account's login when it
   started, and while waiting logged at INFO level, which never alerts. After the PC WeChat in `wxbot-wechat` lost its login,
   group @s went unanswered and the owner found out from the silence. `pcwx.watch` now checks every 10 minutes for as long as

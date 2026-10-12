@@ -29,7 +29,7 @@ PLAIN = [
     # pcwx.watch repeats this every 5 minutes while MonashGuide is away.
     (re.compile(r"MonashGuide not logged in"),
      "MonashGuide 小号掉线了，群里 @ 它不会回复。在 VPS 上 docker restart wxbot-wechat，再用 MonashGuide 的手机确认登录", 6 * 3600),
-    (re.compile(r"getupdates|poll error"), "ClawBot 收消息出错了，正在自动重试", COOLDOWN_S),
+    (re.compile(r"getupdates|poll error"), "ClawBot 连续 3 次收消息出错，30 秒后自动重试；一直收到这条提醒的话，看看 VPS 的网络", COOLDOWN_S),
     (re.compile(r"handling message failed"), "处理一条消息时程序出错了", COOLDOWN_S),
     (re.compile(r"send to .* failed|dropped message"), "有一条消息没能发出去", COOLDOWN_S),
     (re.compile(r"bad signature"), "有请求用错误的签名访问公众号接口（可能是扫描器，一般可以忽略）", COOLDOWN_S),
