@@ -3,6 +3,29 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-22
+
+### Added / 新增
+- **Answers written from the 马莫百科 posts.** `qa/mamo-topics.json` has 12 Q&A pairs for what students ask most:
+  选课 (WES), 缴费, Moodle, 交作业, 报到, 选上课时间 (Allocate), 交换, 入台证, 续签, 出勤, 毕业 and the common
+  sites. Each answer has the key steps and official links from the post, and links the post itself. The owner imports
+  it with `import-qa` after reading it (see OPERATIONS).
+  / 根据马莫百科推文写的问答：`qa/mamo-topics.json` 有 12 组，覆盖同学最常问的选课（WES）、缴费、Moodle、交作业、报到、选上课时间（Allocate）、交换、入台证、续签、出勤、毕业和常用网站。每条答案写了推文里的关键步骤和官方链接，并附上推文链接。作者看过后用 `import-qa` 导入（见运维手册）。
+- **Unanswered questions point to the 马莫百科 archive.** The "已转给作者" reply now also links
+  https://monashhub.secureview.tech/mamo, which lists every post by topic.
+  / 答不上来时附上马莫百科往期文章：回复"已转给作者"时，同时给出 Monash Hub 上按主题整理的全部推文 https://monashhub.secureview.tech/mamo 。
+
+### Fixed / 修复
+- **"怎么选课", "学费怎么交" and "Moodle怎么用" found no article** when only a post's title and summary were indexed
+  (the body fetch fails sometimes). Students type Moodle, Allocate and 学费 where the posts say 学习平台, 课表系统 and
+  缴费, single characters like 选 and 交 diluted the score, and jieba cut 报到 into 报 + 到. Article matching now maps
+  those words, ignores one-character words, and lets one matched word count when it is what the post's title is about
+  (generic words like 学生 or 指南 never do).
+  / 只收录了标题和摘要的文章（正文偶尔抓不到）匹配不上"怎么选课""学费怎么交""Moodle怎么用"：同学打的是 Moodle、Allocate、学费，推文写的是学习平台、课表系统、缴费；"选""交"这种单字拉低了分数；jieba 还把"报到"切成了"报"和"到"。现在文章匹配会换成推文里的说法，忽略单字，标题讲的就是这个词时一个词也能命中（学生、指南这类泛词不算）。
+- **"怎么申请宿舍" looked like "怎么申请交换".** Bigrams were taken across stopwords, so 怎么申请 left 么申 behind and
+  two unrelated questions shared it. Multi-character stopwords now split the text before bigrams are taken.
+  / "怎么申请宿舍"和"怎么申请交换"被当成很像：二字组跨过了停用词，"怎么申请"会多出一个"么申"。现在先按多字停用词切开再取二字组。
+
 ## 2026-10-11
 
 ### Fixed / 修复

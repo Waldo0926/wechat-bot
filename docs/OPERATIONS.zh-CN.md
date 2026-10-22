@@ -105,6 +105,14 @@ sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbo
 
 运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
 
+`qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次：
+
+```bash
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+```
+
+再导一次会跳过已有的。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件，导入前先 `删 <编号>` 删掉旧的，因为是按第一个问法加答案判断重复的，改过的文件会多导入一份。
+
 ## 7. 故障排查
 
 | 现象 | 可能原因 / 处理 |

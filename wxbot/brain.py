@@ -10,6 +10,8 @@ import aiohttp
 from . import config, hub, mamo
 from .kb import KB, Match
 
+# Monash Hub lists every 马莫百科 post by topic (选课, 签证, 交换...), which also works outside the 公众号.
+MAMO_ARCHIVE = f"📚 马莫百科往期文章（按主题分类）：{config.HUB_SITE}/mamo"
 GREETINGS = {"你好", "您好", "hi", "hello", "在吗", "在不在", "帮助", "help", "菜单", "你是谁", "?", "？", "嗨", "哈喽"}
 _UNIT_CODE = re.compile(r"(?<![A-Za-z])([A-Za-z]{3,4})\s?-?\s?(\d{4})(?!\d)")
 # Words that look like a unit prefix in front of a year: "Nov 2026", "Sem 2026", "Year 2027". Monash
@@ -306,12 +308,13 @@ class Brain:
             # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
             # cooldown), and his reply @-ing the asker is learned as the answer (pcwx.owner_reply).
             return [Out(user_id, f"这个问题我还答不上来 🙏 可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n"
+                                 f"{MAMO_ARCHIVE}\n"
                                  f"已经请 {config.OWNER_NAME} 来回答：", mention_owner=True,
                         note=self._note(pid, user_id, question))]
         later = ("他看到后会回复你" if _can_push(user_id) else "他补充答案后，你再给我发任意一条消息就能看到")
         outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
                               f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。\n"
-                              f"等的时候可以先在 Monash Hub 搜搜看：{hub.search_link(question)}"))]
+                              f"等的时候可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n{MAMO_ARCHIVE}"))]
         note = self._note(pid, user_id, question)
         outs.extend(Out(a, note) for a in self.note_targets())
         return outs

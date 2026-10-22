@@ -94,6 +94,10 @@ STOPWORDS = set(
 _CJK = re.compile(r"[一-鿿]+")
 _WORD = re.compile(r"[a-z0-9]+|[一-鿿]+")
 _UNIT = re.compile(r"\b([a-z]{3}\d{4})\b")
+# Multi-character stopwords cut a CJK run before bigrams are taken, so 怎么申请 does not leave 么申
+# behind: that bigram made "怎么申请宿舍" look like "怎么申请交换".
+_STOP_RUN = re.compile("|".join(sorted((w for w in STOPWORDS if len(w) > 1 and _CJK.fullmatch(w)),
+                                       key=len, reverse=True)))
 
 
 def split_tokens(text: str) -> tuple[set[str], set[str]]:
@@ -110,7 +114,7 @@ def split_tokens(text: str) -> tuple[set[str], set[str]]:
             continue
         words.add(w)
     grams: set[str] = set()
-    for run in _CJK.findall(text):
+    for run in _CJK.findall(_STOP_RUN.sub(" ", text)):
         for i in range(len(run) - 1):
             bg = run[i:i + 2]
             if bg[0] not in STOPWORDS and bg[1] not in STOPWORDS and bg not in STOPWORDS:
@@ -121,6 +125,38 @@ def split_tokens(text: str) -> tuple[set[str], set[str]]:
 def tokens(text: str) -> set[str]:
     words, grams = split_tokens(text)
     return words | grams
+
+
+# What students type for the topics 马莫百科 writes about, mapped to the words its titles and summaries
+# use: the systems guide calls Moodle 学习平台 and Allocate+ 课表系统, and nobody types 缴费 for 学费.
+# Only article matching uses this; a taught answer learns other phrasings through 也问.
+ARTICLE_SYNONYMS = {
+    "moodle": "学习平台", "作业": "学习平台", "assignment": "学习平台",
+    "allocate": "课表系统 排课", "课表": "课表系统 排课", "上课时间": "课表系统 排课", "timetable": "课表系统 排课",
+    "学费": "缴费", "交钱": "缴费", "付款": "缴费", "fees": "缴费",
+    "注册": "报到", "入学": "报到", "开学": "报到",
+    "台湾": "入台证 赴台",
+    "exchange": "交换",
+    "visa": "签证",
+    "wes": "选课", "enrol": "选课", "enrolment": "选课",
+    "邮箱": "学生邮箱", "email": "学生邮箱",
+    "学位": "毕业", "毕业典礼": "毕业",
+}
+
+# Words that say little about which article fits ("我是学生"), so they never match one on their own.
+_GENERIC = {"学生", "同学", "学校", "大学", "课程", "monash", "马莫", "百科", "指南"}
+
+# jieba cuts 报到 into 报 + 到, and 到 is a stopword, so neither the title nor "怎么报到" kept the word.
+jieba.add_word("报到")
+
+
+def expand_for_articles(question: str) -> str:
+    """The question in the articles' own words: each synonym replaces what the student typed, so the
+    word they used does not count as a miss against the article."""
+    text = question.lower()
+    for k, v in ARTICLE_SYNONYMS.items():
+        text = text.replace(k, f" {v} ") if _CJK.fullmatch(k) else re.sub(rf"(?<![a-z0-9]){k}(?![a-z0-9])", f" {v} ", text)
+    return text
 
 
 @dataclass
@@ -238,13 +274,21 @@ class KB:
         the article is about; the body mentions many things in passing (签证 in a travel guide)."""
         with self._lock:
             heads, full = self._art()
-            q = full.query(question)
+            # Single characters (选, 交, 用 in 怎么选课/学费怎么交/怎么用) carry no topic and only dilute
+            # coverage; a taught answer still sees them.
+            q = {t for t in full.query(expand_for_articles(question)) if len(t) >= 2}
             head_scores = {i: s for i, s, _ in heads.search(q, symmetric=False, limit=len(heads.docs))}
+            head_toks = {d: t for d, _, t in heads.docs}
             out = []
             for i, s, title in full.search(q, symmetric=False, limit=len(full.docs)):
                 toks = next(t for d, _, t in full.docs if d == i)
-                # At least two distinct matched terms, so one common word can't pull in an article.
-                if len({t for t in q & toks if len(t) >= 2}) < 2:
+                matched = {t for t in q & toks if len(t) >= 2}
+                # At least two distinct matched terms, so one common word in a body can't pull in an article.
+                # One is enough when it is what this article's title or summary is about and few others
+                # share it: "怎么选课" is a fair question, while 指南 or monash is in every title.
+                if len(matched) < 2 and not (matched and all(
+                        t in head_toks[i] and t not in _GENERIC and heads.df.get(t, 0) <= max(1, heads.n // 2)
+                        for t in matched)):
                     continue
                 out.append(Match("article", i, 0.6 * head_scores.get(i, 0.0) + 0.4 * s, title))
         out.sort(key=lambda m: -m.score)

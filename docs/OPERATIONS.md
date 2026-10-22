@@ -137,6 +137,17 @@ sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbo
 
 The running service notices changes made by other processes (SQLite `PRAGMA data_version`), no restart needed.
 
+`qa/mamo-topics.json` holds answers written from the 马莫百科 posts (选课, 缴费, Moodle, 交作业, 报到, Allocate,
+交换, 入台证, 续签, 出勤, 毕业, 常用网站). After `deploy/push.sh` it is on the VPS; import it once:
+
+```bash
+sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+```
+
+Importing again skips pairs already there. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
+edit the file instead, delete the old pair first (`删 <编号>`): duplicates are found by first phrasing plus answer, so
+an edited pair is imported as a second copy.
+
 ## 7. Troubleshooting
 
 | Symptom | Likely cause / fix |
