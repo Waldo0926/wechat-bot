@@ -21,7 +21,7 @@ Nothing here needs the model-based tooling: every step is a shell command.
 | Monash Hub | `127.0.0.1:8100` (API), checkout `/opt/monash-hub/repo` |
 
 Health: `systemctl is-active wechat-bot`, `journalctl -u wechat-bot -n 50`, and
-`sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status` (JSON: login state,
+`cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status` (JSON: login state,
 age of the last iLink poll, counts, pending questions). Normal operation needs no log-watching: problems are
 pushed to the owner's ClawBot chat by `wxbot/alerts.py`. When ClawBot cannot deliver (expired login), alerts go to the
 owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set.
@@ -127,12 +127,13 @@ All from the owner's ClawBot chat (list: `管理`). Typical flow: a "❓ 待答 
 message and the pair is stored as a new Q&A; add other ways to ask it with `也问 <id> <phrasing>`. `试 <question>` shows what
 a stranger would get and which route produced it.
 
-From the server (e.g. before the owner chat is logged in again):
+From the server (e.g. before the owner chat is logged in again). Run them from `/opt/wechat-bot`: `wxbot` is not
+installed into the venv, so Python only finds it in that folder ("No module named wxbot" otherwise).
 
 ```bash
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot teach "问题" "答案" --url https://...
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot ask "FIT2102学什么"
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot teach "问题" "答案" --url https://...
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot ask "FIT2102学什么"
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
 ```
 
 The running service notices changes made by other processes (SQLite `PRAGMA data_version`), no restart needed.
@@ -141,7 +142,7 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 交换, 入台证, 续签, 出勤, 毕业, 常用网站). After `deploy/push.sh` it is on the VPS; import it once:
 
 ```bash
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
 ```
 
 Importing again skips pairs already there. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
