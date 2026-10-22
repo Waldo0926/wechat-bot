@@ -16,6 +16,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / 答不上来时附上马莫百科往期文章：回复"已转给作者"时，同时给出 Monash Hub 上按主题整理的全部推文 https://monashhub.secureview.tech/mamo 。
 
 ### Fixed / 修复
+- **The server commands in OPERATIONS failed with "No module named wxbot".** They ran from the ssh login folder,
+  and `wxbot` is only found from `/opt/wechat-bot`. Each command now starts with `cd /opt/wechat-bot`.
+  / 运维手册里的服务器命令会报 "No module named wxbot"：它们在 ssh 登录后的目录里运行，而 `wxbot` 只有在 `/opt/wechat-bot` 里才找得到。现在每条命令前都加了 `cd /opt/wechat-bot`。
 - **"怎么选课", "学费怎么交" and "Moodle怎么用" found no article** when only a post's title and summary were indexed
   (the body fetch fails sometimes). Students type Moodle, Allocate and 学费 where the posts say 学习平台, 课表系统 and
   缴费, single characters like 选 and 交 diluted the score, and jieba cut 报到 into 报 + 到. Article matching now maps

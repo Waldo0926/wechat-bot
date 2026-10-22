@@ -19,7 +19,7 @@
 | DNS | `wxbot.secureview.tech` 的 A 记录指向 VPS（在 name.com 设置） |
 | Monash Hub | `127.0.0.1:8100`（API），代码目录 `/opt/monash-hub/repo` |
 
-健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。
+健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。
 
 ## 2. 部署改动
 
@@ -95,12 +95,12 @@ scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机
 
 都在作者的 ClawBot 对话里做（命令列表：发 `管理`）。典型流程：收到"❓ 待答 #12"→ 回复 `答 12 <答案> | <链接>`（或直接 `12 <答案>`；或引用那条通知，直接写答案）。提问人下次发消息时会看到答案，这组问答也存成新的问答；想让它认更多问法，用 `也问 <编号> <问法>`。`试 <问题>` 会显示陌生人会收到什么，以及是哪个来源给的答案。
 
-在服务器上（比如作者对话还没重新登录时）：
+在服务器上（比如作者对话还没重新登录时）。要在 `/opt/wechat-bot` 目录里运行：`wxbot` 没有装进 venv，只有在这个目录下 Python 才找得到它，否则会报 "No module named wxbot"。
 
 ```bash
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot teach "问题" "答案" --url https://...
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot ask "FIT2102学什么"
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot teach "问题" "答案" --url https://...
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot ask "FIT2102学什么"
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
 ```
 
 运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
@@ -108,7 +108,7 @@ sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbo
 `qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次：
 
 ```bash
-sudo -u wxbot WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
 ```
 
 再导一次会跳过已有的。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件，导入前先 `删 <编号>` 删掉旧的，因为是按第一个问法加答案判断重复的，改过的文件会多导入一份。
