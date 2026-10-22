@@ -1,0 +1,164 @@
+[
+ {
+  "phrases": [
+   "怎么选课",
+   "WES怎么选课",
+   "WES怎么用",
+   "怎么加课",
+   "怎么退课",
+   "怎么换课",
+   "选课系统在哪",
+   "WES进不去",
+   "WES提交不了",
+   "WES怎么提交",
+   "WES提交选课"
+  ],
+  "answer": "选课用 WES：https://my.monash.edu/wes/student_services\n1. 选 current students 登录。专业课从第 2 个入口进，从第 1 个入口选通常提交不了。\n2. Unit Enrolment → To Add units click here，输入课程代码（比如 FIT1055）搜索，勾选后 Add selected unit(s) to enrollment form，选学期和校区 Malaysia，点 accept。\n3. 一般要先选满一整年（两个学期各 4 门）才能提交，最后点页面底部 SUBMIT。成功后学生邮箱会收到确认邮件。\n提交不了一般是先修课不满足，去 Handbook 看这门课的要求：https://handbook.monash.edu/\n新生要先交护照，大约 1 个工作日后才有 WES 权限。第 2 周周五 WES 关闭，之后要改课找学院 EMO（Student Hub 或 Ask Mira）。\n通识课 MPU 从 26S2 起是 MPU3143、MPU3172、MPU3222、MPU3312、MPU3322、MPU3412，毕业前过 50 分就行，不算 WAM 和 GPA。",
+  "url": "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw"
+ },
+ {
+  "phrases": [
+   "学费怎么交",
+   "怎么缴费",
+   "学费怎么付",
+   "支付宝怎么交学费",
+   "线下缴费在哪",
+   "Flywire交学费",
+   "交学费用什么方式"
+  ],
+  "answer": "学校的缴费方式都在这里：https://www.monash.edu.my/study/apply/application-form/fee-payment-methods\n线上：Visa / Mastercard、支付宝（搜“留学缴费”小程序，学校选 monash university malaysia，先上传在官网 Alipay 那一项生成的凭证图，审核过了再付款）、Flywire、本地银行转账、JomPAY（可以用 TNG）。各渠道汇率、手续费和到账时间不一样，付之前比一下，付款凭证留好。\n线下：Building 2 一楼，扫码选 Finance 取号，叫号后报学号，工作人员算好金额再刷卡。刷卡前确认银行卡开了境外支付、额度够。\n学校收到钱后会把回执发到学生邮箱。",
+  "url": "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw"
+ },
+ {
+  "phrases": [
+   "怎么报到",
+   "新生报到流程",
+   "到学校先做什么",
+   "新生入学要做什么",
+   "在哪交护照",
+   "体检在哪集合",
+   "入境要带什么材料",
+   "刚到马来西亚要做什么"
+  ],
+  "answer": "新生按这个顺序走：机场入境 → 到校报到 → 缴费 → WES 选课 → Allocate 排课。\n入境：带护照、eVAL、eVisa、MDAC、Offer、Approval Letter，建议走人工通道并确认盖了入境章。走自助通道的话，之后去 ISP 交资料时要主动说明；没有 MDAC 可以拍护照上的入境章代替。\n到校：正门要出示 Offer。左边是 Student Hub（有问题都可以来问）和 Lepak Place（体检集合点，进门右边领体检材料，提前到，有志愿者带去包车）。右边是 Building 2，一楼交护照和线下缴费。材料没带齐没法报到，排队前先检查。",
+  "url": "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw"
+ },
+ {
+  "phrases": [
+   "怎么选上课时间",
+   "Allocate怎么用",
+   "怎么排课",
+   "课表怎么选",
+   "上课时间满了怎么办",
+   "Allocate显示Full",
+   "tutorial满了",
+   "怎么换上课时间"
+  ],
+  "answer": "选上课时间用 Allocate：https://my-timetable.monash.edu\nWES 选完课大约 2 小时后数据会同步过来，选当前学年的 Student 入口。新生只选本学期的时间，下学期开学前再选。\n先选还有空位的时段保底；想要的时段满了可以点小红心候补，有空位系统会自动帮你换并发邮件。\n显示 Full 或 Clash：找学院 Educational Management Office（EMO），任课老师没有权限加人。第 1 周去 School Helpdesk，之后线下 Student Hub 或线上 Ask Mira（https://askmira.monash.edu.my）提交工单。\n课程时间、地点、老师可以在这里查：https://classtimetable.monash.edu/SMA2026\n课堂考试按系统上的时间参加。",
+  "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ },
+ {
+  "phrases": [
+   "Moodle怎么用",
+   "Moodle在哪登录",
+   "怎么看成绩",
+   "在哪看分数",
+   "Moodle看不到课",
+   "Ed怎么用"
+  ],
+  "answer": "Moodle 入口：https://learning.monash.edu/my/\n课件、作业提交都在这里。点课程首页上方的 Grades 能看到每项评估的分数，期末全部出分后最终成绩也在这里看。\nIT、工程等学院的课程讨论很多在 Ed：https://edstem.org/au/dashboard（登录选 Australia，用学生邮箱登录；有的课要先从 Moodle 上的论坛入口进去才能加进 Ed）。\nGPA 和 WAM 的算法推文里有例子，也可以用 Monash Hub 的 WAM 计算器。",
+  "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ },
+ {
+  "phrases": [
+   "怎么交作业",
+   "作业在哪交",
+   "assignment怎么提交",
+   "作业上传了算交了吗",
+   "作业交了没提交成功",
+   "作业提交"
+  ],
+  "answer": "作业在 Moodle 交：https://learning.monash.edu/my/ ，进对应课程找到 assignment 上传。\n上传后一定要点确认提交（Submit）！只上传不提交，老师那边可能看不到。交完回去看一眼状态是不是已提交。\n线上考试用 eAssessment：https://eassessment.monash.edu/\n具体要求以每门课 Moodle 页面上的说明为准，有问题问任课老师或在 Ed 上提问。",
+  "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ },
+ {
+  "phrases": [
+   "出勤怎么签到",
+   "attendance code在哪填",
+   "出勤率要求多少",
+   "忘记填attendance怎么办",
+   "签到码漏填了",
+   "出勤率",
+   "怎么签到"
+  ],
+  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n国际学生出勤率要到 80% 才能续签，而且看的是整个学习期间。\n漏填了：去 Ask Mira（https://askmira.monash.edu.my）提交工单，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
+  "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ },
+ {
+  "phrases": [
+   "签证怎么续签",
+   "学生签证续签",
+   "续签要什么条件",
+   "续签什么时候开始",
+   "EMGS什么时候交护照",
+   "续签要多久",
+   "Special Pass是什么",
+   "续签",
+   "签证快到期了怎么办"
+  ],
+  "answer": "最早可以在 Student Pass 到期前大约 3 个月提交，太早可能被驳回。\n条件（本科和授课型硕士）：WAM 至少 50；整个学习期间出勤率至少 80%。\n材料：MonPlan / CPP（商学院、传媒学院用 Course Map）、护照页、签证页、最近一次入境章（走 e-Gate 的附英文机票行程单），全部放进一个小于 2000 KB 的 PDF。\n申请：SORS（https://sors.monash.edu.my）→ International Students → Student Pass Renewal，上传付款凭证后提交，进度在 My Requests 看，补材料在 Communication Logs。\nEMGS 到 20% 左右留意补材料，50% 左右开始交护照。护照最晚在到期前 3 周交，处理一般留 4 到 6 周。拖太晚会走 Special Pass，可能要 2 个多月才拿回护照，近期要出境的一定提前算好时间。",
+  "url": "https://mp.weixin.qq.com/s/L_eLXcW_0MSQcpWlUCesTg"
+ },
+ {
+  "phrases": [
+   "入台证怎么办",
+   "去台湾要什么",
+   "入台证要什么材料",
+   "入台证申请条件",
+   "入台证的Student Letter怎么申请",
+   "入台证多次怎么申请",
+   "台湾签证怎么办"
+  ],
+  "answer": "条件：一年单次证要学生签证剩 3 个月以上；一年多次证要剩 1 年以上，并且办过单次证、去过台湾。第一次申请只能办单次（有效 3 个月，每次最多停留 15 天）。\n材料：护照首页（剩 6 个月以上）、身份证正反面、学生签证页、Student Letter、学生证彩色扫描、Student Letter 申请记录和领取通知截图、住宿凭证。\nStudent Letter：SORS（https://sors.monash.edu.my）→ Student Documents → Student Letter → Enrolment Verification（For Taipei…），付 RM53，把付款凭证上传回工单。\n申请网站：https://coa.immigration.gov.tw/coa-frontend/overseas-foreign-china ，选驻马来西亚台北经济文化办事处。文件名和填写内容都用繁体字，不然容易被要求补件。侨居身份证号码填学生签证右上角的 PG 编号。",
+  "url": "https://mp.weixin.qq.com/s/gUhzWBd5Q66N2rSf7auLnw"
+ },
+ {
+  "phrases": [
+   "怎么申请交换",
+   "交换生要什么条件",
+   "国际交换什么时候申请",
+   "交换有什么条件",
+   "去哪些学校交换",
+   "GIP和交换有什么区别",
+   "交换",
+   "想去交换",
+   "交换生",
+   "交换有什么要求"
+  ],
+  "answer": "国际交换是去 Monash 的海外合作院校读 1 到 2 个学期，期间还是 Monash Malaysia 学生，学费照常交给 MUM。官网：https://www.monash.edu.my/study-abroad/outbound/exchange-program\n条件：WAM 至少 60%（只是基本线，还看名额和合作院校要求）。非工程本科生申请时要修完 18 学分、出发前 36 学分；工程本科生要 48 个 ENG 学分并分好专业方向。国际学生出勤率还要保持 80% 以上。\n时间：一般提前一年（两个学期）申请。2026 年的两轮（去 27S1 和 27S2）都已截止，下一轮看官网。\n注意：Monash 合作的中国大陆院校不接收中国公民的学期交换。IT 和工程有 FYP，要连续两个学期在同一校区做，交换学期要提前规划。GIP 是去澳洲校区读一学期，可以和国际交换同时申请。",
+  "url": "https://mp.weixin.qq.com/s/gj3m9RCLm2GGcRa5a1lszQ"
+ },
+ {
+  "phrases": [
+   "毕业要申请吗",
+   "怎么申请毕业",
+   "自动授予学位是什么",
+   "毕业典礼怎么报名",
+   "毕业后签证怎么注销"
+  ],
+  "answer": "Monash 宣布 2026 年 12 月起不用再申请毕业：学院确认你完成课程后，学校按月自动授予学位，之后再邀请你参加毕业典礼（不再有 in absentia）。\n截至 2026 年 10 月 17 日，马来西亚校区的 FAQ 还是旧流程，已经申请了 2026 年毕业的同学先按收到的邮件和截止日期办，12 月细则出来后再看。\n国际学生毕业后还要另外注销学生签证：SORS → Course → Course Completion / Discontinuation Form，要传护照页、签证页和回国机票。机票日期要在交护照当天起 3 周以后。",
+  "url": "https://mp.weixin.qq.com/s/DXwDRcdt0dtNzjMVlY0sgQ"
+ },
+ {
+  "phrases": [
+   "学生邮箱怎么登录",
+   "学校邮箱在哪",
+   "常用网站有哪些",
+   "学校系统入口",
+   "SORS是什么",
+   "SORS怎么用"
+  ],
+  "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://my-timetable.monash.edu\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nAsk Mira 工单：https://askmira.monash.edu.my\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
+  "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ }
+]

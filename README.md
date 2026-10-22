@@ -26,11 +26,13 @@ For each message the bot tries, in order:
 2. **[Monash Hub](https://monashhub.secureview.tech)** (the sister project, `POST /api/v1/ask?locale=zh`):
    Handbook facts for a unit code (assessment, prerequisites, offerings, workload, and a summary with learning
    outcomes), curated official FAQs and official pages. Rendered with the website's own Chinese vocabulary.
-3. **马莫百科 articles**: title + digest + body of the account's posts, answered with the post link.
+3. **马莫百科 articles**: title + digest + body of the account's posts, answered with the post link. Common words
+   students type are mapped to the articles' own (Moodle → 学习平台, Allocate → 课表系统, 学费 → 缴费).
 
 If nothing matches, the student is told the question has been forwarded; the owner gets a "待答 #N" note in
 their own WeChat chat and replies `答 N <answer>`. The answer is sent to the asker (see *Constraints*) and stored
-as a new Q&A, so the same question is answered automatically next time.
+as a new Q&A, so the same question is answered automatically next time. The reply also links the list of all
+马莫百科 posts by topic on Monash Hub (`/mamo`).
 
 ```
 Student ──► 马莫百科 公众号 ──► https://wxbot.secureview.tech/mp (nginx) ──► wxbot (aiohttp, 127.0.0.1:8102)
@@ -147,6 +149,7 @@ wxbot/
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
   tasks.py      spawn(): background tasks that are kept alive until they finish
 deploy/         systemd units, nginx site, install/push scripts
+qa/             Q&A written from the 马莫百科 posts, for `import-qa` (reviewed by the owner first)
 tests/          pytest (fake Monash Hub, fake iLink server, fake 公众号 requests)
 docs/           operations runbook (EN / 中文)
 ```

@@ -188,3 +188,34 @@ def test_number_glued_to_words_is_a_question_not_an_answer(b):
     out = say(b, ADMIN, "3门课都挂了怎么办")
     assert [o.to for o in out] == [ADMIN] and "没命中" in out[0].text
     assert len(b.kb.open_pending()) == 3
+
+
+def _guides(b):
+    b.kb.upsert_article("https://mp.weixin.qq.com/s/sites", "马莫百科｜Monash常用网站与系统指南：学习、选课、行政、支持",
+                        "学生邮箱・学习平台・课程选课・课表系统・咨询支持", "", None)
+    b.kb.upsert_article("https://mp.weixin.qq.com/s/arrival", "马莫百科｜新生入境、报到、缴费、选课全流程指南",
+                        "入境指南・校园报到・缴费指南・选课排课", "", None)
+    b.kb.upsert_article("https://mp.weixin.qq.com/s/taipei", "马莫百科｜赴台必看：入台证申请条件、材料清单与完整办理指南",
+                        "入台证申请条件・材料清单・完整办理流程", "", None)
+
+
+def test_articles_match_what_students_type(b):
+    _guides(b)
+    for q, url in [("Moodle怎么用", "/s/sites"), ("怎么交作业", "/s/sites"), ("allocate怎么用", "/s/sites"),
+                   ("学费怎么交", "/s/arrival"), ("怎么报到", "/s/arrival"), ("去台湾要什么", "/s/taipei")]:
+        top = b.kb.match_articles(q)[0]
+        assert top.score >= brain_mod.config.ARTICLE_MIN and b.kb.get_article(top.id)["url"].endswith(url), q
+    assert b.kb.match_articles("缴费")                      # one topic word from the titles is enough
+    for q in ["我是学生", "指南", "学生卡怎么办", "食堂哪家好吃"]:
+        assert not b.kb.match_articles(q), q
+
+
+def test_miss_points_to_the_mamo_archive(b):
+    out = say(b, USER, "食堂哪家好吃")
+    assert "https://monashhub.secureview.tech/mamo" in out[0].text
+    assert "/mamo" not in next(o.text for o in out if o.to == ADMIN)
+
+
+def test_bigrams_do_not_cross_a_stopword():
+    from wxbot.kb import tokens
+    assert "么申" not in tokens("怎么申请宿舍") and "申请" in tokens("怎么申请宿舍")
