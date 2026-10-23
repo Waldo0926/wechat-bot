@@ -10,7 +10,7 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 - [ ] [#1](https://github.com/Waldo0926/wechat-bot/issues/1) Back up `kb.sqlite`: nightly local backup and `export-qa` are done; add `data/backups` to the off-site pull / 备份知识库：每晚本地备份和导出已完成，还差把 `data/backups` 加进异地备份
 - [ ] [#3](https://github.com/Waldo0926/wechat-bot/issues/3) Second alert channel for when ClawBot itself is down / ClawBot 掉线时的备用告警
 - [ ] [#10](https://github.com/Waldo0926/wechat-bot/issues/10) Retention and privacy for stored questions and openids / 提问数据的保留期限与隐私
-- [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Plan the move off the VPS (paid until ~2027-02) / 规划迁出 VPS
+- [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Move off the VPS (paid until ~2027-02): the plan is in `docs/OPERATIONS.md` §9 and the code no longer needs Monash Hub next door; the move itself is left / 迁出 VPS：计划在运维手册第 9 节，代码不再依赖隔壁的 Monash Hub，还差实际搬迁
 
 ## Next / 接下来
 
