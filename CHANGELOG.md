@@ -3,6 +3,21 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-24
+
+### Added / 新增
+- **Ask for a Handbook year** (issue #6). "FIT2102 2026", "2026版 FIT2102", "今年" or "明年" in a question picks that
+  year, for the unit search by name too; the year words are not search keywords. When the unit is not in that year the
+  bot reads the latest year that lists it and says which year was asked for. Every unit answer ends with the other
+  years the Hub has for it and how to ask ("📅 FIT2102 还有 2026 年的 Handbook，回复「FIT2102 2026」查看").
+  `WXBOT_HUB_YEAR` pins the default year (the Hub moved to 2027 in October while students still sit 2026 units).
+  / 可以指定 Handbook 年份（issue #6）：问题里写"FIT2102 2026""2026版 FIT2102""今年""明年"就查那一年，按课名找课也一样；年份不会当成搜索关键词。那一年没有这门课时，退回最近收录它的年份，并说明问的是哪一年。每条课程回答末尾列出 Hub 还有哪几年的版本和怎么问（"📅 FIT2102 还有 2026 年的 Handbook，回复「FIT2102 2026」查看"）。`WXBOT_HUB_YEAR` 可以把默认年份钉住（Hub 10 月就切到 2027 了，同学还在上 2026 的课）。
+- **Community posts as a source** (issue #14). Monash Hub's `/ask` already returned related community threads; the bot
+  now adds up to two under the answer, solved ones first, always under the label "💬 社区里相关的讨论（学生经验，非官方）"
+  with the post link. When nothing official matches but the Hub has such posts, they are the reply (with "回复「人工」"),
+  instead of a forward to the owner.
+  / 社区帖子作为来源（issue #14）：Monash Hub 的 `/ask` 本来就会返回相关的社区帖子，现在答案下面最多附两条，已解决的在前，固定标注"💬 社区里相关的讨论（学生经验，非官方）"并给帖子链接。官方内容都对不上但有社区帖子时，就回帖子（并提示可以回复「人工」），不再直接转给作者。
+
 ## 2026-10-23
 
 ### Added / 新增
