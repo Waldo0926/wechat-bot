@@ -163,7 +163,7 @@ live until you remove them with `不问 <编号> <问法>`.
 | "我还在查，稍等几秒再发一次" | the answer took > 4 s (usually Monash Hub slow); WeChat gives up at 5 s. The retry usually hits the finished answer |
 | Handbook answers in English | `data/hub-i18n/*.ts` missing/stale → `systemctl start wechat-bot-mamo.service` and check it succeeded |
 | New 马莫百科 post not found | wait for the 6-hour timer or `mamo-add <link>`; the post must be listed in Monash Hub's `mamo.ts` for the timer to see it |
-| `FIT…` "不在 2027 Handbook" shown with a 2026 answer | intended: the unit was dropped from the default year ([issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)) |
+| `FIT…` "不在 2027 Handbook" shown with a 2026 answer | intended: the unit was dropped from the default year. Students can ask for a year themselves ("FIT2102 2026"); to answer from this year's Handbook by default until the new year, set `WXBOT_HUB_YEAR=2026` in `.env` and restart |
 | A question was forwarded though Monash Hub was down | fixed: the asker now gets "查询服务暂时连不上" and nothing is forwarded |
 
 ## 8. Backups, retention, end of life
