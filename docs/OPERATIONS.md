@@ -139,7 +139,8 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 The running service notices changes made by other processes (SQLite `PRAGMA data_version`), no restart needed.
 
 `qa/mamo-topics.json` holds answers written from the 马莫百科 posts (选课, 缴费, Moodle, 交作业, 报到, Allocate,
-交换, 入台证, 续签, 出勤, 毕业, 常用网站). After `deploy/push.sh` it is on the VPS; import it once:
+交换, 入台证, 续签, 出勤, 毕业, 常用网站) and from monash.edu.my (General Studies / MPU, transport, campus map,
+M-Pass). After `deploy/push.sh` it is on the VPS; import it (again after it gains pairs):
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json

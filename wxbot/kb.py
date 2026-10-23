@@ -87,6 +87,8 @@ STOPWORDS = set(
     "怎么 怎么样 怎样 如何 什么 啥 哪 哪里 哪儿 哪个 哪些 为什么 为啥 多少 几 请问 请 问 问下 问一下 一下 "
     "有 没有 有没有 可以 能 能不能 可不可以 要 需要 会 想 想问 知道 大家 谁 就 都 也 还 和 与 及 或 或者 "
     "吗? 嗯 呃 麻烦 谢谢 感谢 一个 一些 是不是 应该 得 地 着 过 被 把 给 对 从 到 跟 "
+    # Parents ask for their child and open politely: "您好，请问孩子怎么交学费" is "怎么交学费".
+    "您 您好 你好 老师 老师好 打扰 打扰了 孩子 小孩 我家 家长 女儿 儿子 "
     "a an the is are was were do does did i you we to of in on for and or how what when where which "
     "can could should would will my me it this that there any".split()
 )

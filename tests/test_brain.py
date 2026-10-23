@@ -145,6 +145,14 @@ def test_month_and_year_are_not_unit_codes(b):
     assert "11 月 2 日" in say(b, USER, "Nov 2026 什么时候考试")[0].text
 
 
+def test_greetings_alone_get_the_introduction(b):
+    for q in ["你好在吗", "您好！在吗？", "老师您好，请问", "你好呀"]:
+        out = say(b, USER, q)
+        assert len(out) == 1 and "Monash 问答小助手" in out[0].text, q
+    assert not b.kb.open_pending()
+    assert not brain_mod.is_greeting("你好，请问学费怎么交")
+
+
 def test_questions_about_the_bot_get_the_introduction(b):
     for q in ["你能干什么", "你会什么", "你是什么大模型", "能问什么", "你是真人吗"]:
         out = say(b, USER, q)
