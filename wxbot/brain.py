@@ -60,6 +60,7 @@ def codes_in(text: str) -> set[str]:
 
 
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
+FORGET = {"删除我的数据", "删除我的记录", "删掉我的数据", "删掉我的记录"}
 HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
 
 
@@ -102,6 +103,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 不问 编号 问法          —— 去掉一种问法（第一种不能去）
 改 编号 新答案 [| 链接]  —— 修改答案
 删 编号 / 看 编号        —— 删除 / 查看问答
+删数据 编号            —— 删掉待答 #编号 那位提问人留下的所有记录（对方要求时用）
 列表 [页码]             —— 所有问答，每页 20 组
 查 关键词              —— 看知识库里会匹配到什么
 试 问题                —— 模拟回答并显示命中来源
@@ -116,7 +118,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 未命中 [天数]           —— 近几天没答上、差一点命中的问题（默认 7 天）
 同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理|管理帮助)"
+_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理|管理帮助)"
                   r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
@@ -290,6 +292,12 @@ class Brain:
             return [Out(user_id, intro(group=_in_group(user_id)))]
         if low in HUMAN:
             return self._escalate(user_id, explicit=True)
+        if low in FORGET:
+            # Not logged: the point is that nothing about them is left.
+            self.last_question.pop(user_id, None)
+            n = self.kb.forget_user(user_id)
+            return [Out(user_id, f"🗑 已经删掉你在这里留下的 {n} 条记录。以后再提问还会照常记录，用来改进回答。"
+                        if n else "这里没有你的记录。")]
 
         self.last_question[user_id] = (time.time(), text)
         reply, route, detail = await self.answer(text)
@@ -394,7 +402,7 @@ class Brain:
             return f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "") + \
                 f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。"
 
-        if cmd in ("也问", "不问", "改", "删", "看", "答", "忽略", "删文"):
+        if cmd in ("也问", "不问", "改", "删", "删数据", "看", "答", "忽略", "删文"):
             m = _ID.match(rest)
             if not m:
                 return f"格式：{cmd} 编号 …"
@@ -423,6 +431,12 @@ class Brain:
                 phrases = "\n".join(f"· {p}" for p in kb.phrases(n))
                 return f"#{n}（命中 {row['hits']} 次）\n问法：\n{phrases}\n答：{row['answer']}" + \
                     (f"\n🔗 {row['url']}" if row["url"] else "")
+            if cmd == "删数据":
+                p = kb.get_pending(n)
+                if not p:
+                    return f"没有待答 #{n}（只能按待答编号删，「待答」里能看到）"
+                self.last_question.pop(p["user_id"], None)
+                return f"🗑 已删除 {_short(p['user_id'])} 的 {kb.forget_user(p['user_id'])} 条记录"
             if cmd == "删文":
                 return f"🗑 文章 #{n} 已移除" if kb.delete_article(n) else f"没有文章 #{n}"
             if cmd == "忽略":

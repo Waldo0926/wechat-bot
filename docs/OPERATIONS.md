@@ -192,7 +192,14 @@ live until you remove them with `不问 <编号> <问法>`.
   link, and nothing about users; `python -m wxbot import-qa qa.json` adds them to another database (pairs already there
   only get their missing phrasings). Handy for review, or for moving to a new server.
 - Undelivered 公众号 replies older than `WXBOT_OUTBOX_DAYS` (30) are no longer shown; `统计` counts them.
-- Users' questions and openids are stored without a retention limit ([issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)).
+- **Retention** ([issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)). Once a day the bot deletes questions
+  in `log`, closed 待答 questions and undelivered replies older than `WXBOT_LOG_DAYS` (90), and delivered replies older
+  than `WXBOT_OUTBOX_DAYS` (30). `python -m wxbot purge` does the same at once. Taught Q&A, open 待答 questions and
+  contacts are kept. The database runs with `secure_delete`, so deleted text is overwritten in the file; the nightly
+  backups still hold it until they rotate out (14 days).
+- **Deleting one person.** A user sends `删除我的数据` and everything stored under their id goes (questions, 待答,
+  queued replies, contact row); the request itself is not logged. When someone asks the owner instead, `删数据 <待答编号>`
+  does it for the person who asked that question. Q&A taught from their question stay.
 - The VPS is paid until about February 2027; the move is planned in §9.
 
 ## 9. Moving to another host (before the VPS expires, about 2027-02)
