@@ -79,7 +79,10 @@ async def login(png: Path, timeout_s: int = 480) -> None:
                 print(f"status: {status}", flush=True)
                 last = status
             if status == "scaned_but_redirect" and st.get("redirect_host"):
-                base = f"https://{st['redirect_host']}"
+                # iLink names the host that serves this account (ilinkai.wechat.com for accounts outside
+                # mainland China); the rest of the login, and the bot, talk to it.
+                host = str(st["redirect_host"])
+                base = host if "://" in host else f"https://{host}"
             elif status == "expired":
                 refreshes += 1
                 if refreshes > 10:

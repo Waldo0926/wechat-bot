@@ -21,7 +21,7 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 - [ ] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin: manage admins (`列表` is done) / 管理管理员（`列表` 已完成）
 - [x] [#5](https://github.com/Waldo0926/wechat-bot/issues/5) Expire stale outbox replies / 过期清理待发回复
 - [x] [#12](https://github.com/Waldo0926/wechat-bot/issues/12) GitHub Actions CI / 加 CI
-- [ ] [#13](https://github.com/Waldo0926/wechat-bot/issues/13) Tests for the QR login (iLink client, bot loop and mamo sync are covered) / 补扫码登录的测试
+- [x] [#13](https://github.com/Waldo0926/wechat-bot/issues/13) Tests for the QR login (iLink client, bot loop and mamo sync are covered) / 补扫码登录的测试
 
 ## Later / 以后
 
