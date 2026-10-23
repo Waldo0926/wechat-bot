@@ -42,6 +42,8 @@ def test_every_pair_links_an_article(kb):
     ("马来西亚学生要修哪些通识课", "MPU3182"), ("MPU3172是什么", "MPU3172"), ("26S1入学MPU", "Monash Malaysia Connect"),
     ("学校地址", "Jalan Lagoon Selatan"), ("从机场怎么去学校", "SunU-Monash"), ("校车几点", "22:15"),
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
+    ("巴士", "22:15"), ("公交", "SunU-Monash"), ("LT在哪", "Monash Study app"), ("GS是什么", "MPU3172"),
+    ("马来语课要修吗", "MPU3143"),
     ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
     ("hurdle有啥变化", "additional assessment"), ("hurdle没过", "NH"), ("成绩是NH", "NH"),
     ("hurdle啥意思", "2026 年 12 月 31 日"), ("还有45分门槛吗", "2026 年 12 月 31 日"),
