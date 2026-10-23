@@ -121,3 +121,11 @@ def test_export_has_no_personal_data_and_import_is_idempotent(tmp_path, monkeypa
     dst = KB(tmp_path / "b.sqlite")
     assert dst.count("qa") == 1 and dst.phrases(1) == ["图书馆几点关门", "图书馆开到几点"]
     assert dst.match_qa("图书馆开到几点")[0].id == 1
+
+
+def test_import_adds_new_phrasings_to_a_pair_already_there(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    assert kb.import_qa([{"phrases": ["图书馆几点关门"], "answer": "晚上十点"}]) == (1, 0)
+    grown = [{"phrases": ["图书馆几点关门", "图书馆开到几点", "图书馆开到几点"], "answer": "晚上十点"}]
+    assert kb.import_qa(grown) == (0, 1) and kb.import_qa(grown) == (0, 0)
+    assert kb.count("qa") == 1 and kb.phrases(1) == ["图书馆几点关门", "图书馆开到几点"]

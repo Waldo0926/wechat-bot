@@ -8,9 +8,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ### Added / 新增
 - **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
   31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
-  supplementary mean after a fail. Written in Chinese from the Assessment Regime Procedure and the student
-  supplementary page.
-  / hurdle 新规问答（2026 年 7 月 27 日起的学期适用）：什么是 hurdle，threshold hurdle 到 2026 年 12 月 31 日全部取消，competency hurdle 没过至少再给一次额外考核，以及没过后的 NH、NGO 和 supplementary 补考。根据 Assessment Regime Procedure 和学生版补考页面用中文写。
+  supplementary mean after a fail, including how NH counts in GPA and WAM. A third pair answers plain "挂科了怎么办"
+  with the supplementary rules (45 to 49, NS, 90 days, a pass is 50). Each pair has 19 to 31 phrasings, including
+  how parents and students ask in a hurry ("孩子成绩显示NH", "总分够了为什么还挂", "补考怎么申请"). Written in
+  Chinese from the Assessment Regime Procedure, the student supplementary page and the Malaysia results FAQ.
+  / hurdle 新规问答（2026 年 7 月 27 日起的学期适用）：什么是 hurdle，threshold hurdle 到 2026 年 12 月 31 日全部取消，competency hurdle 没过至少再给一次额外考核，以及没过后的 NH、NGO、supplementary 补考，NH 怎么算进 GPA 和 WAM。另加一组回答普通的“挂科了怎么办”（45 到 49 分、NS、90 天内、过了记 50 分）。每组 19 到 31 个问法，包括家长和同学随口的问法（“孩子成绩显示NH”“总分够了为什么还挂”“补考怎么申请”）。根据 Assessment Regime Procedure、学生版补考页面和马莫成绩 FAQ 用中文写。
+- **`import-qa` adds new phrasings to pairs already there.** Before, a pair that was already imported was skipped
+  whole, so phrasings added to the file later never went live. The Moodle pair now also answers "GPA怎么算",
+  "WAM怎么算" and "Moodle打不开", which used to land on the MPU or hurdle answers.
+  / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“GPA怎么算”“WAM怎么算”“Moodle打不开”，之前这些会对到 MPU 或 hurdle 的答案。
 - **General Studies, transport, campus map and M-Pass answers** in `qa/mamo-topics.json`, written in Chinese from
   monash.edu.my: which MPU units international students take by intake (General Studies / 通识课 / MPU all match),
   the campus address and how to get there from the airport, BRT and the free Sunway shuttle, the Monash Study app for

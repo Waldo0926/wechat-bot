@@ -13,7 +13,7 @@ QA_DIR = Path(__file__).resolve().parent.parent / "qa"
 def kb(tmp_path):
     kb = KB(tmp_path / "kb.sqlite")
     items = json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8"))
-    assert kb.import_qa(items) == len(items) and kb.import_qa(items) == 0
+    assert kb.import_qa(items) == (len(items), 0) and kb.import_qa(items) == (0, 0)
     return kb
 
 
@@ -40,6 +40,13 @@ def test_every_pair_links_an_article(kb):
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
     ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
     ("hurdle有啥变化", "additional assessment"), ("hurdle没过", "NH"), ("成绩是NH", "NH"),
+    ("hurdle啥意思", "2026 年 12 月 31 日"), ("还有45分门槛吗", "2026 年 12 月 31 日"),
+    ("我的课有没有hurdle", "Handbook"), ("期末要过45分吗", "45%"),
+    ("额外考核是什么", "additional assessment"), ("hurdle有几次机会", "additional assessment"),
+    ("NGO是什么", "NGO"), ("NH影响GPA吗", "0.3"), ("总分够了为什么还挂", "NH"),
+    ("hurdle没过还能supp吗", "NS"),
+    ("挂科了怎么办", "45 到 49"), ("补考怎么申请", "不能申请"), ("补考过了算几分", "50 分"),
+    ("孩子成绩显示NH是什么意思", "Hurdle Fail"), ("孩子挂科了怎么办", "45 到 49"),
     ("学生卡丢了怎么办", "RM100"), ("M-Pass怎么申请", "Let's Begin"), ("学生证怎么办", "M-Pass"),
     # How parents ask: polite openers and "孩子" do not get in the way.
     ("您好，请问孩子怎么交学费", "fee-payment-methods"), ("我家孩子刚到马来西亚，需要怎么报到", "Lepak Place"),
@@ -50,6 +57,7 @@ def test_topics_get_their_answer(kb, question, expected):
 
 
 @pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
-                                      "FIT2004考试难吗", "怎么申请奖学金", "银行卡怎么办", "期末考试什么时候"])
+                                      "FIT2004考试难吗", "怎么申请奖学金", "银行卡怎么办", "期末考试什么时候",
+                                      "WAM门槛", "多少分及格"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None
