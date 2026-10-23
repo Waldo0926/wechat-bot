@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **Tests for the QR login** (issue #13, the last part). `tests/test_login.py` runs `python -m wxbot login` against a
+  fake iLink server: wait → scaned_but_redirect (every later call goes to the named host) → expired (a new code is
+  fetched and the PNG rewritten) → confirmed, then checks `account.json` (mode 600), the cleared update cursor and
+  `session_expired` flag, the removed PNG, and that whoever scanned is the admin; plus the three ways it gives up
+  (no code, incomplete credentials, timeout) and `python -m wxbot status`. The redirect host may now carry a scheme.
+  / 扫码登录的测试（issue #13 最后一部分）：`tests/test_login.py` 用假的 iLink 服务器跑 `python -m wxbot login`：wait → scaned_but_redirect（之后的请求都发到指定的主机）→ expired（重新取码、重写二维码图片）→ confirmed，然后核对 `account.json`（权限 600）、清空的更新游标和 `session_expired` 标记、删掉的图片，以及扫码的人成为管理员；还有三种放弃的情况（拿不到码、凭据不全、超时）和 `python -m wxbot status`。redirect_host 现在可以带协议前缀。
 - **Ask for a Handbook year** (issue #6). "FIT2102 2026", "2026版 FIT2102", "今年" or "明年" in a question picks that
   year, for the unit search by name too; the year words are not search keywords. When the unit is not in that year the
   bot reads the latest year that lists it and says which year was asked for. Every unit answer ends with the other
