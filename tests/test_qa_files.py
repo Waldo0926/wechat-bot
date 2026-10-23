@@ -39,6 +39,7 @@ def test_every_pair_links_an_article(kb):
     ("26S2入学要修哪些MPU", "MPU3172"), ("2025年入学要修哪些MPU", "MPU3193"),
     ("本地生要修哪些通识课", "MPU3182"), ("本地生MPU", "MPU3182"), ("MPU3212是什么", "SPM"),
     ("MPU有什么变化", "从 4 门变成 6 门"), ("通识课有变化吗", "从 4 门变成 6 门"),
+    ("马来西亚学生要修哪些通识课", "MPU3182"), ("MPU3172是什么", "MPU3172"), ("26S1入学MPU", "问学院 EMO 确认"),
     ("学校地址", "Jalan Lagoon Selatan"), ("从机场怎么去学校", "SunU-Monash"), ("校车几点", "22:15"),
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
     ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
@@ -48,7 +49,7 @@ def test_every_pair_links_an_article(kb):
     ("额外考核是什么", "additional assessment"), ("hurdle有几次机会", "additional assessment"),
     ("NGO是什么", "NGO"), ("NH影响GPA吗", "0.3"), ("总分够了为什么还挂", "NH"),
     ("hurdle没过还能supp吗", "NS"),
-    ("挂科了怎么办", "45 到 49"), ("补考怎么申请", "不能申请"), ("补考过了算几分", "50 分"),
+    ("挂科了怎么办", "45 到 49"), ("补考怎么申请", "不能申请"), ("补考过了给几分", "50 分"),
     ("孩子成绩显示NH是什么意思", "Hurdle Fail"), ("孩子挂科了怎么办", "45 到 49"),
     ("学生卡丢了怎么办", "RM100"), ("M-Pass怎么申请", "Let's Begin"), ("学生证怎么办", "M-Pass"),
     # How parents ask: polite openers and "孩子" do not get in the way.
@@ -61,6 +62,7 @@ def test_topics_get_their_answer(kb, question, expected):
 
 @pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
                                       "FIT2004考试难吗", "怎么申请奖学金", "银行卡怎么办", "期末考试什么时候",
-                                      "WAM门槛", "多少分及格"])
+                                      "WAM门槛", "多少分及格",
+                                      "WAM怎么算", "GPA怎么算", "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None

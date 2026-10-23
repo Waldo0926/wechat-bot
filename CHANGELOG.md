@@ -8,9 +8,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ### Added / 新增
 - **MPU by intake for local students, and what changed in 26S2.** Two more General Studies pairs: the units
   Malaysian students take by intake (with the National Language A rule), and what changed from Semester 2, 2026
-  (4 units to 6, for both international and local students). The first pair also matches "26S2入学要修哪些MPU" and
-  similar.
-  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”这类问法。
+  (4 units to 6, for both international and local students). The first pair also matches "26S2入学要修哪些MPU",
+  unit codes like "MPU3172是什么", and tells students from intakes the page doesn't list (2025 S2, 2026 S1) to ask
+  their faculty EMO. "MPU算WAM吗" is now "MPU计入WAM吗" so "WAM怎么算" goes to the Hub FAQ.
+  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”和“MPU3172是什么”这类问法；官网没列的入学学期（2025 年第 2 学期、2026 年第 1 学期）让同学问学院 EMO 确认。“MPU算WAM吗”改成“MPU计入WAM吗”，“WAM怎么算”交给 Hub 的 FAQ。
 - **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
   31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
   supplementary mean after a fail, including how NH counts in GPA and WAM. A third pair answers plain "挂科了怎么办"
@@ -19,9 +20,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   Chinese from the Assessment Regime Procedure, the student supplementary page and the Malaysia results FAQ.
   / hurdle 新规问答（2026 年 7 月 27 日起的学期适用）：什么是 hurdle，threshold hurdle 到 2026 年 12 月 31 日全部取消，competency hurdle 没过至少再给一次额外考核，以及没过后的 NH、NGO、supplementary 补考，NH 怎么算进 GPA 和 WAM。另加一组回答普通的“挂科了怎么办”（45 到 49 分、NS、90 天内、过了记 50 分）。每组 19 到 31 个问法，包括家长和同学随口的问法（“孩子成绩显示NH”“总分够了为什么还挂”“补考怎么申请”）。根据 Assessment Regime Procedure、学生版补考页面和马莫成绩 FAQ 用中文写。
 - **`import-qa` adds new phrasings to pairs already there.** Before, a pair that was already imported was skipped
-  whole, so phrasings added to the file later never went live. The Moodle pair now also answers "GPA怎么算",
-  "WAM怎么算" and "Moodle打不开", which used to land on the MPU or hurdle answers.
-  / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“GPA怎么算”“WAM怎么算”“Moodle打不开”，之前这些会对到 MPU 或 hurdle 的答案。
+  whole, so phrasings added to the file later never went live. The Moodle pair now also answers "Moodle打不开"
+  and "Moodle挂了", which used to land on the hurdle answer.
+  / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“Moodle打不开”“Moodle挂了”，之前会对到 hurdle 的答案。
+- **`不问 编号 问法`** removes one phrasing from a Q&A (not the first). Used to take "GPA怎么算" and "WAM怎么算" back
+  off the Moodle pair: they belong to the Monash Hub FAQ, which explains the calculation.
+  / 新命令 `不问 编号 问法`：去掉问答的一种问法（第一种不能去）。用它把“GPA怎么算”“WAM怎么算”从 Moodle 那条去掉了，这两个问题该由 Monash Hub 的 FAQ 回答，那里讲了怎么算。
 - **General Studies, transport, campus map and M-Pass answers** in `qa/mamo-topics.json`, written in Chinese from
   monash.edu.my: which MPU units international students take by intake (General Studies / 通识课 / MPU all match),
   the campus address and how to get there from the airport, BRT and the free Sunway shuttle, the Monash Study app for

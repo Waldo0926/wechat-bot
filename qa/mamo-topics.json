@@ -66,9 +66,7 @@
    "Moodle看不到课",
    "Ed怎么用",
    "Moodle打不开",
-   "Moodle挂了",
-   "GPA怎么算",
-   "WAM怎么算"
+   "Moodle挂了"
   ],
   "answer": "Moodle 入口：https://learning.monash.edu/my/\n课件、作业提交都在这里。点课程首页上方的 Grades 能看到每项评估的分数，期末全部出分后最终成绩也在这里看。\nIT、工程等学院的课程讨论很多在 Ed：https://edstem.org/au/dashboard（登录选 Australia，用学生邮箱登录；有的课要先从 Moodle 上的论坛入口进去才能加进 Ed）。\nGPA 和 WAM 的算法推文里有例子，也可以用 Monash Hub 的 WAM 计算器。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
@@ -175,7 +173,7 @@
    "通识课要修吗",
    "通识课怎么选",
    "MPU怎么选",
-   "MPU算WAM吗",
+   "MPU计入WAM吗",
    "通识课可以免修吗",
    "研究生要修MPU吗",
    "不修通识课能毕业吗",
@@ -186,9 +184,21 @@
    "国际生要修哪些MPU",
    "中国学生要修哪些通识课",
    "MPU有几门",
-   "留学生MPU"
+   "留学生MPU",
+   "我该修哪一版MPU",
+   "25S2入学要修哪些MPU",
+   "26S1入学要修哪些MPU",
+   "国际生通识课",
+   "MPU3143是什么",
+   "MPU3172是什么",
+   "MPU3193是什么",
+   "MPU3222是什么",
+   "MPU3312是什么",
+   "MPU3322是什么",
+   "MPU3412是什么",
+   "通识课算GPA吗"
   ],
-  "answer": "General Studies 也叫 MPU 课程、通识课，是马来西亚教育部的要求：马莫本科生都要修完并通过才能毕业，研究生不用修。\n国际学生要修的课按入学学期分：\n· 2026 年第 2 学期入学：MPU3143 Communicative Malay 2、MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice\n· 2025 年第 1 学期入学：MPU3143、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412\n· 2024 年第 1 学期入学：MPU3143、MPU3193、MPU3312\n· 商科文凭 Diploma of Business：MPU2143、MPU2313、MPU2412\n成绩不算进 GPA 和 WAM，但必须通过。毕业前什么时候修、先修哪门都可以，学校建议前三个学期修完。这些课只在 Semester 1 和 Semester 2 开，10 月学期不开。\n选课和普通课一样，在 WES 里加。2026 年第 2 学期起入学的本科新生目前暂时还不能在 WES 里选通识课，开放后学校会通知。在别的学校修过同样的课，可以带成绩单找学院 Education Management Office 申请免修。不确定自己该修哪一版，通过 Ask Mira（https://askmira.monash.edu.my）问学院 EMO。\n常见问题：https://www.monash.edu.my/spi/general-studies/frequently-asked-questions-faqs",
+  "answer": "General Studies 也叫 MPU 课程、通识课，是马来西亚教育部的要求：马莫本科生都要修完并通过才能毕业，研究生不用修。\n国际学生要修的课按入学学期分：\n· 2026 年第 2 学期入学：MPU3143 Communicative Malay 2、MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice\n· 2025 年第 1 学期入学：MPU3143、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412\n· 2024 年第 1 学期入学：MPU3143、MPU3193、MPU3312\n· 商科文凭 Diploma of Business：MPU2143、MPU2313、MPU2412\n马来西亚本地学生修的不一样，可以问“本地生要修哪些MPU”；2026 年第 2 学期起改了什么，可以问“MPU有什么变化”。\n成绩不算进 GPA 和 WAM，但必须通过。毕业前什么时候修、先修哪门都可以，学校建议前三个学期修完。这些课只在 Semester 1 和 Semester 2 开，10 月学期不开。\n选课和普通课一样，在 WES 里加。2026 年第 2 学期起入学的本科新生目前暂时还不能在 WES 里选通识课，开放后学校会通知。在别的学校修过同样的课，可以带成绩单找学院 Education Management Office 申请免修。官网只列了上面三个入学学期，2025 年第 2 学期、2026 年第 1 学期等其他学期入学的，该按哪一版，通过 Ask Mira（https://askmira.monash.edu.my）问学院 EMO 确认。\n常见问题：https://www.monash.edu.my/spi/general-studies/frequently-asked-questions-faqs",
   "url": "https://www.monash.edu.my/study/undergraduate/general-studies"
  },
  {
@@ -200,7 +210,12 @@
    "MPU3212要修吗",
    "National Language A是什么",
    "SPM马来文没拿Credit要修什么",
-   "本地生MPU"
+   "本地生MPU",
+   "马来西亚学生要修哪些通识课",
+   "本地学生MPU要修哪些",
+   "MPU3182是什么",
+   "MPU3192是什么",
+   "MPU3183是什么"
   ],
   "answer": "马来西亚本地学生（Malaysian Students）要修的 General Studies（MPU 通识课）按入学学期分：\n· 2026 年第 2 学期入学：MPU3182 Aspirasi Negara Bangsa、MPU3192 Falsafah dan Cabaran Semasa、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice，另加 MPU3212*\n· 2025 年第 1 学期入学：MPU3183 Appreciation of Ethics and Civilizations、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412，另加 MPU3212*\n· 2024 年第 1 学期入学：MPU3183、MPU3193、MPU3312，另加 MPU3212*\n· 商科文凭 Diploma of Business：MPU2183 Appreciation of Ethics、MPU2313、MPU2412，另加 MPU2212*\n* National Language A，只有 SPM 马来文（Bahasa Melayu）没拿到 Credit、或者不是 SPM 考生的才要修。\n国际学生修的不一样，可以问“MPU课程要修哪些”。官网只列了上面几个入学学期，别的学期入学的（比如 2025 年第 2 学期），通过 Ask Mira（https://askmira.monash.edu.my）问学院 EMO 按哪一版。",
   "url": "https://www.monash.edu.my/study/undergraduate/general-studies"
@@ -353,7 +368,7 @@
    "补考什么时候考",
    "考了47分怎么办",
    "差一点及格",
-   "补考过了算几分",
+   "补考过了给几分",
    "补考没过怎么办",
    "补考可以不考吗",
    "重修还是补考",

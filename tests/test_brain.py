@@ -57,6 +57,10 @@ def test_alias_and_edit(b):
     say(b, ADMIN, "教 怎么在 WES 选课 | 登录 WES 添加")
     assert "没有" not in say(b, ADMIN, "也问 1 WES 怎么加课")[0].text
     assert "登录 WES" in say(b, USER, "WES 怎么加课")[0].text
+    assert "✅" in say(b, ADMIN, "不问 1 WES 怎么加课")[0].text
+    assert b.kb.phrases(1) == ["怎么在 WES 选课"]
+    assert "不能去" in say(b, ADMIN, "不问 1 怎么在 WES 选课")[0].text
+    say(b, ADMIN, "也问 1 WES 怎么加课")
     say(b, ADMIN, "改 1 新答案 | https://x.example")
     assert "新答案" in say(b, USER, "WES 怎么加课")[0].text
     say(b, ADMIN, "删 1")

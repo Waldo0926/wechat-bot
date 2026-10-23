@@ -315,6 +315,18 @@ class KB:
             self._invalidate()
         return True
 
+    def delete_phrase(self, qa_id: int, text: str) -> bool:
+        """Drop one phrasing. The first one stays, since import-qa uses it to recognise the pair."""
+        with self._lock:
+            ids = [r["id"] for r in self.db.execute(
+                "SELECT id FROM qa_phrase WHERE qa_id=? ORDER BY id", (qa_id,))]
+            hit = self.db.execute("SELECT id FROM qa_phrase WHERE qa_id=? AND text=?", (qa_id, text)).fetchone()
+            if not hit or hit["id"] == ids[0]:
+                return False
+            self.db.execute("DELETE FROM qa_phrase WHERE id=?", (hit["id"],))
+            self._invalidate()
+        return True
+
     def update_qa(self, qa_id: int, answer: str, url: str | None = None) -> bool:
         with self._lock:
             cur = self.db.execute("UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=? WHERE id=?",
