@@ -23,6 +23,8 @@ log = logging.getLogger("wxbot")
 MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
 DEDUP_TTL = 300
 TEXT_DEDUP_TTL = 15
+NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
+NUDGE_CHECK_S = 3600
 
 
 def _poll_level(failures: int) -> int:
@@ -113,6 +115,40 @@ async def login(png: Path, timeout_s: int = 480) -> None:
                 return
             await asyncio.sleep(1)
         raise SystemExit("登录超时")
+
+
+# -- waiting questions (issue #3) ----------------------------------------------------------------------
+
+def nudge_text(kb: KB, now: float | None = None) -> str | None:
+    """"N questions have waited over a day", with the oldest first, or None when nothing has."""
+    now = now or time.time()
+    old = [p for p in kb.open_pending(999) if now - p["created_at"] >= NUDGE_AFTER_S]
+    if not old:
+        return None
+    head = f"⏰ 有 {len(old)} 个问题等了超过一天还没回复："
+    rows = [f"#{p['id']}（{int((now - p['created_at']) // 86400)} 天）{p['question'][:40]}" for p in old[:5]]
+    if len(old) > 5:
+        rows.append(f"…还有 {len(old) - 5} 个，发「待答」查看")
+    return "\n".join([head, *rows, "回复「答 编号 答案」或「忽略 编号」。"])
+
+
+async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """Once a day while any question has waited over 24 h: the 待答 note may have been missed, or sent
+    while ClawBot was down, and 公众号 users cannot ask again in a way that reaches the owner."""
+    while True:
+        await asyncio.sleep(NUDGE_CHECK_S)
+        try:
+            last = brain.kb.kv_get("pending_nudged")
+            if last.isdigit() and time.time() - int(last) < NUDGE_AFTER_S:
+                continue
+            text = nudge_text(brain.kb)
+            if text:
+                brain.kb.kv_set("pending_nudged", str(int(time.time())))
+                await deliver([Out(a, text) for a in brain.note_targets()])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("pending reminder failed: %s", exc)
 
 
 # -- run ----------------------------------------------------------------------------------------------
@@ -295,6 +331,8 @@ async def run() -> None:
             runner = await mp.start(mp.MPServer(brain, kb, forward))
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
+        if brain.note_targets():
+            spawn(pending_nudge(brain, forward))
         try:
             if ilink_bot:
                 await ilink_bot.run()

@@ -24,7 +24,14 @@ Health: `systemctl is-active wechat-bot`, `journalctl -u wechat-bot -n 50`, and
 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status` (JSON: login state,
 age of the last iLink poll, counts, pending questions). Normal operation needs no log-watching: problems are
 pushed to the owner's ClawBot chat by `wxbot/alerts.py`. When ClawBot cannot deliver (expired login), alerts go to the
-owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set.
+owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set. Questions that have waited over a day get the
+owner one reminder a day ("⏰ 有 N 个问题等了超过一天还没回复") on the same channels.
+
+For a check from outside the box, `GET /health` on the bot (`127.0.0.1:8102/health`) answers 200 while the owner can be
+reached and 503 when the ClawBot session expired or its polling stopped for 15 minutes, with counts only
+(`last_poll_age_s`, `session_expired`, `pending`). `deploy/nginx-wxbot.conf` has a `location = /health` block that
+exposes it as `https://wxbot.secureview.tech/health`; install the updated file and `nginx -t && systemctl reload nginx`,
+then point any free uptime monitor, or a cron `curl -fsS` on the home server, at it. Delete the block to keep it local.
 
 ## 2. Deploy a change
 

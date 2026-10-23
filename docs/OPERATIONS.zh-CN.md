@@ -19,7 +19,9 @@
 | DNS | `wxbot.secureview.tech` 的 A 记录指向 VPS（在 name.com 设置） |
 | Monash Hub | `127.0.0.1:8100`（API），代码目录 `/opt/monash-hub/repo` |
 
-健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。
+健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。等了超过一天没回的待答问题，每天在同样的渠道提醒作者一次（"⏰ 有 N 个问题等了超过一天还没回复"）。
+
+要从机器外面检查，机器人有 `GET /health`（`127.0.0.1:8102/health`）：作者能收到消息时回 200，ClawBot 登录过期或 15 分钟没轮询时回 503，只给计数（`last_poll_age_s`、`session_expired`、`pending`）。`deploy/nginx-wxbot.conf` 里有一段 `location = /health`，把它暴露成 `https://wxbot.secureview.tech/health`；装上新的配置文件后 `nginx -t && systemctl reload nginx`，再让任何免费的网站监控、或者家里服务器上的 cron `curl -fsS` 去访问它。不想暴露就删掉那一段。
 
 ## 2. 部署改动
 

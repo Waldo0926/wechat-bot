@@ -8,7 +8,7 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 ## Do first / 优先做
 
 - [ ] [#1](https://github.com/Waldo0926/wechat-bot/issues/1) Back up `kb.sqlite`: nightly local backup and `export-qa` are done; add `data/backups` to the off-site pull / 备份知识库：每晚本地备份和导出已完成，还差把 `data/backups` 加进异地备份
-- [ ] [#3](https://github.com/Waldo0926/wechat-bot/issues/3) Second alert channel for when ClawBot itself is down / ClawBot 掉线时的备用告警
+- [ ] [#3](https://github.com/Waldo0926/wechat-bot/issues/3) Second alert channel for when ClawBot itself is down: MonashGuide fallback, daily reminder and `/health` are in the code; still to do by the owner: set `WXBOT_OWNER_WXID` and point an outside check at `/health` / ClawBot 掉线时的备用告警：MonashGuide 兜底、每日提醒和 `/health` 已在代码里，还差作者设置 `WXBOT_OWNER_WXID` 并让外部监控访问 `/health`
 - [ ] [#10](https://github.com/Waldo0926/wechat-bot/issues/10) Retention and privacy for stored questions and openids / 提问数据的保留期限与隐私
 - [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Plan the move off the VPS (paid until ~2027-02) / 规划迁出 VPS
 

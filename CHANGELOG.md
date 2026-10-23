@@ -6,6 +6,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **A daily reminder for questions nobody answered** (issue #3). While any 待答 question has waited over 24 hours the
+  owner gets "⏰ 有 N 个问题等了超过一天还没回复" once a day, oldest first, on the usual channels (ClawBot, or MonashGuide
+  when ClawBot is down). A missed or undelivered 待答 note no longer means a student waits for weeks.
+  / 没人回的问题每天提醒一次（issue #3）：有待答问题等了超过 24 小时时，作者每天收到一条"⏰ 有 N 个问题等了超过一天还没回复"，最久的在前，走平常的渠道（ClawBot，掉线时走 MonashGuide）。待答通知漏看或没送到，不会再让同学等上几周。
+- **`GET /health` for an outside check** (issue #3). 200 while the owner can be reached, 503 when the ClawBot session
+  expired or polling stopped for 15 minutes; counts only. `deploy/nginx-wxbot.conf` can expose it as
+  `https://wxbot.secureview.tech/health` for a free uptime monitor (see OPERATIONS §1).
+  / 给外部监控的 `GET /health`（issue #3）：作者能收到消息时回 200，ClawBot 登录过期或 15 分钟没轮询时回 503，只有计数。`deploy/nginx-wxbot.conf` 可以把它暴露成 `https://wxbot.secureview.tech/health`，接免费的网站监控（见运维手册第 1 节）。
 - **Tests for the QR login** (issue #13, the last part). `tests/test_login.py` runs `python -m wxbot login` against a
   fake iLink server: wait → scaned_but_redirect (every later call goes to the named host) → expired (a new code is
   fetched and the PNG rewritten) → confirmed, then checks `account.json` (mode 600), the cleared update cursor and
