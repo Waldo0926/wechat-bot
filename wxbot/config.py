@@ -35,6 +35,7 @@ MP_SECRET = os.environ.get("WXBOT_MP_SECRET", "")
 # Match thresholds (0..1): overlap scores from kb._Index.search.
 QA_STRONG = float(os.environ.get("WXBOT_QA_STRONG", "0.6"))
 QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))
+QA_NEAR = float(os.environ.get("WXBOT_QA_NEAR", "0.3"))       # 未命中 report: "almost hit" starts here
 ARTICLE_MIN = float(os.environ.get("WXBOT_ARTICLE_MIN", "0.5"))
 ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this, articles go before a hub FAQ
 

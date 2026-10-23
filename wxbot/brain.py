@@ -111,9 +111,12 @@ ADMIN_HELP = """管理命令（只有你能用）：
 收录 公众号文章链接      —— 把马莫百科文章加进知识库（直接发链接也行）
 删文 编号              —— 移除一篇文章
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
-统计                  —— 知识库和使用情况"""
+统计                  —— 知识库和使用情况
+未命中 [天数]           —— 近几天没答上、差一点命中的问题（默认 7 天）
+同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
+_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理|管理帮助)"
+                  r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 # The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
@@ -335,6 +338,33 @@ class Brain:
     def note_targets(self) -> list[str]:
         return [self.owner_pc] if self.owner_pc else sorted(self.admins)
 
+    # -- what went unanswered (issue #8) ---------------------------------------------------------------
+    def near_misses(self, days: int = 7) -> str | None:
+        """The owner's view of what the matching could not do: questions nobody answered (with the Q&A
+        each almost hit, and the 也问 to send), and questions answered with "你问的是不是…". None when
+        there was nothing of the kind."""
+        kb = self.kb
+        lines = []
+        misses = kb.misses(days)
+        if misses:
+            lines.append(f"近 {days} 天答不上来的问题（按次数）：")
+            for question, n in misses:
+                line = f"· {n}× {question}"
+                top = (kb.match_qa(question, limit=1) or [None])[0]
+                if top and top.score >= config.QA_STRONG:
+                    line += f"，现在能答了（#{top.id}）"
+                elif top and top.score >= config.QA_NEAR:
+                    line += f"，差一点命中 #{top.id}「{top.phrase}」({top.score:.2f})，可以发「也问 {top.id} {question}」"
+                lines.append(line)
+        unsure = kb.unsure_hits(days)
+        if unsure:
+            lines.append("拿不准才回答的（回了“你问的是不是…”）：")
+            lines.extend(f"· {n}× {q} → #{i}「{(kb.phrases(i) or [''])[0]}」({s:.2f})" for q, n, i, s in unsure)
+        if not lines:
+            return None
+        lines.append("答得不对的，用「教」或「也问」补上；换个词就答不上的，用「同义词 词=词」。")
+        return "\n".join(lines)
+
     def learn(self, asker: str, answer: str) -> int | None:
         """The owner answered an asker himself (in the group): close their latest open question and
         remember the pair. Returns the new Q&A id, or None when the asker had nothing open."""
@@ -464,6 +494,23 @@ class Brain:
                 return f"当前关注语：\n{current}" if current else "还没设置关注语。格式：关注语 欢迎关注马莫百科…"
             kb.kv_set("mp_welcome", rest)
             return "✅ 关注语已更新（新关注的人会先看到这段，再看到机器人的使用说明）"
+
+        if cmd == "未命中":
+            days = int(rest) if rest.isdigit() and 0 < int(rest) <= 365 else 7
+            return self.near_misses(days) or f"近 {days} 天每个问题都答上了 👍"
+
+        if cmd == "同义词":
+            if not rest:
+                groups = kb.synonyms()
+                return ("同义词：\n" + "\n".join("· " + " = ".join(g) for g in groups) if groups
+                        else "还没有同义词。格式：同义词 签证=visa=EMGS")
+            m = re.match(r"^删\s*(\S+)$", rest)
+            if m:
+                return f"🗑 已移除同义词 {m.group(1)}" if kb.remove_synonym(m.group(1)) else f"没有同义词 {m.group(1)}"
+            group = kb.add_synonyms(re.split(r"\s*[=＝，,]\s*", rest))
+            if len(group) < 2:
+                return "格式：同义词 签证=visa=EMGS（至少两个词）"
+            return "✅ 这些词现在算同一个词：" + " = ".join(group)
 
         if cmd == "统计":
             day = time.time() - 86400
