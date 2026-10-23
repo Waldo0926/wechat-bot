@@ -128,7 +128,7 @@
    "交换生要什么条件",
    "国际交换什么时候申请",
    "交换有什么条件",
-   "去哪些学校交换",
+   "交换可以去哪些大学",
    "GIP和交换有什么区别",
    "交换",
    "想去交换",
@@ -152,7 +152,7 @@
  {
   "phrases": [
    "学生邮箱怎么登录",
-   "学校邮箱在哪",
+   "学生邮箱在哪",
    "常用网站有哪些",
    "学校系统入口",
    "SORS是什么",
@@ -160,5 +160,76 @@
   ],
   "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://my-timetable.monash.edu\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nAsk Mira 工单：https://askmira.monash.edu.my\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
+ },
+ {
+  "phrases": [
+   "通识课是什么",
+   "MPU是什么",
+   "general studies",
+   "general study",
+   "MPU课程要修哪些",
+   "通识课要修吗",
+   "通识课怎么选",
+   "MPU怎么选",
+   "MPU算WAM吗",
+   "通识课可以免修吗",
+   "研究生要修MPU吗",
+   "不修通识课能毕业吗",
+   "通识课不及格怎么办",
+   "研究生要修通识课吗"
+  ],
+  "answer": "General Studies 也叫 MPU 课程、通识课，是马来西亚教育部的要求：马莫本科生都要修完并通过才能毕业，研究生不用修。\n国际学生要修的课按入学学期分：\n· 2026 年第 2 学期入学：MPU3143 Communicative Malay 2、MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice\n· 2025 年第 1 学期入学：MPU3143、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412\n· 2024 年第 1 学期入学：MPU3143、MPU3193、MPU3312\n· 商科文凭 Diploma of Business：MPU2143、MPU2313、MPU2412\n成绩不算进 GPA 和 WAM，但必须通过。毕业前什么时候修、先修哪门都可以，学校建议前三个学期修完。这些课只在 Semester 1 和 Semester 2 开，10 月学期不开。\n选课和普通课一样，在 WES 里加。2026 年第 2 学期起入学的本科新生目前暂时还不能在 WES 里选通识课，开放后学校会通知。在别的学校修过同样的课，可以带成绩单找学院 Education Management Office 申请免修。不确定自己该修哪一版，通过 Ask Mira（https://askmira.monash.edu.my）问学院 EMO。\n常见问题：https://www.monash.edu.my/spi/general-studies/frequently-asked-questions-faqs",
+  "url": "https://www.monash.edu.my/study/undergraduate/general-studies"
+ },
+ {
+  "phrases": [
+   "学校在哪里",
+   "学校地址",
+   "马莫地址",
+   "从机场怎么去学校",
+   "怎么去学校",
+   "学校附近交通",
+   "BRT怎么坐",
+   "校车",
+   "shuttle bus",
+   "穿梭巴士",
+   "怎么去Sunway Pyramid",
+   "从学校去吉隆坡怎么走",
+   "学校停车"
+  ],
+  "answer": "马莫主校区地址：Monash University Malaysia, Jalan Lagoon Selatan, 47500 Bandar Sunway, Selangor, Malaysia，离吉隆坡大约 20 公里。导航搜 Monash University Malaysia 就行。\n· 从机场过来：打 Grab 最方便。坐公共交通的话，从 KLIA 坐机场快线到 KL Sentral，换 KTM 到 Setia Jaya，再换 BRT 到 SunU-Monash 站，就在学校门口。也可以从 KL Sentral 坐 LRT Kelana Jaya 线到 USJ 7，再换 BRT。\n· BRT Sunway 线：SunU-Monash 站在学校门口，Sunway Lagoon 站到 Sunway Pyramid，Sunmed 站到 Sunway Medical Centre。\n· Sunway 免费穿梭巴士：每天 7:00 到 22:15，大约 45 分钟一班，经过 Monash、Sunway GEO、Sunway Lagoon BRT 站、Sunway Medical Centre 等。时刻表：https://sunwayuniversity.edu.my/sites/default/files/documents/2024-10/busschedule.pdf\n· 走路：有带顶棚的走廊直通 Sunway Pyramid 商场。\n· Grab：学校到 Sunway Pyramid 一般不超过 RM10。\n· 停车：Southern Car Park 只给教职工和学生用，附近还有 BRT、Sunway Pyramid、Sunway Medical Centre 等公共停车场，违停会被罚。",
+  "url": "https://www.monash.edu.my/about/maps-and-transport"
+ },
+ {
+  "phrases": [
+   "校园地图",
+   "学校地图",
+   "教室在哪",
+   "怎么找教室",
+   "教学楼在哪",
+   "课室位置",
+   "building在哪"
+  ],
+  "answer": "找教室、看校园地图，推荐下载 Monash Study app（应用商店搜 Monash Study），可以查看和搜索教室位置。\n网页版校园地图：https://www.monash.edu.my/__data/assets/image/0009/518724/MUM-campus-map.png\n每节课在哪个教室，可以在 Allocate 的课表或 Class Timetable 里看：https://classtimetable.monash.edu/SMA2026",
+  "url": "https://www.monash.edu.my/about/maps-and-transport"
+ },
+ {
+  "phrases": [
+   "学生卡怎么办",
+   "M-Pass怎么申请",
+   "M-Pass",
+   "mpass",
+   "学生证怎么办",
+   "学生卡丢了怎么办",
+   "学生证补办",
+   "学生卡坏了",
+   "学生卡过期了",
+   "学生卡有什么用",
+   "什么时候拿学生卡",
+   "M-Pass丢了怎么办",
+   "学生卡在哪领"
+  ],
+  "answer": "马莫的学生卡叫 M-Pass，整个学业期间都有效（最长 5 年），不用每年更新。\n· 新生申请：先在 WES 选好课，并在 Enrolment/Re-Enrolment 里填完 Enrolment Questionnaire 和紧急联系人，再按 Let's Begin 的第 4 步用 Monash 账号填 M-Pass 申请表：https://www.monash.edu.my/lets-begin/enrolment/enrolment 。下午 2 点以后提交的，第二个工作日才处理。做好后会发邮件到学生邮箱，通知你去领。\n· 国际学生要先拿到学生签证（Student Pass）才能发卡。\n· 用途：在校园里要随身带；考试进考场必须出示；图书馆服务、打印充值；有权限的楼和房间刷卡进门。\n· 丢了、坏了或被偷：马上报告 Security Office 和图书馆，免得别人用你的名义借书。然后在 SORS 申请补办：https://sors.monash.edu.my/sites/student-online-forms/student-documents/mpass-id-card ，补办费 RM100，要出示护照等带照片的证件。卡过期了但还没毕业，也在 SORS 申请换新。",
+  "url": "https://www.monash.edu.my/student-services/student-admin/document-identity/student-id-cards"
  }
 ]

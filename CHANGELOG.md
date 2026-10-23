@@ -3,6 +3,28 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-23
+
+### Added / 新增
+- **General Studies, transport, campus map and M-Pass answers** in `qa/mamo-topics.json`, written in Chinese from
+  monash.edu.my: which MPU units international students take by intake (General Studies / 通识课 / MPU all match),
+  the campus address and how to get there from the airport, BRT and the free Sunway shuttle, the Monash Study app for
+  finding rooms, and how to apply for or replace an M-Pass. Each links the official page. Importing the file again
+  adds only the 4 new pairs.
+  / `qa/mamo-topics.json` 新增通识课、交通、校园地图和 M-Pass 学生卡问答，根据马莫官网用中文写：国际学生按入学学期要修哪些 MPU 课（问 General Studies、通识课、MPU 都能答到），学校地址和从机场怎么来、BRT 和 Sunway 免费穿梭巴士，找教室用 Monash Study app，M-Pass 怎么申请和补办。每条附官网链接。再导入一次只会加这 4 条新的。
+
+### Fixed / 修复
+- **Parents' questions missed.** "您好，请问孩子怎么交学费" scored low because 您好, 孩子 and 家长 counted as topic
+  words. They are stopwords now, so a parent's question matches like the student's.
+  / 家长的问法匹配不上：“您好，请问孩子怎么交学费”里的您好、孩子、家长被当成了关键词，分数被拉低。现在这些词不计入匹配，家长问和学生问效果一样。
+- **"你好在吗" went to the owner as a question.** Only a single greeting got the introduction; two greetings or
+  "老师您好，请问" were forwarded. Any message made only of greetings now gets the introduction.
+  / “你好在吗”会被当成问题转给作者：之前只有单个问候语才回自我介绍，两个连着说或者“老师您好，请问”都会转人工。现在只有问候语的消息都回自我介绍。
+- The introduction lists questions for new students and parents (怎么报到 / 学费怎么交 / 从机场怎么去学校).
+  / 自我介绍里加了新生和家长常问的例子。
+- Removed `deploy-check.txt`, a one-off test log that was merged from a temporary branch.
+  / 删掉了从临时分支合并进来的一次性测试记录 `deploy-check.txt`。
+
 ## 2026-10-22
 
 ### Added / 新增

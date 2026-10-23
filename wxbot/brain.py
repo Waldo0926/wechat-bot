@@ -33,9 +33,16 @@ _ABOUT_ME = re.compile(
 _ABOUT_SHORT = re.compile(r"^(怎么用|如何使用|使用说明|能问什么|可以问什么|问什么|有什么功能|有哪些功能|功能介绍|能干嘛|能干什么)$")
 
 
+# Greetings that come in pairs or with a 请问 and nothing else ("你好在吗", "老师您好，请问") still get the
+# introduction instead of going to the owner as a question.
+_GREETING_RUN = re.compile(r"^(?:" + "|".join(sorted(map(re.escape, GREETINGS | {
+    "老师", "老师好", "同学", "打扰了", "打扰一下", "请问", "早上好", "下午好", "晚上好", "哈啰", "嗨嗨"}), key=len, reverse=True))
+    + r"|[\s,，、!！.。~?？呀啊呢嘛哦])+$")
+
+
 def is_greeting(text: str) -> bool:
     low = text.lower().strip(" !！。.~?？")
-    return low in GREETINGS or len(low) < 2
+    return low in GREETINGS or len(low) < 2 or bool(_GREETING_RUN.match(low))
 
 
 def is_about_me(text: str) -> bool:
@@ -72,6 +79,7 @@ def intro(group: bool = False) -> str:
         "· 课程：FIT2102 有期末考试吗 / 编程范式学什么 / FIT1045 的先修课\n"
         "· 学位：C2001 要修多少学分 / 计算机科学学士有哪些专业方向\n"
         "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
+        "· 新生和家长：怎么报到 / 学费怎么交 / 从机场怎么去学校\n"
         "· “马莫百科”公众号写过的内容\n"
         "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。"
         f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"

@@ -105,7 +105,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
 
-`qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次：
+`qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站），以及根据马莫官网写的问答（通识课 MPU、交通、校园地图、M-Pass 学生卡）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次（文件加了新问答后再导一次）：
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
