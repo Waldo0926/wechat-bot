@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-23
 
 ### Added / 新增
+- **MPU by intake for local students, and what changed in 26S2.** Two more General Studies pairs: the units
+  Malaysian students take by intake (with the National Language A rule), and what changed from Semester 2, 2026
+  (4 units to 6, for both international and local students). The first pair also matches "26S2入学要修哪些MPU" and
+  similar.
+  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”这类问法。
 - **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
   31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
   supplementary mean after a fail, including how NH counts in GPA and WAM. A third pair answers plain "挂科了怎么办"
