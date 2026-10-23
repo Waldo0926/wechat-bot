@@ -95,6 +95,7 @@ field, or an article link. Do not add an LLM to the answering path without the o
 | `关注语 [新内容]` | show / set the welcome message |
 | `未命中 [天数]` | questions nobody could answer in the last days (default 7), with the Q&A each almost hit and the `也问` to send; and questions answered with "你问的是不是…" |
 | `同义词 [词=词=词]` | show / add words that count as one for matching (`同义词 签证=visa=EMGS`); `同义词 删 visa` removes a word |
+| `管理员` · `管理员 配对` · `管理员 删 序号` | list admins / give a new admin a one-time code / remove one added that way |
 | `统计` · `管理` | usage summary / this list |
 
 ## Constraints worth knowing

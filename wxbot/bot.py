@@ -205,7 +205,8 @@ def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | No
     async def send(text: str) -> None:
         if ilink_bot:
             try:
-                for admin in sorted(admins):
+                # Only iLink ids are reachable in ClawBot; admins added by pairing sit on the other channels.
+                for admin in sorted(a for a in admins if not a.startswith((mp.PREFIX, pcwx.PREFIX))):
                     await ilink_bot.client.send_text(admin, text, ilink_bot.kb.context_token(admin))
                 return
             except Exception as exc:

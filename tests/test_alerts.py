@@ -88,6 +88,9 @@ def test_alert_goes_to_monashguide_when_clawbot_cannot_send():
     ok, broken, pc = _ILink(False, _KB()), _ILink(True, _KB()), _PC()
     asyncio.run(bot.alert_sender(ok, {"admin@im.wechat"}, pc, "wxid_owner")("a"))
     assert ok.client.sent == [("admin@im.wechat", "a")] and pc.sent == []
+    # admins added by pairing on the 公众号 or MonashGuide are not ClawBot users (issue #4)
+    asyncio.run(bot.alert_sender(ok, {"admin@im.wechat", "mp:x", "pc:wxid_y"}, pc, "wxid_owner")("a2"))
+    assert ok.client.sent[-1] == ("admin@im.wechat", "a2") and len(ok.client.sent) == 2
     asyncio.run(bot.alert_sender(broken, {"admin@im.wechat"}, pc, "wxid_owner")("b"))
     assert pc.sent == [(pcwx.user_id(None, "wxid_owner"), "b")]
     asyncio.run(bot.alert_sender(None, set(), pc, "wxid_owner")("c"))          # no iLink login at all

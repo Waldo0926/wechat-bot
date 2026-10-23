@@ -30,7 +30,7 @@ One process (`python -m wxbot run`, `wxbot/bot.py:run`) hosts:
 
 - `mp.MPServer` (aiohttp, `127.0.0.1:8102`, `/mp` only): the 公众号 callback. User ids are `mp:<openid>`.
 - `bot.Bot`: the iLink long-poll loop for the owner's ClawBot chat (admin console + alert sink). User ids are iLink ids
-  (`…@im.wechat`). Admins = whoever scanned the QR + the `admins` row in `kv`.
+  (`…@im.wechat`). Admins = whoever scanned the QR + the `admins` row in `kv` (added with `管理员 配对`).
 - Shared `brain.Brain` (`handle(user, text, quoted="")` → list of `Out(to, text)`), `kb.KB` (SQLite), `hub` (Monash Hub client).
 
 `Brain.answer` order: taught Q&A (≥ 0.6 direct; 0.42–0.6 "你问的是不是…") → Monash Hub (strong answers return at once) →

@@ -18,7 +18,7 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 - [x] [#6](https://github.com/Waldo0926/wechat-bot/issues/6) Configurable Handbook year; "FIT2102 2026" in questions / 可配置年份，支持问题里指定年份
 - [x] [#7](https://github.com/Waldo0926/wechat-bot/issues/7) Find units by name, not only by code / 按课名找课
 - [x] [#8](https://github.com/Waldo0926/wechat-bot/issues/8) Near-miss stats, weekly digest, synonyms / 未命中统计、周报、同义词
-- [ ] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin: manage admins (`列表` is done) / 管理管理员（`列表` 已完成）
+- [x] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin: list all Q&A, manage admins / 列出全部问答、管理管理员
 - [x] [#5](https://github.com/Waldo0926/wechat-bot/issues/5) Expire stale outbox replies / 过期清理待发回复
 - [x] [#12](https://github.com/Waldo0926/wechat-bot/issues/12) GitHub Actions CI / 加 CI
 - [x] [#13](https://github.com/Waldo0926/wechat-bot/issues/13) Tests for the QR login (iLink client, bot loop and mamo sync are covered) / 补扫码登录的测试
