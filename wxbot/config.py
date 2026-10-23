@@ -22,6 +22,10 @@ OWNER_WXID = os.environ.get("WXBOT_OWNER_WXID", "")
 
 # Monash Hub's list of 马莫百科 posts (copied here by wechat-bot-mamo.service before each sync).
 MAMO_TS = os.environ.get("WXBOT_MAMO_TS", str(DATA / "mamo.ts"))
+# Where mamo-sync downloads that file and the i18n files from when Monash Hub is not on this machine
+# (issue #2): the raw-file root of the Hub's public repository, e.g.
+# https://raw.githubusercontent.com/Waldo0926/monash-hub/main . Empty: use the copies already in data/.
+HUB_FILES_URL = os.environ.get("WXBOT_HUB_FILES_URL", "").rstrip("/")
 
 # Copies of Monash Hub's frontend/i18n/{index.ts,handbook-terms.ts}, refreshed with mamo.ts, so
 # Handbook answers read in the same Chinese as the website.

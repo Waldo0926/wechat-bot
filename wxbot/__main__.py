@@ -26,6 +26,9 @@ async def _mamo(args: argparse.Namespace) -> None:
     kb = KB(config.DB_FILE)
     async with aiohttp.ClientSession() as http:
         if args.cmd == "mamo-sync":
+            if config.HUB_FILES_URL:
+                fetched = await mamo.fetch_hub_files(http, config.HUB_FILES_URL, config.DATA)
+                print(f"fetched from {config.HUB_FILES_URL}: {', '.join(fetched) or 'no change'}")
             changed, total = await mamo.sync_from_hub(http, kb, config.MAMO_TS)
             print(f"mamo.ts lists {total} posts; {changed} new or changed")
         elif args.cmd == "mamo-sync-api":

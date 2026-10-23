@@ -39,7 +39,7 @@
 2. 写 `/opt/wechat-bot/.env`，放一个随机的 `WXBOT_MP_TOKEN`（见 `.env.example`），`chmod 600`。
 3. DNS：给回调域名（`wxbot.secureview.tech`）加指向服务器的 A 记录。
 4. nginx：把 `deploy/nginx-wxbot.conf` 装成 `/etc/nginx/sites-available/wxbot`，软链到 `sites-enabled`。先只放 80 端口那个 `server` 块，运行 `certbot certonly --webroot -w /var/www/html -d <域名>`，再换成完整文件，`nginx -t && systemctl reload nginx`。
-5. Monash Hub 在同一台机器上时，同步任务原样可用；否则把 `WXBOT_HUB_API` 指向 Hub 的公网 API，并另想办法提供 `data/mamo.ts` 和 `data/hub-i18n/*.ts`（见 [issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)）。
+5. Monash Hub 在同一台机器上时，同步任务原样可用；否则在 `.env` 里设 `WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1` 和 `WXBOT_HUB_FILES_URL=https://raw.githubusercontent.com/Waldo0926/monash-hub/main`，`mamo-sync` 就会从 Hub 的仓库下载 `mamo.ts` 和中文文件，不再从 `/opt/monash-hub` 复制（见第 9 节）。
 6. `systemctl enable --now wechat-bot-mamo.timer wechat-bot-backup.timer wechat-bot.service`。
 7. 登录（§4）并配置公众号（§5）。
 
@@ -139,4 +139,34 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 - **单独导出教过的问答：** `python -m wxbot export-qa > qa.json` 导出所有问答（问法、答案、链接），不含任何用户信息；`python -m wxbot import-qa qa.json` 导入到另一个数据库（已有的问答只补上缺的问法）。适合审阅，或者迁移服务器。
 - 超过 `WXBOT_OUTBOX_DAYS`（30）天还没送出的公众号回复不再显示，`统计` 里会显示条数。
 - 用户的提问和 openid 目前没有保留期限（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。
-- VPS 大约付费到 2027 年 2 月（[issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)）。
+- VPS 大约付费到 2027 年 2 月，迁移计划见第 9 节。
+
+## 9. 迁到别的机器（VPS 大约 2027 年 2 月到期之前）
+
+机器人需要的东西都在 `/opt/wechat-bot` 里，外加一个 Docker 卷，所以迁移就是复制加改 DNS。这台 VPS 上每样东西怎么搬：
+
+| 现在在 VPS 上 | 到新机器上 |
+|---|---|
+| 代码和 venv，`/opt/wechat-bot` | 像 `push.sh` 那样 `rsync` 仓库（换成新机器的别名），然后跑 `deploy/install.sh` |
+| `data/kb.sqlite`、`data/account.json`、`data/hub-i18n/`、`data/mamo.ts` | 以 `wxbot` 用户复制 `data/`（权限 700）；数据库用刚跑的 `python -m wxbot backup` 生成的文件，不要直接拷正在用的那个 |
+| `.env` | 复制过去，然后加 `WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1` 和 `WXBOT_HUB_FILES_URL=https://raw.githubusercontent.com/Waldo0926/monash-hub/main`（Monash Hub 也搬到同一台机器时不用改） |
+| 隔壁的 Monash Hub（`127.0.0.1:8100`，`/opt/monash-hub/repo`） | 走公网 API；`mamo-sync` 从 Hub 的仓库下载推文列表和中文文件（`wechat-bot-mamo.service` 里的 `install` 步骤允许失败） |
+| nginx + Let's Encrypt，有公网 IP | 还是公网 IP 的话同一份 nginx 配置、重新签证书；家里没有公网 IP 就走隧道（见下） |
+| `wxbot-wechat` 容器（MonashGuide 的 PC 微信，卷 `wxbot-wechat-home`） | 用同一个镜像 `docker run`（第 5b 节），卷可以复制（`docker run --rm -v wxbot-wechat-home:/from -v $PWD:/to alpine tar czf /to/home.tgz -C /from .`），也可以重新扫码登录；它自己要约 3 GB 内存 |
+| 定时器和 root 的 nginx reload | `systemctl enable --now wechat-bot-mamo.timer wechat-bot-backup.timer wechat-bot.service` |
+
+**搬到哪。** 两种选择，都不用新花钱：
+
+- **家里的 j1900**（Debian，3.7 GB 内存，动态 IP）。机器人本身不到 200 MB 内存；MonashGuide 容器要到 3 GB，所以只有机器上没别的大东西时才放它，不然就不要群聊这一路。公众号回调需要一个固定的 HTTPS 地址，没有公网 IP 的机器可以用免费的 **Cloudflare Tunnel**：j1900 上跑 `cloudflared`，把 `wxbot.secureview.tech` 指到 `http://127.0.0.1:80`（前面仍然放 nginx，只开 `/mp` 和 `/health` 两个 location；TLS 由隧道终结，所以只要 80 端口那个 server 块加这两个 location 就够了，不需要 certbot）。前提是 `secureview.tech` 这个域的 DNS 放到 Cloudflare（免费套餐，在 name.com 改 nameserver；`monashhub` 等其他记录原样导入，可以保持"仅 DNS"）。
+- **另一台小 VPS**，如果反正有的话：按第 3 节的步骤装，别的都不变。
+
+Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址，`WXBOT_HUB_FILES_URL` 留空，同步任务还是像现在一样从代码目录复制。
+
+**切换顺序。** 旧机器一直跑到最后一步，所以每一步都能靠把 DNS 指回去来撤销。
+
+1. 把新机器完整准备好（安装、`.env`、nginx 或隧道、定时器），用昨天的备份先跑起来，在机器上自测：`python -m wxbot ask "FIT2102学什么"`、`curl -s 127.0.0.1:8102/health`，以及同步任务（`systemctl start wechat-bot-mamo.service`，`data/hub-i18n/` 要有文件）。
+2. 旧机器上 `systemctl stop wechat-bot`（两个机器人不能用同一个游标去轮询 iLink），跑 `python -m wxbot backup`，把新的备份文件、`account.json` 和 `.env` 拷过去。
+3. 在新机器上恢复备份（第 8 节），`systemctl start wechat-bot`。`python -m wxbot status` 要显示已登录，一分钟内要有新的轮询；`journalctl -u wechat-bot` 不能出现 `session expired`（出现就重新扫码，第 4 节）。
+4. 把 `wxbot.secureview.tech` 的 DNS（A 记录或隧道路由）切过去。公众号后台的 URL 和 Token 都不变，不用动；给公众号发条消息，回复应该来自新机器。
+5. 搬或者重新登录 MonashGuide（第 5b 节），看 `docker logs` 和群里 @ 一下。
+6. 看一天 `/health` 和提醒，没问题就关掉旧机器。异地备份的拉取（第 8 节）要改指向新机器。

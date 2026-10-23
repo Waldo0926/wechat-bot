@@ -108,6 +108,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_MP_PORT` | `8102` | `/mp` 服务的本地端口 |
 | `WXBOT_OWNER_NAME` | `Waldo` | "转给 …" 回复里的名字 |
 | `WXBOT_MAMO_TS`、`WXBOT_HUB_I18N_DIR` | `data/` 下 | Monash Hub 文件的副本，由同步定时器更新 |
+| `WXBOT_HUB_FILES_URL` | 无 | Hub 仓库的原始文件地址前缀；Hub 不在这台机器上时设置，`mamo-sync` 会去下载那些文件 |
 | `WXBOT_QA_STRONG` / `WXBOT_QA_WEAK` | `0.6` / `0.42` | 教过的问答阈值（直接回答 / "你问的是不是…"） |
 | `WXBOT_QA_NEAR` | `0.3` | 没答上的问题分数到这里就算"差一点命中"，在 `未命中` 里显示 |
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | 文章匹配阈值 |

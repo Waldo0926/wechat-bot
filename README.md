@@ -136,6 +136,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_MP_PORT` | `8102` | local port of the `/mp` server |
 | `WXBOT_OWNER_NAME` | `Waldo` | name used in "转给 …" replies |
 | `WXBOT_MAMO_TS`, `WXBOT_HUB_I18N_DIR` | under `data/` | copies of Monash Hub files, refreshed by the sync timer |
+| `WXBOT_HUB_FILES_URL` | none | raw-file root of the Hub's repository; set it when the Hub is not on this machine and `mamo-sync` downloads those files |
 | `WXBOT_QA_STRONG` / `WXBOT_QA_WEAK` | `0.6` / `0.42` | taught-answer thresholds (direct / "你问的是不是…") |
 | `WXBOT_QA_NEAR` | `0.3` | from this score a miss counts as "almost hit" in `未命中` |
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | article match thresholds |

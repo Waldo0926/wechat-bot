@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **The bot can run away from Monash Hub** (issue #2). With `WXBOT_HUB_FILES_URL` set to the Hub repository's raw-file
+  root, `mamo-sync` downloads `mamo.ts` and the two i18n files itself (whole files, replaced only when changed and only
+  when they look right), and the root copy steps in `wechat-bot-mamo.service` are allowed to fail on a host without a Hub
+  checkout. `docs/OPERATIONS.md` §9 has the migration plan for when the VPS expires: what moves where, j1900 with a free
+  Cloudflare Tunnel or another small VPS, and the cutover order with a way back at every step.
+  / 机器人可以和 Monash Hub 分开部署（issue #2）：设置 `WXBOT_HUB_FILES_URL` 为 Hub 仓库的原始文件地址前缀后，`mamo-sync` 自己下载 `mamo.ts` 和两个中文文件（整个文件下完、内容对得上、有变化才替换），`wechat-bot-mamo.service` 里 root 的复制步骤在没有 Hub 代码目录的机器上允许失败。运维手册第 9 节写了 VPS 到期时的迁移计划：每样东西搬到哪，家里的 j1900 加免费的 Cloudflare Tunnel 还是另一台小 VPS，以及每一步都能退回的切换顺序。
 - **See what the matching missed** (issue #8). `未命中 [天数]` lists the questions nobody could answer in the last
   days, most asked first, each with the Q&A it almost hit (score from `WXBOT_QA_NEAR`, 0.3) and the `也问` to send,
   or "现在能答了" once it is taught; then the questions answered with "你问的是不是…". The same report arrives as
