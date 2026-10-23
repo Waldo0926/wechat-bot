@@ -147,8 +147,9 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 ```
 
 Importing again skips pairs already there, but adds any new phrasings the file has for them. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
-edit the file instead, delete the old pair first (`删 <编号>`): duplicates are found by first phrasing plus answer, so
-an edited pair is imported as a second copy.
+edit an answer in the file instead, import with `--replace`: the pair with the same first phrasing gets the new answer
+and keeps its number. Without it, an edited pair is imported as a second copy. Phrasings taken out of the file stay
+live until you remove them with `不问 <编号> <问法>`.
 
 ## 7. Troubleshooting
 

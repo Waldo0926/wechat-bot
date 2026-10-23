@@ -76,6 +76,7 @@ field, or an article link. Do not add an LLM to the answering path without the o
 |---|---|
 | `教 问题 \| 答案 [\| 链接]` | add a Q&A |
 | `也问 编号 另一种问法` | add a phrasing to a Q&A |
+| `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |
 | `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |

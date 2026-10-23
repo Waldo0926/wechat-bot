@@ -125,7 +125,20 @@ def test_export_has_no_personal_data_and_import_is_idempotent(tmp_path, monkeypa
 
 def test_import_adds_new_phrasings_to_a_pair_already_there(tmp_path):
     kb = KB(tmp_path / "kb.sqlite")
-    assert kb.import_qa([{"phrases": ["图书馆几点关门"], "answer": "晚上十点"}]) == (1, 0)
+    assert kb.import_qa([{"phrases": ["图书馆几点关门"], "answer": "晚上十点"}]) == (1, 0, 0)
     grown = [{"phrases": ["图书馆几点关门", "图书馆开到几点", "图书馆开到几点"], "answer": "晚上十点"}]
-    assert kb.import_qa(grown) == (0, 1) and kb.import_qa(grown) == (0, 0)
+    assert kb.import_qa(grown) == (0, 1, 0) and kb.import_qa(grown) == (0, 0, 0)
     assert kb.count("qa") == 1 and kb.phrases(1) == ["图书馆几点关门", "图书馆开到几点"]
+
+
+def test_import_replace_updates_the_answer_in_place(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    kb.import_qa([{"phrases": ["图书馆几点关门"], "answer": "晚上十点"}])
+    kb.hit(1)
+    new = [{"phrases": ["图书馆几点关门", "图书馆开到几点"], "answer": "晚上十一点", "url": "https://x.example"}]
+    assert kb.import_qa(new) == (1, 0, 0)                      # without replace it is a second pair
+    kb.delete_qa(2)
+    assert kb.import_qa(new, replace=True) == (0, 1, 1) and kb.import_qa(new, replace=True) == (0, 0, 0)
+    row = kb.get_qa(1)
+    assert kb.count("qa") == 1 and row["answer"] == "晚上十一点" and row["url"] == "https://x.example"
+    assert row["hits"] == 1 and kb.phrases(1) == ["图书馆几点关门", "图书馆开到几点"]
