@@ -1,0 +1,33 @@
+https://www.monash.edu/students/admin/assessments/results/gpa
+
+# Grade point average (GPA) - grade values (excerpt)
+
+(Only the grade-value tables are kept; they show how Hurdle fail (NH) counts in GPA.)
+
+To calculate your GPA, we need to assign each grade a value. We use a 4.0 GPA scale.
+
+| Grade | GPA grade value |
+| High distinction | 4.0 |
+| Distinction | 3.0 |
+| Credit | 2.0 |
+| Pass | 1.0 |
+| Near pass | 0.7 |
+| Fail | 0.3 |
+| Hurdle fail | 0.3 |
+| Withdrawn fail | 0.0 |
+
+Grades not included in the calculation: SFR (satisfied faculty requirements), NE (not examinable), NAS (not assessed), WI (withdrawn incomplete), PGO (pass grade only), NPGO, WNGO
+
+CGPA (4.0 scale):
+
+| Grade | CGPA grade value |
+| High distinction | 4.0 |
+| Distinction | 3.67 |
+| Credit | 2.85 |
+| Pass | 2.15 |
+| Near pass | 1.7 |
+| Fail | 1.15 |
+| Hurdle fail | 1.15 |
+| Withdrawn fail | 0.0 |
+
+GPA = Σ (grade value x unit credit points) / Σ (unit credit points)
