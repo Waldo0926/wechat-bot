@@ -140,13 +140,13 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 
 `qa/mamo-topics.json` holds answers written from the 马莫百科 posts (选课, 缴费, Moodle, 交作业, 报到, Allocate,
 交换, 入台证, 续签, 出勤, 毕业, 常用网站) and from monash.edu.my (General Studies / MPU, transport, campus map,
-M-Pass). After `deploy/push.sh` it is on the VPS; import it (again after it gains pairs):
+M-Pass, hurdles and supplementary assessment). After `deploy/push.sh` it is on the VPS; import it (again after it gains pairs):
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
 ```
 
-Importing again skips pairs already there. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
+Importing again skips pairs already there, but adds any new phrasings the file has for them. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
 edit the file instead, delete the old pair first (`删 <编号>`): duplicates are found by first phrasing plus answer, so
 an edited pair is imported as a second copy.
 
@@ -175,7 +175,7 @@ an edited pair is imported as a second copy.
   `kb.sqlite-wal` and `kb.sqlite-shm` first), `systemctl start wechat-bot`.
 - **Taught answers on their own:** `python -m wxbot export-qa > qa.json` writes every Q&A with its phrasings, answer and
   link, and nothing about users; `python -m wxbot import-qa qa.json` adds them to another database (pairs already there
-  are skipped). Handy for review, or for moving to a new server.
+  only get their missing phrasings). Handy for review, or for moving to a new server.
 - Undelivered 公众号 replies older than `WXBOT_OUTBOX_DAYS` (30) are no longer shown; `统计` counts them.
 - Users' questions and openids are stored without a retention limit ([issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)).
 - The VPS is paid until about February 2027 ([issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)).

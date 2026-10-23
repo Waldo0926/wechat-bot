@@ -108,7 +108,8 @@ def main() -> None:
         print(json.dumps(KB(config.DB_FILE).export_qa(), ensure_ascii=False, indent=1))
     elif args.cmd == "import-qa":
         items = json.loads(Path(args.file).read_text(encoding="utf-8"))
-        print(f"added {KB(config.DB_FILE).import_qa(items)} of {len(items)}")
+        added, phrases = KB(config.DB_FILE).import_qa(items)
+        print(f"added {added} of {len(items)}, {phrases} new phrasings for pairs already there")
 
 
 if __name__ == "__main__":

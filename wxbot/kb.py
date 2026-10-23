@@ -450,19 +450,29 @@ class KB:
         return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
                 for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
 
-    def import_qa(self, items: list[dict]) -> int:
-        """Add exported pairs. One whose first phrasing and answer are already here is skipped, so
-        importing the same file twice changes nothing. Returns how many were added."""
-        known = {(self.phrases(r["id"])[:1] or [""])[0] + "\0" + r["answer"]
-                 for r in self.db.execute("SELECT id, answer FROM qa").fetchall()}
-        added = 0
+    def import_qa(self, items: list[dict]) -> tuple[int, int]:
+        """Add exported pairs. One whose first phrasing and answer are already here is not added again,
+        but phrasings it is missing are added to it, so a file can grow new phrasings for pairs that are
+        live. Importing the same file twice changes nothing. Returns (pairs added, phrasings added)."""
+        known = {}
+        for r in self.db.execute("SELECT id, answer FROM qa").fetchall():
+            known.setdefault((self.phrases(r["id"])[:1] or [""])[0] + "\0" + r["answer"], r["id"])
+        added = new_phrases = 0
         for item in items:
             phrases = [p for p in item.get("phrases") or [] if p.strip()]
-            if not phrases or not item.get("answer") or phrases[0] + "\0" + item["answer"] in known:
+            if not phrases or not item.get("answer"):
+                continue
+            key = phrases[0] + "\0" + item["answer"]
+            if key in known:
+                have = set(self.phrases(known[key]))
+                for p in phrases[1:]:
+                    if p not in have and self.add_phrase(known[key], p):
+                        have.add(p)
+                        new_phrases += 1
                 continue
             qa_id = self.add_qa(phrases[0], item["answer"], item.get("url"))
             for p in phrases[1:]:
                 self.add_phrase(qa_id, p)
-            known.add(phrases[0] + "\0" + item["answer"])
+            known[key] = qa_id
             added += 1
-        return added
+        return added, new_phrases

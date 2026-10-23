@@ -105,13 +105,13 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
 
-`qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站），以及根据马莫官网写的问答（通识课 MPU、交通、校园地图、M-Pass 学生卡）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次（文件加了新问答后再导一次）：
+`qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站），以及根据马莫官网写的问答（通识课 MPU、交通、校园地图、M-Pass 学生卡、hurdle、补考）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次（文件加了新问答后再导一次）：
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
 ```
 
-再导一次会跳过已有的。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件，导入前先 `删 <编号>` 删掉旧的，因为是按第一个问法加答案判断重复的，改过的文件会多导入一份。
+再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件，导入前先 `删 <编号>` 删掉旧的，因为是按第一个问法加答案判断重复的，改过的文件会多导入一份。
 
 ## 7. 故障排查
 
@@ -132,7 +132,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 - **每晚备份。** `wechat-bot-backup.timer`（03:30）运行 `python -m wxbot backup`，用 SQLite 在线备份把一致的副本写到 `data/backups/kb-YYYYmmdd-HHMMSS.sqlite`，保留最新 14 份。首次启用：`systemctl enable --now wechat-bot-backup.timer`。这些副本和原文件在同一块盘上，还要把 `/opt/wechat-bot/data/backups` 加进异地备份或 j1900 的拉取（[issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)）。
 - **恢复：** `systemctl stop wechat-bot`，先删掉 `kb.sqlite-wal` 和 `kb.sqlite-shm`，再用选好的 `kb-*.sqlite` 覆盖 `data/kb.sqlite`（属主 `wxbot`），然后 `systemctl start wechat-bot`。
-- **单独导出教过的问答：** `python -m wxbot export-qa > qa.json` 导出所有问答（问法、答案、链接），不含任何用户信息；`python -m wxbot import-qa qa.json` 导入到另一个数据库（已有的会跳过）。适合审阅，或者迁移服务器。
+- **单独导出教过的问答：** `python -m wxbot export-qa > qa.json` 导出所有问答（问法、答案、链接），不含任何用户信息；`python -m wxbot import-qa qa.json` 导入到另一个数据库（已有的问答只补上缺的问法）。适合审阅，或者迁移服务器。
 - 超过 `WXBOT_OUTBOX_DAYS`（30）天还没送出的公众号回复不再显示，`统计` 里会显示条数。
 - 用户的提问和 openid 目前没有保留期限（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。
 - VPS 大约付费到 2027 年 2 月（[issue #2](https://github.com/Waldo0926/wechat-bot/issues/2)）。
