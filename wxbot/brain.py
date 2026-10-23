@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 import time
 from dataclasses import dataclass
 
@@ -116,14 +117,19 @@ ADMIN_HELP = """管理命令（只有你能用）：
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况
 未命中 [天数]           —— 近几天没答上、差一点命中的问题（默认 7 天）
-同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词"""
+同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词
+管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理|管理帮助)"
+_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理员|管理|管理帮助)"
                   r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 # The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
 _ID_THEN_ANSWER = re.compile(r"^#?(\d+)\s+(\S.*)$", re.S)
+# A new admin proves it with a code an admin asked for (issue #4): nobody has to read a user id out of the log.
+_PAIR = re.compile(r"^配对\s*(\d{6})$")
+PAIR_TTL_S = 600
+PAIR_MAX_TRIES = 5
 
 
 def _split_answer(rest: str) -> tuple[str, str | None]:
@@ -149,6 +155,11 @@ def _waited(created_at: float, now: float | None = None) -> str:
     return "今天" if days < 1 else f"{days} 天前" + (" ⏰" if days > 3 else "")
 
 
+def saved_admins(kb: KB) -> list[str]:
+    """Admins added with a pairing code (the kv row bot.admins_for also reads); the QR scanner is not in it."""
+    return [a for a in kb.kv_get("admins").split(",") if a]
+
+
 def _in_group(user_id: str) -> bool:
     return user_id.startswith("pc:") and "|" in user_id
 
@@ -169,6 +180,8 @@ class Brain:
         self.last_question: dict[str, tuple[float, str]] = {}
         self.recent: dict[str, list[float]] = {}
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
+        self._pairing: tuple[str, float] | None = None   # (code, expires at), kept in memory: a restart voids it
+        self._pair_fails = 0
 
     # -- answering ------------------------------------------------------------------------------
     @staticmethod
@@ -287,6 +300,9 @@ class Brain:
 
         if not is_admin and self._rate_limited(user_id):
             return []
+        m = _PAIR.match(text)
+        if m and not _in_group(user_id):
+            return self._pair(user_id, m.group(1), is_admin)
         low = text.lower().strip(" !！。.~")
         if is_greeting(text) or is_about_me(text):
             return [Out(user_id, intro(group=_in_group(user_id)))]
@@ -345,7 +361,60 @@ class Brain:
                 f"回复「答 {pid} 你的答案」会发给对方并记住这组问答；「忽略 {pid}」跳过。")
 
     def note_targets(self) -> list[str]:
-        return [self.owner_pc] if self.owner_pc else sorted(self.admins)
+        # An admin on the 公众号 can use the commands but cannot be pushed to; a note queued for them
+        # would turn up in front of the answer to their next question.
+        return [self.owner_pc] if self.owner_pc else sorted(a for a in self.admins if not a.startswith("mp:"))
+
+    # -- admins (issue #4) ----------------------------------------------------------------------------
+    def _pair(self, user_id: str, code: str, is_admin: bool) -> list[Out]:
+        if not self._pairing:
+            return [Out(user_id, "现在没有可用的配对码，请让管理员先发「管理员 配对」。")]
+        code_now, expires = self._pairing
+        if time.time() > expires:
+            self._pairing = None
+            return [Out(user_id, "配对码已经过期了，请让管理员重新发「管理员 配对」。")]
+        if not secrets.compare_digest(code, code_now):
+            self._pair_fails += 1
+            if self._pair_fails >= PAIR_MAX_TRIES:
+                self._pairing = None     # a six-digit code must not be guessable by trying
+            return [Out(user_id, "配对码不对。")]
+        self._pairing = None
+        if is_admin:
+            return [Out(user_id, "你已经是管理员了。")]
+        others = self.note_targets()
+        self.admins.add(user_id)
+        self.kb.kv_set("admins", ",".join(saved_admins(self.kb) + [user_id]))
+        self.kb.log(user_id, "配对", "command", "admin added")
+        outs = [Out(user_id, "✅ 你现在是管理员了，发「管理」查看命令。")]
+        outs.extend(Out(a, f"🔑 {_short(user_id)} 用配对码成为了管理员。不是你邀请的话，发「管理员」查看并删掉。")
+                    for a in others)
+        return outs
+
+    def _admins_command(self, rest: str) -> str:
+        saved = saved_admins(self.kb)
+        if rest == "配对":
+            self._pairing, self._pair_fails = (f"{secrets.randbelow(10 ** 6):06d}", time.time() + PAIR_TTL_S), 0
+            return (f"🔑 配对码：{self._pairing[0]}（{PAIR_TTL_S // 60} 分钟内有效，只能用一次）\n"
+                    f"让对方用自己的微信私聊 MonashGuide，或者给公众号发「配对 {self._pairing[0]}」。")
+        everyone = sorted(self.admins | ({self.owner_pc} if self.owner_pc else set()))
+        m = re.match(r"^删\s*(\d+)$", rest)
+        if m:
+            i = int(m.group(1))
+            if not 1 <= i <= len(everyone):
+                return f"没有第 {i} 个管理员，发「管理员」查看序号。"
+            who = everyone[i - 1]
+            if who not in saved:
+                return "这个管理员不是配对加进来的（扫码的主人或 WXBOT_OWNER_WXID），不能在这里删。"
+            self.kb.kv_set("admins", ",".join(a for a in saved if a != who))
+            self.admins.discard(who)
+            return f"🗑 已删除管理员 {_short(who)}"
+        if rest:
+            return "格式：管理员 / 管理员 配对 / 管理员 删 序号"
+        lines = []
+        for i, a in enumerate(everyone, 1):
+            how = ("配对加入" if a in saved else "WXBOT_OWNER_WXID" if a == self.owner_pc else "扫码的主人")
+            lines.append(f"{i}. {_short(a)}（{how}）")
+        return "管理员：\n" + "\n".join(lines) + "\n\n「管理员 配对」加一个，「管理员 删 序号」删一个。"
 
     # -- what went unanswered (issue #8) ---------------------------------------------------------------
     def near_misses(self, days: int = 7) -> str | None:
@@ -531,6 +600,9 @@ class Brain:
             if len(group) < 2:
                 return "格式：同义词 签证=visa=EMGS（至少两个词）"
             return "✅ 这些词现在算同一个词：" + " = ".join(group)
+
+        if cmd == "管理员":
+            return self._admins_command(rest)
 
         if cmd == "统计":
             day = time.time() - 86400

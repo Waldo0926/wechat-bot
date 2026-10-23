@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **Manage admins from WeChat** (issue #4, the last part). `管理员 配对` gives a one-time six-digit code (10 minutes,
+  void after five wrong tries); whoever sends `配对 <code>` privately to MonashGuide or the 公众号 becomes an admin and the
+  owner is told. `管理员` lists the admins with numbers and `管理员 删 <number>` removes one added this way. Admins on the
+  公众号 get the commands but no 待答 notes, and alerts only go to ClawBot users.
+  / 在微信里管理管理员（issue #4 最后一部分）：`管理员 配对` 给出一次性的六位配对码（10 分钟有效，输错 5 次作废），私聊 MonashGuide 或给公众号发 `配对 <配对码>` 的人就成为管理员，作者会收到通知。`管理员` 列出管理员和序号，`管理员 删 <序号>` 删掉配对加入的管理员。公众号上的管理员能用命令但收不到待答通知，告警只发给 ClawBot 上的人。
 - **Students' questions are no longer kept forever** (issue #10). Once a day the bot deletes logged questions, closed
   待答 questions and undelivered replies older than `WXBOT_LOG_DAYS` (90), and delivered replies older than
   `WXBOT_OUTBOX_DAYS` (30); `python -m wxbot purge` does it at once. `删除我的数据` deletes everything stored about the

@@ -141,6 +141,12 @@ at any time. When students use another word for a taught topic (visa for 签证)
 word for matching; `同义词` lists the groups and `同义词 删 visa` removes a word. The thresholds (`WXBOT_QA_STRONG`,
 `WXBOT_QA_WEAK`, `WXBOT_QA_NEAR`) are checked against the labelled questions in `tests/test_qa_files.py`.
 
+A second admin: send `管理员 配对`, which gives a six-digit code valid for 10 minutes. The new admin sends `配对 <code>`
+from their own WeChat, privately to MonashGuide or to the 公众号 (not in a group), and the owner is told who joined. Five wrong
+codes void it, and a restart does too. `管理员` lists everyone with a number and `管理员 删 <number>` removes an admin
+added this way; the QR scanner and `WXBOT_OWNER_WXID` are fixed. Admins on the 公众号 can use every command but get no
+待答 notes or alerts, because a personal 订阅号 cannot push to them; alerts only go to ClawBot (and MonashGuide as fallback).
+
 From the server (e.g. before the owner chat is logged in again). Run them from `/opt/wechat-bot`: `wxbot` is not
 installed into the venv, so Python only finds it in that folder ("No module named wxbot" otherwise).
 
