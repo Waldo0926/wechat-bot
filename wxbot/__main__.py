@@ -91,6 +91,7 @@ def main() -> None:
     sub.add_parser("export-qa")
     im = sub.add_parser("import-qa")
     im.add_argument("file")
+    im.add_argument("--replace", action="store_true", help="give pairs with the same first phrasing the file's answer")
     args = p.parse_args()
 
     if args.cmd == "login":
@@ -111,8 +112,9 @@ def main() -> None:
         print(json.dumps(KB(config.DB_FILE).export_qa(), ensure_ascii=False, indent=1))
     elif args.cmd == "import-qa":
         items = json.loads(Path(args.file).read_text(encoding="utf-8"))
-        added, phrases = KB(config.DB_FILE).import_qa(items)
-        print(f"added {added} of {len(items)}, {phrases} new phrasings for pairs already there")
+        added, phrases, replaced = KB(config.DB_FILE).import_qa(items, replace=args.replace)
+        print(f"added {added} of {len(items)}, {phrases} new phrasings for pairs already there"
+              + (f", {replaced} answers replaced" if args.replace else ""))
 
 
 if __name__ == "__main__":

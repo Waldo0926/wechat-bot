@@ -23,6 +23,10 @@ log = logging.getLogger("wxbot")
 MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
 DEDUP_TTL = 300
 TEXT_DEDUP_TTL = 15
+DIGEST_WEEKDAY, DIGEST_HOUR = 0, 9          # Monday 09:00, server time (the backup timer also uses server time)
+DIGEST_CHECK_S = 1800
+NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
+NUDGE_CHECK_S = 3600
 
 
 def _poll_level(failures: int) -> int:
@@ -79,7 +83,10 @@ async def login(png: Path, timeout_s: int = 480) -> None:
                 print(f"status: {status}", flush=True)
                 last = status
             if status == "scaned_but_redirect" and st.get("redirect_host"):
-                base = f"https://{st['redirect_host']}"
+                # iLink names the host that serves this account (ilinkai.wechat.com for accounts outside
+                # mainland China); the rest of the login, and the bot, talk to it.
+                host = str(st["redirect_host"])
+                base = host if "://" in host else f"https://{host}"
             elif status == "expired":
                 refreshes += 1
                 if refreshes > 10:
@@ -110,6 +117,68 @@ async def login(png: Path, timeout_s: int = 480) -> None:
                 return
             await asyncio.sleep(1)
         raise SystemExit("登录超时")
+
+
+# -- the weekly digest (issue #8) ---------------------------------------------------------------------
+
+def digest_due(now: float, last_sent: str) -> bool:
+    """Monday from 09:00 on, once a week: the last one went out more than six days ago (or never)."""
+    t = time.localtime(now)
+    if t.tm_wday != DIGEST_WEEKDAY or t.tm_hour < DIGEST_HOUR:
+        return False
+    return not last_sent.isdigit() or now - int(last_sent) > 6 * 86400
+
+
+async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """Once a week, the questions the bot could not answer go to the owner, so phrasings and synonyms
+    get added without anyone reading the log. Nothing is sent for a week with no misses."""
+    while True:
+        await asyncio.sleep(DIGEST_CHECK_S)
+        try:
+            if not digest_due(time.time(), brain.kb.kv_get("digest_sent")):
+                continue
+            brain.kb.kv_set("digest_sent", str(int(time.time())))
+            text = brain.near_misses(7)
+            if text:
+                await deliver([Out(a, "📊 本周小结\n" + text) for a in brain.note_targets()])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("weekly digest failed: %s", exc)
+
+
+# -- waiting questions (issue #3) ----------------------------------------------------------------------
+
+def nudge_text(kb: KB, now: float | None = None) -> str | None:
+    """"N questions have waited over a day", with the oldest first, or None when nothing has."""
+    now = now or time.time()
+    old = [p for p in kb.open_pending(999) if now - p["created_at"] >= NUDGE_AFTER_S]
+    if not old:
+        return None
+    head = f"⏰ 有 {len(old)} 个问题等了超过一天还没回复："
+    rows = [f"#{p['id']}（{int((now - p['created_at']) // 86400)} 天）{p['question'][:40]}" for p in old[:5]]
+    if len(old) > 5:
+        rows.append(f"…还有 {len(old) - 5} 个，发「待答」查看")
+    return "\n".join([head, *rows, "回复「答 编号 答案」或「忽略 编号」。"])
+
+
+async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """Once a day while any question has waited over 24 h: the 待答 note may have been missed, or sent
+    while ClawBot was down, and 公众号 users cannot ask again in a way that reaches the owner."""
+    while True:
+        await asyncio.sleep(NUDGE_CHECK_S)
+        try:
+            last = brain.kb.kv_get("pending_nudged")
+            if last.isdigit() and time.time() - int(last) < NUDGE_AFTER_S:
+                continue
+            text = nudge_text(brain.kb)
+            if text:
+                brain.kb.kv_set("pending_nudged", str(int(time.time())))
+                await deliver([Out(a, text) for a in brain.note_targets()])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("pending reminder failed: %s", exc)
 
 
 # -- run ----------------------------------------------------------------------------------------------
@@ -292,6 +361,9 @@ async def run() -> None:
             runner = await mp.start(mp.MPServer(brain, kb, forward))
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
+        if brain.note_targets():
+            spawn(weekly_digest(brain, forward))
+            spawn(pending_nudge(brain, forward))
         try:
             if ilink_bot:
                 await ilink_bot.run()

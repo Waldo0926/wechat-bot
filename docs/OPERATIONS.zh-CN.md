@@ -19,7 +19,9 @@
 | DNS | `wxbot.secureview.tech` 的 A 记录指向 VPS（在 name.com 设置） |
 | Monash Hub | `127.0.0.1:8100`（API），代码目录 `/opt/monash-hub/repo` |
 
-健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。
+健康检查：`systemctl is-active wechat-bot`、`journalctl -u wechat-bot -n 50`，以及 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status`（JSON：登录状态、最近一次 iLink 轮询距今多久、各类计数、待答数）。平时不需要盯日志：出问题时 `wxbot/alerts.py` 会把提醒推到作者的 ClawBot 对话。ClawBot 自己发不出去时（比如登录过期），如果配置了 `WXBOT_OWNER_WXID`，提醒会通过 MonashGuide 发到作者自己的微信。等了超过一天没回的待答问题，每天在同样的渠道提醒作者一次（"⏰ 有 N 个问题等了超过一天还没回复"）。
+
+要从机器外面检查，机器人有 `GET /health`（`127.0.0.1:8102/health`）：作者能收到消息时回 200，ClawBot 登录过期或 15 分钟没轮询时回 503，只给计数（`last_poll_age_s`、`session_expired`、`pending`）。`deploy/nginx-wxbot.conf` 里有一段 `location = /health`，把它暴露成 `https://wxbot.secureview.tech/health`；装上新的配置文件后 `nginx -t && systemctl reload nginx`，再让任何免费的网站监控、或者家里服务器上的 cron `curl -fsS` 去访问它。不想暴露就删掉那一段。
 
 ## 2. 部署改动
 
@@ -95,6 +97,8 @@ scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机
 
 都在作者的 ClawBot 对话里做（命令列表：发 `管理`）。典型流程：收到"❓ 待答 #12"→ 回复 `答 12 <答案> | <链接>`（或直接 `12 <答案>`；或引用那条通知，直接写答案）。提问人下次发消息时会看到答案，这组问答也存成新的问答；想让它认更多问法，用 `也问 <编号> <问法>`。`试 <问题>` 会显示陌生人会收到什么，以及是哪个来源给的答案。
 
+每周一 09:00（服务器时间）以后作者会收到一条"📊 本周小结"：这周没人答上的问题，每条附差一点命中的问答和可以直接发的 `也问`，以及回了"你问的是不是…"的问题。随时发 `未命中 [天数]` 也能看。同学换了个词问教过的内容时（签证说成 visa），用 `同义词 签证=visa=EMGS` 把它们算成一个词；`同义词` 查看，`同义词 删 visa` 移除一个词。阈值（`WXBOT_QA_STRONG`、`WXBOT_QA_WEAK`、`WXBOT_QA_NEAR`）用 `tests/test_qa_files.py` 里标注好的问题核对。
+
 在服务器上（比如作者对话还没重新登录时）。要在 `/opt/wechat-bot` 目录里运行：`wxbot` 没有装进 venv，只有在这个目录下 Python 才找得到它，否则会报 "No module named wxbot"。
 
 ```bash
@@ -111,7 +115,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
 ```
 
-再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件，导入前先 `删 <编号>` 删掉旧的，因为是按第一个问法加答案判断重复的，改过的文件会多导入一份。
+再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件里的答案，导入时加 `--replace`，第一个问法相同的那组会换成新答案，编号不变。不加的话改过的会多导入一份。从文件里删掉的问法不会自动下线，用 `不问 <编号> <问法>` 去掉。
 
 ## 7. 故障排查
 
@@ -125,7 +129,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 | 回复"我还在查，稍等几秒再发一次" | 回答用了超过 4 秒（通常是 Monash Hub 慢）；微信 5 秒就放弃。重发通常能拿到已算好的答案 |
 | Handbook 回答是英文 | `data/hub-i18n/*.ts` 缺失或过期 → `systemctl start wechat-bot-mamo.service` 并确认成功 |
 | 新发的马莫百科文章搜不到 | 等 6 小时的定时器，或 `mamo-add <链接>`；定时器只会看到已列在 Monash Hub `mamo.ts` 里的文章 |
-| "FIT… 不在 2027 Handbook" 但给了 2026 的答案 | 符合设计：默认年份已撤下这门课（[issue #6](https://github.com/Waldo0926/wechat-bot/issues/6)） |
+| "FIT… 不在 2027 Handbook" 但给了 2026 的答案 | 符合设计：默认年份已撤下这门课。同学可以自己指定年份（"FIT2102 2026"）；想在新学年开始前默认按今年的 Handbook 回答，在 `.env` 里设 `WXBOT_HUB_YEAR=2026` 并重启 |
 | Monash Hub 挂了时问题被转给了作者 | 已修复：现在只提示对方稍后再问，不转人工 |
 
 ## 8. 备份、数据保留、到期

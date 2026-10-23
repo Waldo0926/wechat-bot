@@ -10,6 +10,10 @@ DB_FILE = DATA / "kb.sqlite"
 
 HUB_API = os.environ.get("WXBOT_HUB_API", "http://127.0.0.1:8100/api/v1")
 HUB_SITE = "https://monashhub.secureview.tech"
+# Handbook year to ask Monash Hub for. Empty: the Hub's own default (CURRENT_ACADEMIC_YEAR, which moves to
+# next year in October). Set it to this year while students still sit this year's units (issue #6); a year
+# typed in the question ("FIT2102 2026") always wins.
+HUB_YEAR = int(os.environ.get("WXBOT_HUB_YEAR", "0") or 0) or None
 
 OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # The owner's personal WeChat wxid (as MonashGuide sees it). Set: 待答 notes go to him through MonashGuide,
@@ -39,6 +43,7 @@ MP_SECRET = os.environ.get("WXBOT_MP_SECRET", "")
 # Match thresholds (0..1): overlap scores from kb._Index.search.
 QA_STRONG = float(os.environ.get("WXBOT_QA_STRONG", "0.6"))
 QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))
+QA_NEAR = float(os.environ.get("WXBOT_QA_NEAR", "0.3"))       # 未命中 report: "almost hit" starts here
 ARTICLE_MIN = float(os.environ.get("WXBOT_ARTICLE_MIN", "0.5"))
 ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this, articles go before a hub FAQ
 

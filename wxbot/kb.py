@@ -11,6 +11,7 @@ import re
 import sqlite3
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -169,10 +170,29 @@ class Match:
     phrase: str        # the stored phrasing (or article title) that matched
 
 
+def synonym_rewriter(groups: list[list[str]]) -> Callable[[str], str] | None:
+    """A function that writes every word of a synonym group as the group's first word, in the text
+    itself (签证=visa=emgs: "visa怎么续签" becomes "签证怎么续签"), so the question and the stored
+    phrasings are tokenised in the same words. Latin words match whole words only; Chinese anywhere.
+    Longer words are replaced first, so 学生签证 is not cut to 学生 + 签证's replacement."""
+    first: dict[str, str] = {}
+    for g in groups:
+        for w in g[1:]:
+            first.setdefault(w, g[0])
+    if not first:
+        return None
+    parts = []
+    for w in sorted(first, key=len, reverse=True):
+        parts.append(re.escape(w) if _CJK.fullmatch(w) else rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])")
+    pattern = re.compile("|".join(parts))
+    return lambda text: pattern.sub(lambda m: f" {first[m.group(0)]} ", text.lower())
+
+
 class _Index:
     """IDF-weighted overlap over a small in-memory corpus. Rebuilt whenever the DB changes."""
 
-    def __init__(self, docs: list[tuple[int, str, set[str]]]):
+    def __init__(self, docs: list[tuple[int, str, set[str]]], rewrite: Callable[[str], str] | None = None):
+        self.rewrite = rewrite
         self.docs = docs
         n = len(docs)
         df: dict[str, int] = {}
@@ -188,7 +208,7 @@ class _Index:
         return self.unseen if d is None else math.log((self.n + 1) / (d + 0.5)) + 1.0
 
     def query(self, text: str) -> set[str]:
-        words, grams = split_tokens(text)
+        words, grams = split_tokens(self.rewrite(text) if self.rewrite else text)
         return words | {g for g in grams if g in self.df}
 
     def search(self, q: set[str], *, symmetric: bool, limit: int = 5) -> list[tuple[int, float, str]]:
@@ -250,9 +270,53 @@ class KB:
     def _qa(self) -> _Index:
         self._refresh_if_changed()
         if self._qa_index is None:
+            rewrite = synonym_rewriter(self.synonyms()) or (lambda text: text)
             rows = self.db.execute("SELECT qa_id, text FROM qa_phrase").fetchall()
-            self._qa_index = _Index([(r["qa_id"], r["text"], tokens(r["text"])) for r in rows])
+            self._qa_index = _Index([(r["qa_id"], r["text"], tokens(rewrite(r["text"]))) for r in rows], rewrite)
         return self._qa_index
+
+    # -- synonyms (issue #8) -----------------------------------------------------------------------
+    # Groups of words that mean the same thing to a student (签证=visa=EMGS), kept in kv as one line per
+    # group. Matching replaces each by the group's first word, so a taught answer phrased with 签证 is found
+    # by a question that says visa. Model-free, like the rest of the matching.
+    def synonyms(self) -> list[list[str]]:
+        return [line.split("=") for line in self.kv_get("synonyms").split("\n") if "=" in line]
+
+    def _save_synonyms(self, groups: list[list[str]]) -> None:
+        self.kv_set("synonyms", "\n".join("=".join(g) for g in groups if len(g) > 1))
+        self._invalidate()
+
+    def add_synonyms(self, words: list[str]) -> list[str]:
+        """Make words one term. Joins any group that already holds one of them. Returns the group."""
+        new = []
+        for w in (w.strip().lower() for w in words):
+            if w and w not in new:
+                new.append(w)
+        if len(new) < 2:
+            return new
+        groups, group = [], new
+        for g in self.synonyms():
+            if set(g) & set(group):
+                group = g + [w for w in group if w not in g]
+            else:
+                groups.append(g)
+        with self._lock:
+            self._save_synonyms(groups + [group])
+        return group
+
+    def remove_synonym(self, word: str) -> bool:
+        word = word.strip().lower()
+        groups = self.synonyms()
+        if not any(word in g for g in groups):
+            return False
+        with self._lock:
+            self._save_synonyms([[w for w in g if w != word] for g in groups])
+        return True
+
+    def rewrite(self, text: str) -> str:
+        """The text in the synonyms' first words (what 「查」 and the tests see)."""
+        fn = synonym_rewriter(self.synonyms())
+        return fn(text) if fn else text
 
     def _art(self) -> tuple[_Index, _Index]:
         """Two indexes over the same articles: title + digest, and the full text."""
@@ -312,6 +376,18 @@ class KB:
             if not self.db.execute("SELECT 1 FROM qa WHERE id=?", (qa_id,)).fetchone():
                 return False
             self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, text))
+            self._invalidate()
+        return True
+
+    def delete_phrase(self, qa_id: int, text: str) -> bool:
+        """Drop one phrasing. The first one stays, since import-qa uses it to recognise the pair."""
+        with self._lock:
+            ids = [r["id"] for r in self.db.execute(
+                "SELECT id FROM qa_phrase WHERE qa_id=? ORDER BY id", (qa_id,))]
+            hit = self.db.execute("SELECT id FROM qa_phrase WHERE qa_id=? AND text=?", (qa_id, text)).fetchone()
+            if not hit or hit["id"] == ids[0]:
+                return False
+            self.db.execute("DELETE FROM qa_phrase WHERE id=?", (hit["id"],))
             self._invalidate()
         return True
 
@@ -425,6 +501,26 @@ class KB:
         self.db.execute("INSERT INTO log(at, user_id, question, route, detail) VALUES (?,?,?,?,?)",
                         (time.time(), user_id, question, route, detail))
 
+    # -- what went unanswered (issue #8) ----------------------------------------------------------------
+    def misses(self, days: float, limit: int = 10) -> list[tuple[str, int]]:
+        """(question, times asked) for questions nobody could answer in the last `days`, most asked first."""
+        rows = self.db.execute(
+            "SELECT question, COUNT(*) AS n FROM log WHERE at>? AND route='miss' "
+            "GROUP BY question ORDER BY n DESC, MAX(at) DESC LIMIT ?", (time.time() - days * 86400, limit)).fetchall()
+        return [(r["question"], r["n"]) for r in rows]
+
+    def unsure_hits(self, days: float, limit: int = 10) -> list[tuple[str, int, int, float]]:
+        """(question, times, qa id, score) for questions answered with "你问的是不是…" in the last `days`."""
+        rows = self.db.execute("SELECT question, detail FROM log WHERE at>? AND route='qa' AND detail LIKE '%(weak)'",
+                               (time.time() - days * 86400,)).fetchall()
+        seen: dict[str, list] = {}
+        for r in rows:
+            m = re.match(r"qa#(\d+) ([0-9.]+)", r["detail"] or "")
+            if m:
+                hit = seen.setdefault(r["question"], [0, int(m.group(1)), float(m.group(2))])
+                hit[0] += 1
+        return sorted(((q, n, i, s) for q, (n, i, s) in seen.items()), key=lambda x: -x[1])[:limit]
+
     # -- listing, backup and export -------------------------------------------------------------------
     def list_qa(self, offset: int = 0, limit: int = 20) -> list[sqlite3.Row]:
         """Q&A pairs in id order, with the first phrasing (the "main" question) of each."""
@@ -450,19 +546,27 @@ class KB:
         return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
                 for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
 
-    def import_qa(self, items: list[dict]) -> tuple[int, int]:
+    def import_qa(self, items: list[dict], replace: bool = False) -> tuple[int, int, int]:
         """Add exported pairs. One whose first phrasing and answer are already here is not added again,
         but phrasings it is missing are added to it, so a file can grow new phrasings for pairs that are
-        live. Importing the same file twice changes nothing. Returns (pairs added, phrasings added)."""
-        known = {}
-        for r in self.db.execute("SELECT id, answer FROM qa").fetchall():
-            known.setdefault((self.phrases(r["id"])[:1] or [""])[0] + "\0" + r["answer"], r["id"])
-        added = new_phrases = 0
+        live. With replace, a pair here with the same first phrasing but another answer gets the file's
+        answer and link (it keeps its number and hits) instead of a second copy. Importing the same file
+        twice changes nothing. Returns (pairs added, phrasings added, answers replaced)."""
+        known, by_first = {}, {}
+        for r in self.db.execute("SELECT id, answer FROM qa ORDER BY id").fetchall():
+            first = (self.phrases(r["id"])[:1] or [""])[0]
+            known.setdefault(first + "\0" + r["answer"], r["id"])
+            by_first.setdefault(first, r["id"])
+        added = new_phrases = replaced = 0
         for item in items:
             phrases = [p for p in item.get("phrases") or [] if p.strip()]
             if not phrases or not item.get("answer"):
                 continue
             key = phrases[0] + "\0" + item["answer"]
+            if key not in known and replace and phrases[0] in by_first:
+                self.update_qa(by_first[phrases[0]], item["answer"], item.get("url"))
+                known[key] = by_first[phrases[0]]
+                replaced += 1
             if key in known:
                 have = set(self.phrases(known[key]))
                 for p in phrases[1:]:
@@ -475,4 +579,4 @@ class KB:
                 self.add_phrase(qa_id, p)
             known[key] = qa_id
             added += 1
-        return added, new_phrases
+        return added, new_phrases, replaced

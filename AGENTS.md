@@ -96,9 +96,9 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 No network is needed: `tests/test_hub.py` runs a fake Monash Hub on `aiohttp.test_utils`; `tests/test_mp.py` posts signed
 公众号 XML to the real `MPServer` app; `tests/test_brain.py` drives `Brain.handle` with a stubbed hub; `tests/test_ilink.py`
-runs the iLink client against a fake iLink server. Add a test with every behaviour change (the existing ones show the style).
-CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F` and the tests on every PR. Not covered yet: the QR
-login (issue #13).
+runs the iLink client against a fake iLink server; `tests/test_login.py` runs the QR login against a fake iLink server.
+Add a test with every behaviour change (the existing ones show the style).
+CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F` and the tests on every PR.
 
 ## Conventions
 
