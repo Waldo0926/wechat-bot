@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-23
 
 ### Added / 新增
+- **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
+  31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
+  supplementary mean after a fail. Written in Chinese from the Assessment Regime Procedure and the student
+  supplementary page.
+  / hurdle 新规问答（2026 年 7 月 27 日起的学期适用）：什么是 hurdle，threshold hurdle 到 2026 年 12 月 31 日全部取消，competency hurdle 没过至少再给一次额外考核，以及没过后的 NH、NGO 和 supplementary 补考。根据 Assessment Regime Procedure 和学生版补考页面用中文写。
 - **General Studies, transport, campus map and M-Pass answers** in `qa/mamo-topics.json`, written in Chinese from
   monash.edu.my: which MPU units international students take by intake (General Studies / 通识课 / MPU all match),
   the campus address and how to get there from the airport, BRT and the free Sunway shuttle, the Monash Study app for

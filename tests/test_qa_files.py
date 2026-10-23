@@ -24,7 +24,7 @@ def _answer(kb, q):
 
 def test_every_pair_links_an_article(kb):
     for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
-        assert item["url"].startswith(("https://mp.weixin.qq.com/s/", "https://www.monash.edu.my/")), item["phrases"][0]
+        assert item["url"].startswith(("https://mp.weixin.qq.com/s/", "https://www.monash.edu.my/", "https://www.monash.edu/")), item["phrases"][0]
 
 
 @pytest.mark.parametrize("question, expected", [
@@ -38,6 +38,8 @@ def test_every_pair_links_an_article(kb):
     ("MPU是什么", "MPU3172"), ("通识课", "MPU3172"), ("general studies", "MPU3172"), ("研究生要修通识课吗", "研究生不用修"),
     ("学校地址", "Jalan Lagoon Selatan"), ("从机场怎么去学校", "SunU-Monash"), ("校车几点", "22:15"),
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
+    ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
+    ("hurdle有啥变化", "additional assessment"), ("hurdle没过", "NH"), ("成绩是NH", "NH"),
     ("学生卡丢了怎么办", "RM100"), ("M-Pass怎么申请", "Let's Begin"), ("学生证怎么办", "M-Pass"),
     # How parents ask: polite openers and "孩子" do not get in the way.
     ("您好，请问孩子怎么交学费", "fee-payment-methods"), ("我家孩子刚到马来西亚，需要怎么报到", "Lepak Place"),
