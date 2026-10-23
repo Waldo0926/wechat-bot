@@ -9,9 +9,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **Students' questions are no longer kept forever** (issue #10). Once a day the bot deletes logged questions, closed
   待答 questions and undelivered replies older than `WXBOT_LOG_DAYS` (90), and delivered replies older than
   `WXBOT_OUTBOX_DAYS` (30); `python -m wxbot purge` does it at once. `删除我的数据` deletes everything stored about the
-  sender, and `删数据 <待答编号>` does it for an asker on the owner's side. The introduction now says questions are
-  recorded to improve the answers and how to delete them. SQLite runs with `secure_delete`.
-  / 同学的提问不再永久保存（issue #10）：机器人每天删除超过 `WXBOT_LOG_DAYS`（90）天的提问记录、已处理的待答和没送出的回复，以及送出超过 `WXBOT_OUTBOX_DAYS`（30）天的回复；`python -m wxbot purge` 可以立刻删一次。发「删除我的数据」删掉自己的全部记录，作者可以用 `删数据 <待答编号>` 替提问人删。介绍里加了一句说明提问会被记录、用来改进回答以及怎么删除。SQLite 开了 `secure_delete`。
+  sender, and `删数据 <待答编号>` does it for an asker on the owner's side. The introduction is unchanged (the owner
+  decided users need not be told). SQLite runs with `secure_delete`.
+  / 同学的提问不再永久保存（issue #10）：机器人每天删除超过 `WXBOT_LOG_DAYS`（90）天的提问记录、已处理的待答和没送出的回复，以及送出超过 `WXBOT_OUTBOX_DAYS`（30）天的回复；`python -m wxbot purge` 可以立刻删一次。发「删除我的数据」删掉自己的全部记录，作者可以用 `删数据 <待答编号>` 替提问人删。介绍不变（作者决定不需要告诉用户）。SQLite 开了 `secure_delete`。
 - **The bot can run away from Monash Hub** (issue #2). With `WXBOT_HUB_FILES_URL` set to the Hub repository's raw-file
   root, `mamo-sync` downloads `mamo.ts` and the two i18n files itself (whole files, replaced only when changed and only
   when they look right), and the root copy steps in `wechat-bot-mamo.service` are allowed to fail on a host without a Hub

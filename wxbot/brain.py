@@ -61,7 +61,6 @@ def codes_in(text: str) -> set[str]:
 
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
 FORGET = {"删除我的数据", "删除我的记录", "删掉我的数据", "删掉我的记录"}
-PRIVACY = "提问内容会记录下来，只用来改进回答，不会公开；发「删除我的数据」可以删掉。"
 HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
 
 
@@ -85,8 +84,7 @@ def intro(group: bool = False) -> str:
         "· “马莫百科”公众号写过的内容\n"
         "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。"
         f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"
-        f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}\n"
-        + PRIVACY
+        f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
     )
 
 
@@ -96,7 +94,7 @@ def intro_short() -> str:
             "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
             f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n"
-            f"📘 Monash Hub：{config.HUB_SITE}\n" + PRIVACY)
+            f"📘 Monash Hub：{config.HUB_SITE}")
 
 
 ADMIN_HELP = """管理命令（只有你能用）：

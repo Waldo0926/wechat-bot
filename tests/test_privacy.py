@@ -74,11 +74,6 @@ def test_admin_deletes_an_askers_data_by_pending_number(b):
     assert "删数据" in brain_mod.ADMIN_HELP
 
 
-def test_introduction_says_what_is_kept(b):
-    assert "发「删除我的数据」可以删掉" in say(b, USER, "你好")[0].text
-    assert brain_mod.PRIVACY in brain_mod.intro_short()
-
-
 def test_deleted_text_does_not_stay_in_the_file(tmp_path):
     kb = KB(tmp_path / "kb.sqlite")
     kb.log(USER, "一个很特别的问题ZQXJ", "miss")
