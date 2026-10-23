@@ -10,8 +10,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   Malaysian students take by intake (with the National Language A rule), and what changed from Semester 2, 2026
   (4 units to 6, for both international and local students). The first pair also matches "26S2入学要修哪些MPU",
   unit codes like "MPU3172是什么", and tells students from intakes the page doesn't list (2025 S2, 2026 S1) to ask
-  their faculty EMO. "MPU算WAM吗" is now "MPU计入WAM吗" so "WAM怎么算" goes to the Hub FAQ.
-  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”和“MPU3172是什么”这类问法；官网没列的入学学期（2025 年第 2 学期、2026 年第 1 学期）让同学问学院 EMO 确认。“MPU算WAM吗”改成“MPU计入WAM吗”，“WAM怎么算”交给 Hub 的 FAQ。
+  Monash Malaysia Connect, as the official page says. The 选课 answer no longer lists only international students'
+  units. "MPU算WAM吗" is now "MPU计入WAM吗" so "WAM怎么算" goes to the Hub FAQ.
+  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”和“MPU3172是什么”这类问法；官网没列的入学学期（2025 年第 2 学期、2026 年第 1 学期）按官网说的让同学问 Monash Malaysia Connect 确认。选课那条不再只列国际生的课。“MPU算WAM吗”改成“MPU计入WAM吗”，“WAM怎么算”交给 Hub 的 FAQ。
 - **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
   31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
   supplementary mean after a fail, including how NH counts in GPA and WAM. A third pair answers plain "挂科了怎么办"
@@ -23,6 +24,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   whole, so phrasings added to the file later never went live. The Moodle pair now also answers "Moodle打不开"
   and "Moodle挂了", which used to land on the hurdle answer.
   / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“Moodle打不开”“Moodle挂了”，之前会对到 hurdle 的答案。
+- **`import-qa --replace`** gives a pair with the same first phrasing the file's new answer, keeping its number and
+  hits, so an edited answer no longer has to be deleted before importing.
+  / `import-qa --replace`：第一个问法相同的问答换成文件里的新答案，编号和命中次数不变，改了答案不用再先删掉。
 - **`不问 编号 问法`** removes one phrasing from a Q&A (not the first). Used to take "GPA怎么算" and "WAM怎么算" back
   off the Moodle pair: they belong to the Monash Hub FAQ, which explains the calculation.
   / 新命令 `不问 编号 问法`：去掉问答的一种问法（第一种不能去）。用它把“GPA怎么算”“WAM怎么算”从 Moodle 那条去掉了，这两个问题该由 Monash Hub 的 FAQ 回答，那里讲了怎么算。

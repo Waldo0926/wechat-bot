@@ -13,7 +13,7 @@ QA_DIR = Path(__file__).resolve().parent.parent / "qa"
 def kb(tmp_path):
     kb = KB(tmp_path / "kb.sqlite")
     items = json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8"))
-    assert kb.import_qa(items) == (len(items), 0) and kb.import_qa(items) == (0, 0)
+    assert kb.import_qa(items) == (len(items), 0, 0) and kb.import_qa(items) == (0, 0, 0)
     return kb
 
 
@@ -39,7 +39,7 @@ def test_every_pair_links_an_article(kb):
     ("26S2入学要修哪些MPU", "MPU3172"), ("2025年入学要修哪些MPU", "MPU3193"),
     ("本地生要修哪些通识课", "MPU3182"), ("本地生MPU", "MPU3182"), ("MPU3212是什么", "SPM"),
     ("MPU有什么变化", "从 4 门变成 6 门"), ("通识课有变化吗", "从 4 门变成 6 门"),
-    ("马来西亚学生要修哪些通识课", "MPU3182"), ("MPU3172是什么", "MPU3172"), ("26S1入学MPU", "问学院 EMO 确认"),
+    ("马来西亚学生要修哪些通识课", "MPU3182"), ("MPU3172是什么", "MPU3172"), ("26S1入学MPU", "Monash Malaysia Connect"),
     ("学校地址", "Jalan Lagoon Selatan"), ("从机场怎么去学校", "SunU-Monash"), ("校车几点", "22:15"),
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
     ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
