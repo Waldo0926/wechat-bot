@@ -10,6 +10,10 @@ DB_FILE = DATA / "kb.sqlite"
 
 HUB_API = os.environ.get("WXBOT_HUB_API", "http://127.0.0.1:8100/api/v1")
 HUB_SITE = "https://monashhub.secureview.tech"
+# Handbook year to ask Monash Hub for. Empty: the Hub's own default (CURRENT_ACADEMIC_YEAR, which moves to
+# next year in October). Set it to this year while students still sit this year's units (issue #6); a year
+# typed in the question ("FIT2102 2026") always wins.
+HUB_YEAR = int(os.environ.get("WXBOT_HUB_YEAR", "0") or 0) or None
 
 OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # The owner's personal WeChat wxid (as MonashGuide sees it). Set: 待答 notes go to him through MonashGuide,

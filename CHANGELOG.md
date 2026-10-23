@@ -14,10 +14,34 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   expired or polling stopped for 15 minutes; counts only. `deploy/nginx-wxbot.conf` can expose it as
   `https://wxbot.secureview.tech/health` for a free uptime monitor (see OPERATIONS §1).
   / 给外部监控的 `GET /health`（issue #3）：作者能收到消息时回 200，ClawBot 登录过期或 15 分钟没轮询时回 503，只有计数。`deploy/nginx-wxbot.conf` 可以把它暴露成 `https://wxbot.secureview.tech/health`，接免费的网站监控（见运维手册第 1 节）。
+- **Tests for the QR login** (issue #13, the last part). `tests/test_login.py` runs `python -m wxbot login` against a
+  fake iLink server: wait → scaned_but_redirect (every later call goes to the named host) → expired (a new code is
+  fetched and the PNG rewritten) → confirmed, then checks `account.json` (mode 600), the cleared update cursor and
+  `session_expired` flag, the removed PNG, and that whoever scanned is the admin; plus the three ways it gives up
+  (no code, incomplete credentials, timeout) and `python -m wxbot status`. The redirect host may now carry a scheme.
+  / 扫码登录的测试（issue #13 最后一部分）：`tests/test_login.py` 用假的 iLink 服务器跑 `python -m wxbot login`：wait → scaned_but_redirect（之后的请求都发到指定的主机）→ expired（重新取码、重写二维码图片）→ confirmed，然后核对 `account.json`（权限 600）、清空的更新游标和 `session_expired` 标记、删掉的图片，以及扫码的人成为管理员；还有三种放弃的情况（拿不到码、凭据不全、超时）和 `python -m wxbot status`。redirect_host 现在可以带协议前缀。
+- **Ask for a Handbook year** (issue #6). "FIT2102 2026", "2026版 FIT2102", "今年" or "明年" in a question picks that
+  year, for the unit search by name too; the year words are not search keywords. When the unit is not in that year the
+  bot reads the latest year that lists it and says which year was asked for. Every unit answer ends with the other
+  years the Hub has for it and how to ask ("📅 FIT2102 还有 2026 年的 Handbook，回复「FIT2102 2026」查看").
+  `WXBOT_HUB_YEAR` pins the default year (the Hub moved to 2027 in October while students still sit 2026 units).
+  / 可以指定 Handbook 年份（issue #6）：问题里写"FIT2102 2026""2026版 FIT2102""今年""明年"就查那一年，按课名找课也一样；年份不会当成搜索关键词。那一年没有这门课时，退回最近收录它的年份，并说明问的是哪一年。每条课程回答末尾列出 Hub 还有哪几年的版本和怎么问（"📅 FIT2102 还有 2026 年的 Handbook，回复「FIT2102 2026」查看"）。`WXBOT_HUB_YEAR` 可以把默认年份钉住（Hub 10 月就切到 2027 了，同学还在上 2026 的课）。
+- **Community posts as a source** (issue #14). Monash Hub's `/ask` already returned related community threads; the bot
+  now adds up to two under the answer, solved ones first, always under the label "💬 社区里相关的讨论（学生经验，非官方）"
+  with the post link. When nothing official matches but the Hub has such posts, they are the reply (with "回复「人工」"),
+  instead of a forward to the owner.
+  / 社区帖子作为来源（issue #14）：Monash Hub 的 `/ask` 本来就会返回相关的社区帖子，现在答案下面最多附两条，已解决的在前，固定标注"💬 社区里相关的讨论（学生经验，非官方）"并给帖子链接。官方内容都对不上但有社区帖子时，就回帖子（并提示可以回复「人工」），不再直接转给作者。
 
 ## 2026-10-23
 
 ### Added / 新增
+- **MPU by intake for local students, and what changed in 26S2.** Two more General Studies pairs: the units
+  Malaysian students take by intake (with the National Language A rule), and what changed from Semester 2, 2026
+  (4 units to 6, for both international and local students). The first pair also matches "26S2入学要修哪些MPU",
+  unit codes like "MPU3172是什么", and tells students from intakes the page doesn't list (2025 S2, 2026 S1) to ask
+  Monash Malaysia Connect, as the official page says. The 选课 answer no longer lists only international students'
+  units. "MPU算WAM吗" is now "MPU计入WAM吗" so "WAM怎么算" goes to the Hub FAQ.
+  / 通识课再加两组：马来西亚本地学生按入学学期要修哪些 MPU（含 National Language A 的条件），以及 2026 年第 2 学期入学起改了什么（国际生和本地生都从 4 门变 6 门）。原来那组也能回答“26S2入学要修哪些MPU”和“MPU3172是什么”这类问法；官网没列的入学学期（2025 年第 2 学期、2026 年第 1 学期）按官网说的让同学问 Monash Malaysia Connect 确认。选课那条不再只列国际生的课。“MPU算WAM吗”改成“MPU计入WAM吗”，“WAM怎么算”交给 Hub 的 FAQ。
 - **Hurdle answers** for the rules that apply from 27 July 2026: what a hurdle is, that threshold hurdles are gone by
   31 December 2026, that a failed competency hurdle gets at least one additional assessment, and what NH, NGO and
   supplementary mean after a fail, including how NH counts in GPA and WAM. A third pair answers plain "挂科了怎么办"
@@ -26,9 +50,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   Chinese from the Assessment Regime Procedure, the student supplementary page and the Malaysia results FAQ.
   / hurdle 新规问答（2026 年 7 月 27 日起的学期适用）：什么是 hurdle，threshold hurdle 到 2026 年 12 月 31 日全部取消，competency hurdle 没过至少再给一次额外考核，以及没过后的 NH、NGO、supplementary 补考，NH 怎么算进 GPA 和 WAM。另加一组回答普通的“挂科了怎么办”（45 到 49 分、NS、90 天内、过了记 50 分）。每组 19 到 31 个问法，包括家长和同学随口的问法（“孩子成绩显示NH”“总分够了为什么还挂”“补考怎么申请”）。根据 Assessment Regime Procedure、学生版补考页面和马莫成绩 FAQ 用中文写。
 - **`import-qa` adds new phrasings to pairs already there.** Before, a pair that was already imported was skipped
-  whole, so phrasings added to the file later never went live. The Moodle pair now also answers "GPA怎么算",
-  "WAM怎么算" and "Moodle打不开", which used to land on the MPU or hurdle answers.
-  / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“GPA怎么算”“WAM怎么算”“Moodle打不开”，之前这些会对到 MPU 或 hurdle 的答案。
+  whole, so phrasings added to the file later never went live. The Moodle pair now also answers "Moodle打不开"
+  and "Moodle挂了", which used to land on the hurdle answer.
+  / `import-qa` 会给已有的问答补上新问法：之前已导入的问答整条跳过，文件里后加的问法上不了线。Moodle 那条现在也能回答“Moodle打不开”“Moodle挂了”，之前会对到 hurdle 的答案。
+- **`import-qa --replace`** gives a pair with the same first phrasing the file's new answer, keeping its number and
+  hits, so an edited answer no longer has to be deleted before importing.
+  / `import-qa --replace`：第一个问法相同的问答换成文件里的新答案，编号和命中次数不变，改了答案不用再先删掉。
+- **`不问 编号 问法`** removes one phrasing from a Q&A (not the first). Used to take "GPA怎么算" and "WAM怎么算" back
+  off the Moodle pair: they belong to the Monash Hub FAQ, which explains the calculation.
+  / 新命令 `不问 编号 问法`：去掉问答的一种问法（第一种不能去）。用它把“GPA怎么算”“WAM怎么算”从 Moodle 那条去掉了，这两个问题该由 Monash Hub 的 FAQ 回答，那里讲了怎么算。
 - **General Studies, transport, campus map and M-Pass answers** in `qa/mamo-topics.json`, written in Chinese from
   monash.edu.my: which MPU units international students take by intake (General Studies / 通识课 / MPU all match),
   the campus address and how to get there from the airport, BRT and the free Sunway shuttle, the Monash Study app for

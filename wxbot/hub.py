@@ -37,6 +37,7 @@ STRENGTH = {
     "subjective": "strong",
     "official_faq": "medium",
     "official_search": "weak",
+    "community_fallback": "weak",
 }
 MAX_TEXT = 300
 MAX_ROWS = 6
@@ -174,6 +175,63 @@ def year_notice(code: str, missing: int | None, year: int | None) -> str | None:
             f"规划明年选课前请向学院确认。")
 
 
+# A Handbook year typed in the question: "FIT2102 2026", "2026版", "2026 年的 FIT2102", or 今年/明年/去年.
+# Unit codes are taken out first, so the 2004 in FIT2004 is not a year.
+_UNIT_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{3,4}\s?-?\s?[0-9]{4}(?![A-Za-z0-9])")
+_YEAR_WORD = re.compile(r"(?<![0-9])(20[1-3][0-9])(?![0-9])\s*(?:年版|年的|年|版)?|今年|明年|去年")
+
+
+def split_year(question: str) -> tuple[str, int | None]:
+    """(the question without the year words, the Handbook year asked for or None)."""
+    year: int | None = None
+
+    def take(m: re.Match[str]) -> str:
+        nonlocal year
+        if year is None:
+            word = m.group(0)
+            this = time.localtime().tm_year
+            year = int(m.group(1)) if m.group(1) else this + {"今年": 0, "明年": 1, "去年": -1}[word]
+        return " "
+
+    kept: list[str] = []
+    pos = 0
+    for code in _UNIT_IN_TEXT.finditer(question):
+        kept.append(_YEAR_WORD.sub(take, question[pos:code.start()]))
+        kept.append(code.group(0))
+        pos = code.end()
+    kept.append(_YEAR_WORD.sub(take, question[pos:]))
+    return " ".join("".join(kept).split()), year
+
+
+def wanted_year(question: str) -> tuple[str, int | None]:
+    """The year to ask the Hub for: one typed in the question, else WXBOT_HUB_YEAR, else None (the
+    Hub's default). Also the question with the year words removed, so they are not search keywords."""
+    clean, year = split_year(question)
+    return clean, year or config.HUB_YEAR
+
+
+def years_hint(code: str, shown: int | None, available: list[int] | None) -> str | None:
+    """Other Handbook years that list the unit, and how to ask for one. Up to two, newest first."""
+    others = [int(y) for y in available or [] if y and int(y) != shown][:2]
+    if not others:
+        return None
+    return f"📅 {code} 还有 {' / '.join(map(str, others))} 年的 Handbook，回复「{code} {others[0]}」查看"
+
+
+def community_lines(data: dict[str, Any], limit: int = 2) -> list[str]:
+    """Monash Hub's related community posts: student experience, so always labelled as such and
+    never the first thing in a reply. Solved threads first, then ones with answers."""
+    posts = [p for p in data.get("related_community") or [] if isinstance(p, dict) and p.get("id") and p.get("title")]
+    posts = [p for p in posts if p.get("is_solved")] + [p for p in posts if not p.get("is_solved") and p.get("answer_count")]
+    if not posts:
+        return []
+    lines = ["💬 社区里相关的讨论（学生经验，非官方）："]
+    for p in posts[:limit]:
+        state = "已解决" if p.get("is_solved") else f"{p['answer_count']} 个回答"
+        lines.append(f"· {_brief(str(p['title']), 40)}（{state}）{config.HUB_SITE}/community/post/{p['id']}")
+    return lines
+
+
 def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str | None = None) -> HubAnswer | None:
     i18n = i18n or _i18n.get()
     atype = data.get("answer_type") or ""
@@ -211,8 +269,15 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
             machine = machine or p.get("translation")
         if machine:
             lines.append("ℹ️ 标题和摘要为翻译，以官网英文原文为准。")
+        lines.extend(community_lines(data))
         lines.extend(_suggestions(data))
         return HubAnswer(strength, "\n".join(lines), atype)
+
+    if atype == "community_fallback":
+        # Nothing official: the Hub offers community threads only. Worth a reply when there are some
+        # (the asker can still say 人工); otherwise it is a miss, as before.
+        lines = community_lines(data)
+        return HubAnswer(strength, "\n".join(lines), atype) if lines else None
 
     title = i18n.say(data.get("title_key"), data.get("title"), data.get("title_params"))
     lines.append(f"最接近的官方说明：{title}" if atype == "official_faq" else title)
@@ -233,6 +298,7 @@ def format_answer(data: dict[str, Any], i18n: HubI18n | None = None, notice: str
             label = "Handbook 官网" if s.get("kind") == "handbook" else "官网原文"
             lines.append(f"🔗 {label}：{s['url']}")
     lines.extend(_hub_links(data))
+    lines.extend(community_lines(data))
     if atype == "official_faq":
         lines.extend(_suggestions(data))
     return HubAnswer(strength, "\n".join(lines), atype)
@@ -349,6 +415,8 @@ def format_overview(unit: dict[str, Any], i18n: HubI18n | None = None, missing_y
         if notice:
             lines.append(notice)
         lines.extend(teach_out_lines(i18n, unit))
+        if extras and (hint := years_hint(code, year, unit.get("available_years"))):
+            lines.append(hint)
         if _zh(unit.get("overview")):
             lines.append("📖 课程简介：" + _brief(unit["overview"], ov_n))
         outcomes = [o for o in unit.get("learning_outcomes") or [] if _zh(o.get("description"))]
@@ -752,13 +820,14 @@ async def ask_course(session: aiohttp.ClientSession, code: str, budget: _Budget 
     return format_course(course)
 
 
-async def find_unit(session: aiohttp.ClientSession, question: str, budget: _Budget | float
+async def find_unit(session: aiohttp.ClientSession, question: str, budget: _Budget | float, year: int | None = None
                     ) -> tuple[dict[str, Any] | None, HubAnswer | None]:
     """(the unit the question names, or None; a candidate list when the name is ambiguous)."""
     phrase = name_phrase(question)
     if not phrase:
         return None, None
-    status, found = await _call(session, "GET", "/units", budget, params={"q": phrase, "locale": "zh", "limit": 8})
+    params = {"q": phrase, "locale": "zh", "limit": 8, **({"year": year} if year else {})}
+    status, found = await _call(session, "GET", "/units", budget, params=params)
     results = (found or {}).get("results") or []
     if not results:
         return None, None
@@ -803,7 +872,8 @@ async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.
       year that lists it, and say so;
     - a unit asked about by name ("编程范式有考试吗") is found by title and asked about by code."""
     budget = _Budget(budget_s, timeout)
-    unit_like = bool(re.search(r"(?<![A-Za-z0-9])[A-Za-z]{3,4}\s?-?\s?[0-9]{4}(?![A-Za-z0-9])", question))
+    question, year = wanted_year(question)
+    unit_like = bool(_UNIT_IN_TEXT.search(question))
     courses = [] if unit_like else course_codes(question)
     if courses:
         return await ask_course(session, courses[0], budget)
@@ -815,7 +885,7 @@ async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.
             return HubError(f"/courses/aos/{code} {status}")
         # 404: letters and two digits that are not an area of study ("WEEK10"); ask as usual.
 
-    answer = await _ask(session, question, budget)
+    answer = await _ask(session, question, budget, year)
     if isinstance(answer, HubError) or unit_like:
         return answer
     if answer and answer.strength == "strong":
@@ -827,9 +897,9 @@ async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.
     if has_cue(question, DEGREE_CUES):
         found = await find_course(session, question, budget)
     elif has_cue(question, UNIT_CUES):
-        unit, found = await find_unit(session, question, budget)
+        unit, found = await find_unit(session, question, budget, year)
         if unit:
-            by_code = await _ask(session, f"{unit['unit_code']} {question}", budget)
+            by_code = await _ask(session, f"{unit['unit_code']} {question}", budget, year)
             if isinstance(by_code, HubAnswer) and by_code.strength == "strong":
                 by_code.text = f"（按课程名找到：{unit['unit_code']} · {unit.get('title') or ''}）\n" + by_code.text
                 return by_code
@@ -841,12 +911,16 @@ async def ask(session: aiohttp.ClientSession, question: str, timeout: float = 2.
     return found or answer
 
 
-async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -> HubAnswer | HubError | None:
-    payload = {"query": question[:500]}
+async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget, year: int | None = None
+               ) -> HubAnswer | HubError | None:
+    """year: the Handbook year asked for (typed in the question or pinned by WXBOT_HUB_YEAR); None is the
+    Hub's default. The Hub answers an explicit year strictly, so the unit_not_found fallback below still
+    finds the latest year that lists the unit and says which year was asked for."""
+    payload = {"query": question[:500], **({"year": year} if year else {})}
     status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"}, json=payload)
     if not data:
         return HubError(f"/ask {status}") if _down(status) else None
-    code, missing, year = data.get("unit_code"), None, None
+    code, missing, asked = data.get("unit_code"), None, year
     # One answer can need the unit page up to three times (year fallback, Chinese outcomes or workload,
     # teach-out notice); within one budget each year's page is read once.
     pages: dict[Any, dict[str, Any] | None] = {}
@@ -863,8 +937,10 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
             return not_found_answer(code)
         if not unit:
             return HubError(f"/units/{code} {status}")
-        missing, year = unit.get("not_in_year") or (data.get("title_params") or {}).get("year"), unit.get("academic_year")
+        missing, year = asked or unit.get("not_in_year") or (data.get("title_params") or {}).get("year"), unit.get("academic_year")
         pages[year] = unit          # without a year the Hub serves the latest year that lists the unit
+        if missing == year:
+            missing = None
         status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"},
                                    json={**payload, "year": year})
         if not data:
@@ -889,8 +965,11 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget) -
     atype = data.get("answer_type") or ""
     if code and (atype.startswith("handbook_") or atype == "subjective"):
         # The faculty's teach-out notice ("No longer offered - replace with FIT3234") is on the unit
-        # detail, not in /ask; a student asking about FIT2004's exam needs to see it too.
+        # detail, not in /ask; a student asking about FIT2004's exam needs to see it too. The same
+        # page lists the other Handbook years for the unit (issue #6).
         answer_year = (data.get("title_params") or {}).get("year") or year
-        extra = teach_out_lines(_i18n.get(), await unit_page(answer_year))
-        notice = "\n".join(x for x in [notice, *extra] if x) or None
+        unit = await unit_page(answer_year)
+        extra = teach_out_lines(_i18n.get(), unit)
+        hint = years_hint(code, answer_year or (unit or {}).get("academic_year"), (unit or {}).get("available_years"))
+        notice = "\n".join(x for x in [notice, *extra, hint] if x) or None
     return format_answer(data, notice=notice)

@@ -99,6 +99,7 @@ def intro_short() -> str:
 ADMIN_HELP = """管理命令（只有你能用）：
 教 问题 | 答案 [| 链接]  —— 新增问答
 也问 编号 另一种问法    —— 给问答加同义问法
+不问 编号 问法          —— 去掉一种问法（第一种不能去）
 改 编号 新答案 [| 链接]  —— 修改答案
 删 编号 / 看 编号        —— 删除 / 查看问答
 列表 [页码]             —— 所有问答，每页 20 组
@@ -113,7 +114,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
+_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|管理|管理帮助)(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 # The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
@@ -363,7 +364,7 @@ class Brain:
             return f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "") + \
                 f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。"
 
-        if cmd in ("也问", "改", "删", "看", "答", "忽略", "删文"):
+        if cmd in ("也问", "不问", "改", "删", "看", "答", "忽略", "删文"):
             m = _ID.match(rest)
             if not m:
                 return f"格式：{cmd} 编号 …"
@@ -373,6 +374,11 @@ class Brain:
                 if not body:
                     return "格式：也问 编号 另一种问法"
                 return f"✅ #{n} 多了一种问法：{body}" if kb.add_phrase(n, body) else f"没有 #{n} 这组问答"
+            if cmd == "不问":
+                if not body:
+                    return "格式：不问 编号 问法"
+                return f"✅ #{n} 不再认「{body}」" if kb.delete_phrase(n, body) else \
+                    f"#{n} 没有「{body}」这种问法（第一种问法不能去，发「看 {n}」查看）"
             if cmd == "改":
                 answer, url = _split_answer(body)
                 if not answer:
