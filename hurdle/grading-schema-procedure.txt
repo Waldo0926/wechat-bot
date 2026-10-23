@@ -1,0 +1,332 @@
+https://publicpolicydms.monash.edu/Monash/documents/1935755
+
+# Grading Schema Procedure (PDF)
+(Text extracted from the PDF; table layout may be flattened.)
+
+GRADING SCHEMA PROCEDURE
+SCOPE
+This procedure applies to:
+- all staff;
+- all coursework courses and units;
+- all students; and
+- all teaching locations.
+In relation to the assessment of a thesis or alternative research component of a graduate research degree, students are to refer to the
+Graduate Research Thesis Examination Procedures.
+Sections 4 and 5 of the procedure apply to students commencing an honours degree on or after 1 January 2021. For honours degree
+grading schemas and/or honours course grades for courses commenced prior to this date, students should contact their degree faculty.
+PROCEDURE STATEMENT
+1.1 Students’ final results will be determined using the grading schemas in this procedure, which are published on the Monash University
+website.
+1.2 When results are officially released for a teaching period, all units must have either a final grade or an interim grade recorded.
+1.3 The board of examiners (BOE) of the teaching faculty approves final grades. Where the BOE is unable to determine a final grade for
+a unit, the BOE must determine and record an interim grade before the results are released (see Marking and Feedback Procedure).
+1.4 The associate dean (education) (or nominee) of the degree faculty makes recommendations to the BOE to approve honours degree
+course grades.
+2. Standard grading schema and competency grading schema
+2.1 Grades for coursework units, including coursework units taught in graduate research courses, are awarded from:
+- the standard grading schema; or
+- the competency grading schema, in units where assessment is based on achieving the competency required.
+2.2 Table 1 sets out the grades available in the standard and competency grading schemas.
+TABLE 1: Standard grading schema and competency grading schema
+Grade descriptor/information Code Grade Mark GPA
+value
+CGPA
+value#
+Mark
+included
+in WAM
+calculation
+Mark
+included
+in GPA
+calculation
+STANDARD GRADING SCHEMA
+Final grades
+HD High Distinction Demonstration of extended knowledge, skills
+and attributes at an exceptional level*,
+showing fluency, originality and integration of
+concepts.
+80-100 4 4.00 Yes Yes
+D Distinction Demonstration of extended knowledge, skills
+and attributes at a superior level*, showing
+fluency and emerging originality and
+70-79 3 3.67 Yes Yes
+Grading Schema Procedure | 1
+
+C Credit P Pass NP Near Pass N Fail NH Hurdle Fail WN Withdrawn Fail SFR Satisfied Faculty
+Requirements
+NSR Not Satisfied
+Requirements
+NE Not Examinable NAS Not Assessed WDN Withdrawn WI Withdrawn
+Incomplete (used for
+teaching periods
+commencing prior to
+22 July 2024)
+Interim grades
+DEF Deferred Assessment integration of concepts.
+Demonstration of fundamental knowledge,
+skills and attributes at a proficient level*,
+showing fluency in concepts.
+60-69 2 2.85 Yes Yes
+Demonstration of fundamental knowledge,
+skills and attributes at a satisfactory level*.
+50-59 1 2.15 Yes Yes
+Applicable to units with a census date before
+15 February 2010.
+0.7 1.70 No Yes
+Lack of satisfactory demonstration of
+fundamental knowledge, skills and expected
+attributes*.
+0-49 0.3 1.15 Yes Yes
+Awarded when students do not satisfactorily
+complete all hurdle requirements but would
+have otherwise achieved a mark of 45 or
+above in the unit.
+45 0.3 1.15 Yes Yes
+Awarded when students withdraw from units
+between the start of the withdrawn fail period
+and teaching weeks end date.
+0 0 0 Yes Yes
+A pass grade used for study abroad units,
+exchange units and complementary study
+units where Monash has not taught and
+assessed the unit. The mark provided by the
+other institution is not recorded; or
+Any unit with a passing grade in eligible
+teaching periods that a student chose to
+exclude from their WAM and GPA/CGPA
+calculation due to the impact of the COVID-19
+pandemic on their study in 2020 and 2021.
+No No
+A fail grade used for study abroad units,
+exchange units and complementary study
+units where Monash has not taught and
+assessed the unit. The mark provided by the
+other institution is not recorded; or
+Any unit with a failing grade in eligible teaching
+periods that a student chose to retain but
+exclude from their WAM and GPA/CGPA
+calculation due to the impact of the COVID-
+19 pandemic on their study in 2020 and
+2021.
+No No
+Used to finalise enrolment in units with no
+assessment or credit points attached.
+No No
+The unit was undertaken on a non-assessed
+non-award basis. Applicable to units with a
+census date after 15 February 2010.
+No No
+Student discontinued after the census date
+without academic penalty.
+No No
+Student was prevented from completing the
+requirements of the unit due to extreme
+circumstances beyond their control occurring
+or taking effect after the start of the withdrawn
+fail period.
+No No
+A deferred assessment has been granted. See
+Special Consideration Procedure.
+No No
+Grading Schema Procedure | 2
+
+NS Supplementary
+Assessment
+Supplementary assessment has been granted.
+See Assessment Regime Procedure.
+No No
+WH Withheld Assessment marking is incomplete and a final
+grade has not yet been determined.
+No No
+COMPETENCY GRADING SCHEMA
+Final grades
+PGO Pass Student has fulfilled the unit requirements. No No
+NGO Fail Student has not fulfilled the unit requirements. No No
+WNGO Withdrawn Fail Awarded when students withdraw from units
+between the start of the withdrawn fail period
+and teaching weeks end date.
+No No
+WDN Withdrawn Student discontinued after the census date
+without academic penalty.
+No No
+WI Withdrawn Incomplete
+(used for teaching
+periods commencing
+prior to 22 July 2024)
+Student was prevented from completing the
+requirements of the unit due to extreme
+circumstances beyond their control occurring
+or taking effect after the start of the withdrawn
+fail period.
+No No
+Interim grades
+DEF Deferred Assessment No No
+NS Supplementary
+Assessment
+No No
+WH Withheld No No
+A deferred assessment has been granted. See
+Special Consideration Procedure.
+Supplementary assessment has been granted.
+See Assessment Regime Procedure.
+Assessment marking is incomplete and a final
+grade has not yet been determined.
+* As defined by discipline and faculty standards and exemplars for assessment task type.
+# Excluding the Bachelor of Medicine and Bachelor of Surgery course and the Bachelor of Medical Science and Doctor of Medicine course at
+Monash University Malaysia.
+Converting interim grades to final grades
+2.3 Interim grades must be converted to final grades (as per section 2.6) by the following dates:
+- deferred assessment grades (DEF), by the date the deferred and supplementary assessment results are published;
+- supplementary assessment grades (NS), by the date the deferred and supplementary assessment results are published;
+and
+- withheld grades (WH),
+o no later than 12 weeks after the end of the teaching weeks for all units except part units (see below); or
+o for a part unit where the final result can only be determined when all related part units have been completed (e.g.
+honours thesis), as soon as the related part units’ grades have been finalised and no later than 12 months after the
+teaching period end date for the unit with the WH grade.
+2.4 Where a final result is not available by the date in section 2.3, the dean (or delegate) of the teaching faculty will determine the final
+grade (as per section 2.6) or, in exceptional circumstances, extend the date for converting interim grades to final grades. Any
+extension must take into account the impact on students’ eligibility for deferred, supplementary and rescheduled deferred
+assessments (see Scheduled Final Assessments Procedure, section 2.4)
+2.5 If the student has not sat or submitted the assessment by the due dates for converting interim grades to final grades (see section
+2.3), the interim grade will be converted to a final grade.
+2.6 The student’s final mark and grade for the unit will be calculated based on the assessment tasks the student has completed for the
+unit (see Marking and Feedback Procedure).
+3. WAM, GPA and CGPA calculations
+3.1 The weighted average mark (WAM) and grade point average (GPA) are calculated for all students enrolled in coursework courses
+who commenced an award course on or after the start of semester 1, 2008.
+Grading Schema Procedure | 3
+
+3.2 The cumulative grade point average (CGPA) calculation is used in Malaysia in place of the GPA in section 3.1.
+3.3 The WAM and GPA are recorded on the student’s transcript. Students can request a CGPA letter from Student Services in Malaysia
+or Monash Connect in Australia.
+WAM calculation
+3.4 The WAM is weighted according to the credit point value and unit level and is calculated to three decimal places. Level 1 units have
+a weighting of 0.5 and all other units have a weighting of 1.0.
+3.5 The WAM calculation:
+WAM = Σ (level 1 marks x 0.5 x credit points) + Σ (other level marks x 1.0 x credit points)
+Σ (level 1 credit points x 0.5) + Σ (other level credit points x 1.0)
+GPA and CGPA calculation
+3.6 Monash University uses a 4.0 GPA scale and each unit is awarded a grade value between 0 and 4 based on the grade awarded for
+the unit (see section 2).
+3.7 The GPA and CGPA calculation is:
+GPA or CGPA = Σ (GPA or CGPA value)
+Σ total credit points attempted
+4. Honours degree grading schema
+4.1 The honours degree grading schema is used for honours degree course grades only.
+4.2 An honours degree course grade is awarded for:
+- one-year honours degree courses; and
+- bachelor’s honours degree courses of four years or more that have embedded honours-level study in the course.
+TABLE 2: Honours degree grading schema
+Code Course grade WAM Grade descriptor/information
+Final grades
+H1 First Class Honours 80 to 100 Demonstration of extended knowledge, skills and attributes at an
+exceptional level*, showing fluency, originality and integration of
+concepts.
+H2A Second Class Honours Division A 70 to <80 Demonstration of extended knowledge, skills and attributes at a
+superior level*, showing fluency and emerging originality and
+integration of concepts.
+H2B Second Class Honours Division B 60 to <70 Demonstration of fundamental knowledge, skills and attributes at a
+proficient level*, showing fluency in concepts.
+P Pass grade 50 to <60 Demonstration of fundamental knowledge, skills and attributes at a
+satisfactory level*.
+* As defined by discipline and faculty standards and exemplars for thesis task type.
+5. Honours course grades
+Honours course grade calculation for one-year honours degrees
+5.1 The honours course grade is weighted according to the credit point value and the weighting of the thesis/research units. The
+weighting of thesis/research units is determined by the degree faculty and must be communicated to students in the Handbook. All
+other units have a weighting of 1.0.
+5.2 The honours course grade calculation for one-year honours degrees is:
+Honours course grade calculation = Σ (thesis/research unit marks x weighting x credit points) + Σ (unit marks x 1.0 x credit points)
+Σ (thesis/research unit credit points x weighting) + Σ (other unit credit points x 1.0)
+Grading Schema Procedure | 4
+
+Honours course grade calculation for bachelor’s honours degrees of four or more years
+5.3 Honours course grades are awarded for bachelor’s honours degrees of four or more years and are calculated using the WAM
+calculation (see section 3.4). For double degrees, only units identified in the Handbook as belonging to the single component degree
+that the honours course grade relates to will be included in the calculation.
+6. Graduate research grading schema
+Research unit grading schema
+6.1 The research unit grading schema is used in graduate research courses to calculate student load and applies to units with the
+research unit indicator ticked in the student management system.
+Grade descriptor/information
+Code Grade NE Not Examinable WDN Withdrawn Used to finalise enrolment in units with no assessment or credit points attached.
+Student discontinued after the census date and before the withdrawn fail period.
+Professional development activities grading schema - MDP pre-2026
+6.2 The professional development activities grading schema is used to record completion of training activities undertaken as a formal
+requirement of either the professional development mode or graduate research industry partnerships (GRIP) mode of the Monash
+Doctoral Program (MDP).
+Code Grade Grade descriptor/information
+N/A Completed Used to record successful completion of training activities. Accessible via the
+custom MDP report in the learning management system.
+Research skills training (RST) units – pre-2015
+6.3 The research skills training units grading schema applies to units before 2015.
+Code Grade Grade descriptor/information
+SR Satisfied Requirements Used to record a pass grade for training units that were recorded in the student
+management system.
+WDN Withdrawn Used to indicate student withdrawal from training units that were recorded in the
+student management system.
+DEFINITIONS
+Coursework units Units that form component parts of coursework courses.
+Cumulative Grade Point
+Average (CGPA)
+A calculation used in Malaysia to indicate the average grade achieved across a course.
+Deferred assessment A final assessment that has been delayed to a later date, normally resulting from a successful application for
+special consideration.
+Degree faculty The faculty specified in the handbook as being responsible for a course and ensuring that the requirements
+for the award have been met. For double degrees there may be two degree faculties.
+Grade point average (GPA) The average of all grades achieved by a student during a course.
+Research unit A unit used to enrol graduate research students in order to calculate fees, facilitate reporting and indicate the
+faculty/department and field of study. Enrolment in the unit is not displayed on the student’s academic
+transcript.
+Interim grade A grade awarded to a student in a unit when assessment has not been finalised by the time results are
+published.
+Managing faculty The faculty specified in the Handbook as being responsible for the administration of a course for the year for
+which the Handbook is published
+Part units Units taken sequentially that require students to complete a significant assessment task across multiple
+units. All part units receive the same grade and mark.
+Grading Schema Procedure | 5
+
+Supplementary assessment Additional assessment given to students who have completed all required assessment for a unit but failed to
+obtain a pass grade.
+Teaching faculty The faculty responsible for teaching the unit or, where teaching is shared among faculties, the faculty with
+the greatest percentage of teaching responsibility.
+Transcript An official statement of a student’s academic record at Monash.
+Weighted average mark
+(WAM)
+The average mark achieved by a student across all completed units in a course, weighted according to the
+credit point value and year level of each unit.
+Working day A day other than a Saturday or Sunday, a public holiday under the Public Holidays Act 1993 (Vic), or a
+university holiday. In Malaysia, working day means a day other than a Saturday, Sunday or a public holiday
+in the relevant state in Malaysia. In Indonesia, working day means a day other than a Saturday, Sunday or
+a public holiday, including joint holidays/mass leave.
+GOVERNANCE
+Parent policy Assessment and Academic Integrity Policy
+Supporting schedules N/A
+Associated procedures Assessment Regime Procedure
+Graduate Research Progress Management Procedure
+Marking and Feedback Procedure
+Scheduled Final Assessments Procedure
+Special Consideration Procedure
+Student Academic Integrity Procedure
+Transcript of Academic Record Procedure
+Legislation mandating
+compliance
+Monash University (Academic Board) Regulations 16-25
+Monash University (Vice-Chancellor) Regulations
+Disability Discrimination Act 1992 (Com)
+Tertiary Education Quality and Standards Agency (TEQSA) Act 2011 (Com) – Higher Education Standards
+Framework (Threshold Standards) 2021
+Category Academic
+Approval Learning and Teaching Committee
+2 December 2019
+MEETING NUMBER 9/2019 / AGENDA ITEM 6.1
+Endorsement Deputy Vice-Chancellor (Education)
+25 November 2019
+Procedure owner Deputy Vice-Chancellor (Education)
+Date effective 1 January 2021
+Review date 1 January 2024
+Version 4.0 (Major amendment effective on 19 July 2025)
+Content enquiries policy-education@monash.edu
+Grading Schema Procedure | 6

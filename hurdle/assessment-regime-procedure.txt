@@ -1,0 +1,565 @@
+https://publicpolicydms.monash.edu/Monash/documents/1935756
+
+# Assessment Regime Procedure (PDF)
+(Text extracted from the PDF; table layout may be flattened.)
+
+This version applies to teaching periods starting on or after 27 July 2026. For previous versions, see version 11.
+SCOPE
+This procedure applies to all Monash:
+- staff;
+- students;
+- coursework courses and units; and
+- teaching locations.
+For assessment of the research component (e.g. thesis) of a graduate research degree, refer to the Graduate Research Thesis Examination
+Procedures.
+PROCEDURE STATEMENT
+In this procedure, references to associate dean (education) may include roles with equivalent responsibility within the faculty, such as deputy
+dean (education) or associate dean (learning and teaching), at Malaysia, deputy head of school (education), at Indonesia, the chair of the
+Campus Education Committee, or at Monash Suzhou, the associate dean (education).
+1. Assessment regime
+1.1 An assessment regime is the set of assessment tasks in a unit (including hurdles) and the percentage contribution of each task to
+the final unit result.
+1.2 The dean of the unit teaching faculty must establish an assessment regime for each unit before the start of the teaching period.
+1.3 The chief examiner is responsible for the implementation of the unit’s assessment regime.
+1.4 A unit’s assessment regime must:
+- assess all unit learning outcomes;
+- assess knowledge, skills and attributes that contribute to the student’s achievement of course learning outcomes;
+- be appropriate to the level and credit-point value of the unit;
+- be equivalent for all modes and locations of offerings in the same teaching period;
+- include at least two major assessment tasks (i.e. tasks worth at least 20 per cent of the total unit assessment) and no task
+worth more than 60 per cent of the total unit assessment, except in zero credit point units or as outlined in section 1.5.
+1.5 For units that are assessed by a thesis or single project, the assessment task can contribute up to 100 per cent of the total unit
+assessment. In these units, feedback must be formally provided at a minimum at the mid-point of the teaching weeks of the teaching
+period (see Marking and Feedback Procedure, section 3.10).
+1.6 The chief examiner can determine if particular assessment tasks require student attendance. Where student attendance is required
+for an assessment task, this requirement will be stated in the learning management system.
+1.6.1 An attendance requirement will not form part of the assessment regime unless it is required for external accreditation and/or
+regulatory requirements.
+1.6.2 Attendance may be a condition of maintaining a student visa in some locations.
+1.7 The chief examiner must determine where and how generative artificial intelligence tools can be used in a unit, an assessment task,
+or part of an assessment task.
+Assessment Regime Procedure | 1
+
+1.7.1 All specifications of use must be clearly stated in the required section in the learning management system and published
+before the start of the teaching period or no later than four weeks before the assessment task details are made available to
+students.
+1.7.2 Where the chief examiner specifies that generative artificial intelligence is not allowed, the decision should be made based on
+educational reasoning, the assessment task and its function in generating particular evidence of student learning. The reason
+must be clearly stated in the required section in the learning management system and published before the start of the
+teaching period or no later than four weeks before the assessment task details are made available to students.
+1.8 The chief examiner is responsible for advising students that work previously submitted for assessment cannot be re-submitted for
+another assessment task without permission. The chief examiner may only grant permission to re-submit in the case of:
+- an educative response to a breach of academic integrity; or
+- supplementary assessment, for a non-scheduled final assessment.
+1.9 The dean (or delegate) of the unit-owning faculty is responsible for approving the assessment regime as part of unit accreditation,
+and for approving any amendments. Where a coursework unit is offered in a graduate research course, the Graduate Research
+Committee is responsible for approving the assessment regime.
+1.10 The assessment regime can be varied during the teaching period or for a particular student in accordance with section 17 of the
+Monash University (Academic Board) Regulations.
+2. Implementing the assessment regime
+2.1 The dean (or delegate) of the teaching faculty appoints a chief examiner who must coordinate and oversee the teaching team for
+each unit offering.
+2.1.1 The teaching team must include a unit coordinator for each mode and teaching location.
+2.1.2 The chief examiner may also be a unit coordinator; when this is not the case, the unit coordinator works under the direction of
+the chief examiner.
+2.2 The chief examiner is responsible for the implementation of the assessment regime in collaboration with the teaching team (where a
+teaching team is in place).
+2.3 The workload of the assessment regime must be appropriate to the level and credit point value of the unit (see Course Design
+Procedure) and must be scheduled appropriately (see section 3).
+2.4 Assessment tasks must be mapped to the unit learning outcomes and align with unit content and learning activities.
+2.5 Each task must have clearly defined marking criteria and align with the Monash University grade descriptors (see Grading Schema
+Procedure, section 2.2).
+2.6 The design, content and standards of assessment tasks and marking criteria must be understood and implemented consistently by
+the teaching team.
+2.7 Assessment tasks that have been developed by an individual academic staff member must be scrutinised by one or more members
+of the teaching team (or an appropriately qualified academic staff member if the chief examiner is the only teaching staff member for
+the unit) to validate compliance with the requirements of this procedure and the Assessment and Academic Integrity Policy.
+2.8 Faculties must establish and follow processes to ensure the integrity of the assessment regime.
+2.8.1 Assessment tasks must be designed to minimise the potential for breaches of academic integrity and assess human ability in
+the production of the assessment task, where collaboration with artificial intelligence occurs.
+2.8.2 Assessment tasks must be renewed to prevent any students with knowledge of the task and/or its solution from a previous
+offering from having an unfair advantage. Tasks that have defined solutions or answers must have significantly different
+content from tasks in the previous two unit offerings (including deferred and supplementary assessments, past assessment
+questions and tasks that have been provided to students for practice).
+2.8.3 Assessment tasks and standards must be equivalent across all modes and teaching locations. Where tasks are not identical,
+the chief examiner must record the variations and report them to the BOE (see Marking and Feedback Procedure).
+2.8.4 For multi-level units, a qualitative distinction must be made in the assessment and learning outcomes required at each level.
+2.8.5 Monash University staff are responsible for overseeing assessment design and marking assessment tasks that are related to
+work-integrated learning including those undertaken offsite.
+2.8.6 Text-based assignments must be submitted electronically and the system must use a similarity-detection system to identify
+potential academic integrity issues.
+Assessment Regime Procedure | 2
+
+2.9 2.8.7 Chief examiners must ensure that students enrolled in the unit are educated about the University’s academic integrity
+standards and requirements that apply to each unit or assessment task, including the University’s resources on responsible
+and ethical use of generative artificial intelligence tools. See also section 2.7 of the Student Academic Integrity Procedure.
+Scheduled final assessments must be prepared in accordance with the Style Guide.
+2.9.1 The scheduled final assessment in a unit must be identical for all modes and teaching locations, unless an exception is
+approved by the Deputy Vice-Chancellor (Education).
+2.9.2 Students must be provided with appropriate guidance on the assessment approach that adequately prepares the students to
+succeed in the assessment environment, e.g. through the provision of mock questions, sample answers or worked solutions.
+3. Scheduling assessment tasks
+3.1 The scheduling of assessment tasks must consider:
+- the appropriate stage during the unit at which to assess student achievement of learning outcomes;
+- the timeliness of effective feedback to support further learning; and
+- as far as possible, the overall course workload of students in the unit.
+3.2 The chief examiner must ensure that students are provided with feedback early in the teaching period (before the mid-point of the
+teaching weeks) that can support their further learning (see Marking and Feedback Procedure, section 3.10).
+Due dates and times
+3.3 Scheduled timed assessments outside of timetabled classes in units taught at Monash University Malaysia, must not be scheduled
+on a Friday, Saturday, Sunday or a public holiday recognised in Malaysia. This includes scheduled final assessment, deferred
+assessments, supplementary assessments and rescheduled deferred assessments.
+3.3.1 In-class assessments, including tests, quizzes, assessed presentations and performances that are part of a scheduled class
+may be held on Fridays.
+3.3.2 Assignments can be due for submission on Fridays.
+3.4 For units offered in semester 1 or semester 2, due dates for major assessment tasks within a unit must be at least two weeks apart,
+except where the tasks contribute to a single project.
+3.5 Assessment tasks must not be due for submission during
+- published mid-semester breaks;
+- University holidays or
+- SWOT-Vac (including the weekends before and after).
+3.6 An assessment task that is due for submission in the final assessment period must be the final piece of assessment for the unit.
+3.7 A class test that is a major assessment task and is the final assessment for the unit must not be scheduled in the last teaching week
+of the teaching period.
+3.8 Assessment submission times must align with the standard submission times set by the University. The chief examiner can override
+the standard submission times for assessment tasks that fall into verified override categories.
+3.9 For units offered at multiple teaching locations, the due dates and submission times must be equitable with respect to time zones
+and local public holidays. See also 3.3 above.
+4. Hurdles
+4.1 A hurdle is an assessment requirement that students must meet to be able to pass the unit.
+4.2 Hurdles can only be used if they are necessary to demonstrate the achievement of specific unit learning outcomes or a required
+professional competency.
+4.3 Where a unit has hurdles:
+- they are part of the assessment regime for a unit and are approved by the dean (or delegate) of the unit-teaching faculty; and
+- the Handbook must specify the hurdle requirements and the consequence of not meeting hurdles.
+4.4 A hurdle must be either a competency hurdle or a threshold hurdle.
+Competency hurdles
+4.5 A competency hurdle is an assessment task, which may or may not have an assessment weighting, that the student is required to
+satisfactorily complete to demonstrate professional competency and/or the mastery of specific skills and/or application of knowledge.
+Assessment Regime Procedure | 3
+
+4.5.1 If the competency hurdle is weighted, a numerical mark must be given for the hurdle task.
+4.5.2 If the competency hurdle is not weighted, a pass or fail mark must be given for the hurdle task
+4.6 The competency hurdle requirement, and the number of additional attempts that will be granted, must be specified in the Handbook.
+At least one additional assessment task must be granted.
+Threshold hurdles
+Threshold hurdles are being phased out. When accrediting or approving changes to a unit’s assessment regime, deans
+(or delegates) are expected to ensure changes are made according to the following timeline.
+- From 1 March 2025, no threshold hurdles are to be used in new units.
+- From 1 January 2026, existing threshold hurdles are removed from all units that have their assessment
+regimes substantially changed or reviewed.
+- By 31 December 2026, no units will use threshold hurdles.
+4.7 A threshold hurdle is a threshold mark, applied to an assessment task, that students must achieve to satisfy the hurdle.
+4.8 The threshold mark is 45 per cent of the marks available for the task, for any task that has a threshold hurdle.
+4.9 Where a threshold hurdle is applied, it can only be applied to an assessment task, or collection of tasks, worth 20 per cent or more of
+the final unit results.
+4.10 Where a threshold hurdle is applied to a collection of tasks, the combined result for the collection of tasks must achieve the threshold
+mark.
+4.11 Where a late penalty is applied to an assessment task with a threshold hurdle, the penalised mark will be used to determine if the
+hurdle has been met.
+4.12 The threshold hurdle requirement and threshold mark must be specified in the Handbook.
+Outcomes for failing to meet a hurdle
+4.13 Failure to meet a hurdle indicates that the student has not achieved some or all of the unit’s learning outcomes.
+4.13.1 In a unit with the standard grading schema:
+−
+If a student fails to meet a hurdle, but would have otherwise achieved a mark of 45 or above, the student will be awarded a
+mark of 45 and an NH (hurdle fail) grade for the unit.
+−
+If a student fails to meet a hurdle and would have also failed the unit with a mark of 44 or below, the student will be awarded
+their mark and an N grade for the unit.
+4.13.2 In a unit with the competency grading schema, if a student fails to meet a hurdle, the student will be awarded a grade of NGO
+for the unit.
+TABLE 1: Final results for hurdle outcomes
+Grading schema Hurdle result Raw unit total Grade Final unit mark
+Standard grading schema Hurdle achieved 50 or above P, C, D, HD 50-100
+Hurdle achieved 49 or below N 0-49
+Hurdle not achieved 44 or below N 0-44
+Hurdle not achieved 45 or above NH 45
+Competency grading schema Hurdle achieved Satisfactory PGO Not applicable
+Hurdle achieved Not satisfactory NGO Not applicable
+Hurdle not achieved Satisfactory NGO Not applicable
+Hurdle not achieved Not satisfactory NGO Not applicable
+4.14 Where a unit has multiple hurdles, failure of any one hurdle will result in failure of the unit.
+4.15 Where a student has completed and failed a competency hurdle, the chief examiner must grant one or more additional assessments
+on the same learning outcomes as the competency hurdle, as specified in the Handbook. Additional assessments must not be
+granted after a deferred assessment or rescheduled deferred assessment. Students can not apply for additional assessments.
+Assessment Regime Procedure | 4
+
+4.15.1 When additional assessments are granted in a competency hurdle with assessment weighting, the maximum mark allowed
+for the task is 50 per cent.
+4.16 Additional assessments should be set by the chief examiner as soon as practicable after the original assessment task.
+4.16.1 Students must complete the additional assessment by the end of the teaching period in which the original hurdle assessment
+was held.
+4.16.2 Where an additional assessment is granted for a final assessment, the additional assessment must be completed by the
+results release date of the teaching period. In exceptional circumstances, a later date can be set by the faculty, up to a
+maximum of 90 calendar days after the results release date of the teaching period.
+4.16.3 Students who have failed the competency hurdle/s are not eligible for supplementary assessment and must be granted
+additional assessments instead.
+4.16.4 Students who have passed all competency hurdle tasks are eligible for supplementary assessment for any non hurdle
+assessment tasks.
+4.17 Where a late penalty is applied to an assessment task with a threshold hurdle, the penalised mark will be used to determine if the
+hurdle has been met.
+5. Supplementary assessment
+5.1 The Senior Director of Student Services will determine a student’s eligibility for and grant supplementary assessment after the results
+release date of the teaching period in accordance with the criteria in this procedure determined by Academic Board (Monash
+University (Academic Board) Regulations, regulation 19).
+5.1.1 Students can not apply for supplementary assessment.
+5.1.2 Eligible students can decline supplementary assessment. A decision to decline is final and can not be changed.
+5.2 The chief examiner (or delegate) is responsible for:
+- designing the supplementary assessment to assess the failed learning outcomes. This can take the form of a new
+assessment task, an alternative assessment or resubmission of one of the original assessment tasks (see section 1.8).
+Where the supplementary assessment is in the form of a scheduled final assessment, it will be delivered as set out in the
+Scheduled Final Assessments Procedure (section 2);
+- notifying students of the criteria by which their performance will be assessed;
+- marking the assessment according to set criteria; and
+- making feedback available to students.
+5.3 The dean (or delegate) of the unit-owning faculty will specify in the Handbook, with approval by the Deputy Vice-Chancellor
+(Education) based on pedagogical reasons, if supplementary assessment is not available for a specific unit. These reasons can
+include but are not limited to units that are predominantly professional practice, clinical placement or project based or a unit in an
+externally accredited course.
+Eligibility
+5.4 Students who receive a mark for a unit of 45 to 49 are eligible to complete supplementary assessments for eligible units at the end of
+each teaching period.
+5.5 Students are not eligible for supplementary assessment if they have:
+- completed a deferred assessment or a rescheduled deferred assessment with a unit result of 45 to 49;
+- a finding of academic misconduct with a zero mark penalty for an assessment worth 20 per cent or more of the unit;
+- a grade of NGO or NSR; or
+- a grade of NH due to a failed competency hurdle;
+5.6 Students must complete the supplementary assessment no later than 90 calendar days after the results release date of the teaching
+period.
+Scheduling supplementary assessment
+5.7 A student must undertake supplementary assessments at the time and in the manner determined by the chief examiner or Senior
+Director Student Services.
+5.8 A supplementary assessment will be scheduled by the University in set supplementary assessment periods and no later than 90
+calendar days after the results release date of the teaching period in which the original scheduled assessment was held.
+5.8.1 In exceptional circumstances, the associate dean (education) can approve to change the date the supplementary assessment
+is scheduled as long as it is within the maximum time limit.
+Assessment Regime Procedure | 5
+
+5.8.2 Assessments will only be scheduled beyond the maximum time limit in cases of unexpected delays caused by University
+administrative processes.
+5.9 Students who don’t complete the supplementary assessment, either by not attending or completing the assessment by the set date,
+will have their mark finalised based on the assessments completed for the unit.
+5.10 If a student is unable to undertake their scheduled supplementary assessment due to special circumstances, they may apply for
+special circumstances as per section 4 of the Special Consideration Procedure. The student is not eligible to apply for special
+consideration.
+Outcomes
+5.11 The BOE of the teaching faculty will determine the final result after a supplementary assessment.
+5.11.1 If a student passes the supplementary assessment by achieving at least 50 per cent on the supplementary assessment, they
+will be awarded a mark of 50 per cent for the unit. The marks of the other assessments in the unit are not considered.
+5.11.2 If a student fails the supplementary assessment, their original mark for the unit stands, except where the student failed a
+hurdle, in which case the final result will be determined according to sections 4.13.1 and 4.13.2.
+6. Assessment adjustments
+6.1 This section outlines the eligibility criteria and application process for students eligible to register with Disability Support Services
+(DSS) and the adjustments available for assessments. Assessment adjustments are reasonable adjustments made to assessment
+requirements or conduct of an assessment to accommodate and support the independent study of students registered with DSS. A
+separate procedure is in place for special consideration. Special consideration is available for students who are unable to undertake
+an assessment task due to immediate and exceptional circumstances beyond their control (see Special Consideration Procedure).
+Eligibility
+6.2 Students can register with DSS for:
+- an ongoing medical or mental health condition;
+- an ongoing disability;
+- a short-term severe medical condition or injury; or
+- responsibilities as a student carer.
+Applications
+6.3 Eligible students can apply for assessment adjustments by applying to DSS. Students are encouraged to apply at the start of the
+teaching period and by the following application deadlines for specific assessments:
+- for assessments managed by the faculty: at least 10 working days before the assessment due date; or
+- for scheduled final assessments managed centrally: at least one month before the final assessment period start date.
+6.4 Applications may be submitted after these due dates but this may impact the timelines outlined in section 6.17 and 6.18.
+6.5 Students must apply using the registration form or by submitting an equivalent written report completed by a registered health
+professional qualified to assess their relevant disability or ongoing medical or mental health condition. Supporting evidence must be
+submitted with the application.
+6.6 Students must have an interview with a disability adviser to discuss their application. Registration with DSS and discussions with
+advisers remain private and comply with the Disability Support Services Privacy Statement.
+6.7 DSS will notify the student of the outcome of their application either at the interview or within two working days of the interview.
+Recommendations by DSS
+6.8 DSS will make recommendations to the teaching faculty about how assessment could be adjusted or conducted.
+6.9 Where possible, where relevant, and if specifically requested by the student (see section 6.17), the faculty will accommodate the
+assessment adjustments recommended by DSS. In some situations, these recommendations may not be applicable or may need to
+be varied.
+6.10 Where an assessment adjustment involves the student’s personal equipment, DSS will consult with the chief examiner and/or
+eSolutions to address any potential risks to academic integrity.
+Alternative assessment tasks
+6.11 Where the faculty provides the student with an alternative assessment task, the task should, where relevant, have the following
+characteristics in relation to the original assessment task:
+Assessment Regime Procedure | 6
+
+- be of an equivalent standard;
+- assess the same learning outcomes;
+- be consistent with the principles of the Assessment and Academic Integrity Policy;
+- not disadvantage other students enrolled in the unit; and
+- be time proximate in the teaching period.
+6.12 Where possible, scheduled final assessments conducted at a non-Monash University venue will be conducted under the same
+conditions and arrangements as the Monash University venue.
+Flexible assessment deadlines
+6.13 DSS may approve a student to have flexible assessment deadlines. Students with approved flexible assessment deadlines are not
+normally required to provide further evidence when requesting an extension, but must still submit a special consideration application
+within the timeframe specified in the Special Consideration Procedure. Student Services will assess the application as set out in the
+Special Consideration Procedure sections 2.16 to 2.18.
+Communicating the outcome
+6.14 DSS will enter the recommended assessment adjustments into the student management system no later than 10 working days
+before the assessment due date. For approved applications submitted within 10 days of the assessment due date, DSS will
+communicate the outcome of the application as soon as possible.
+6.15 Staff with an administrator, lecturer or non-primary lecturer role for the unit can access the assessment adjustment reports in the
+student management system and learning management system.
+6.16 Students must liaise with the chief examiner (or delegate) and provide confirmation of any assessment adjustments they wish to
+access no later than 10 working days before the assessment due date (or as soon as possible for students who register with DSS
+within 10 days of an assessment due date) for any adjustments during the teaching period or for non-scheduled final assessments.
+This does not apply to applications for special consideration (see section 6.13).
+6.17 For assessment adjustments for scheduled final assessments managed centrally:
+- DSS will provide eSolutions and/or Student Services with the details of the adjustments and conditions at least 15 working
+days before the final assessment period start date.
+- eSolutions and/or Student Services will notify each student of the adjustments and conditions in writing at least 10 working
+days before the final assessment period start date.
+6.18 Students using any adjustments other than those determined by DSS may be breaching the assessment rules and may be subject to
+disciplinary action under Monash University (Council) Regulations Part 7.
+7. Communicating assessment requirements
+7.1 Chief examiners must provide students with the assessment requirements in the Handbook and/or the learning management system
+as outlined in Table 2. (Other requirements for the learning management system are set out in the Unit Delivery Procedure.)
+7.2 For units where assessment information has not been finalised in time for Handbook publication, the faculty may instead publish
+indicative assessment information from a previous offering of the unit as information to students of what type of assessment they can
+expect if they enrol in the unit. Where this is the case, the finalised assessment information must be made available before the start
+of the teaching period.
+TABLE 2: Communication methods and timeframes of assessment requirements
+Assessment requirement details
+Items in this column must be specified for each assessment task
+(where applicable) or may be specified for the unit as a whole.
+Handbook Learning management system
+Assessment type Before enrolment period
+Assessment name Before start of teaching period
+Assessment task title Before start of teaching period
+Percentage contribution to the final unit result Before enrolment period Before start of teaching period
+Hurdle requirements including the number of attempts allowed, the
+threshold mark required in assessment tasks and the consequence
+of not meeting a hurdle
+Before enrolment period Before start of teaching period
+Word limits or duration Before start of teaching period
+Assessment Regime Procedure | 7
+
+Topic release dates Topics Due date and penalty applied for late submission The specifications of where and how generative artificial intelligence
+tools (e.g. text-generating, image-generating, translators) can be
+used in a unit, an assessment task or part of an assessment task.
+Where it is not allowed, the education reasoning must be stated.
+Submission and presentation requirements including attendance
+requirements
+- For scheduled final assessments:
+- dates for final assessments not held in the main final
+- assessment periods
+- authorised additional material or equipment allowed or
+- required in final assessments
+process for obtaining security stickers on approved
+devices for final assessments
+the format of the final assessment, i.e. paper-based or
+eAssessment
+unavailability of spell checker in the eAssessment
+platform (where applicable)
+Statement that the task is submitted through a similarity-detection
+system
+Aspects that can be negotiated (e.g. topic) and the process for
+negotiation
+What forms of collaboration, if any, are allowed For collaborative and group tasks:
+−
+how the contributions of individual students will be assessed,
+who will determine the criteria and who will assess the
+individual’s contribution (peers, teaching staff or both)
+−
+the proportions of the mark that will be allocated to the group’s
+processes, the outcome of the group’s task and the individual’s
+contribution
+−
+how the group will be formed and managed
+−
+processes for timely communication and dispute resolution
+among group members
+−
+process for gaining group agreement to submit and
+responsibilities for correct and timely submission
+For multi-level units, the distinction between the assessment at each
+level
+Criteria by which work will be assessed:
+−
+broad criteria
+Before start of teaching period
+When assessment task opens
+Before start of teaching period
+Before start of teaching period or
+no later than four weeks before
+the assessment due date.
+For scheduled final assessments,
+before the start of the teaching
+period or no later than when the
+timetable is released to
+students.
+Before start of teaching period
+Before start of teaching period
+Before start of teaching period
+Before start of teaching period
+Before start of teaching period
+Before start of teaching period
+Before start of teaching period
+When assessment task opens
+When assessment task opens
+When assessment task opens
+Before start of teaching period
+Before start of teaching period
+Assessment Regime Procedure | 8
+
+When assessment task opens
+−
+details, e.g. marking criteria, rubrics
+Late penalty variations from the Marking and Feedback Procedure
+(section 1.11)
+Before start of teaching period
+Estimated timeframe for the return of assessed work with feedback
+and any variations from the Marking and Feedback Procedure
+(section 3.9)
+Before start of teaching period
+The types and methods of feedback students can expect on their
+performance in the unit
+Before start of teaching period
+Unavailability of supplementary assessment in the unit (where
+approved)
+Before enrolment period
+Weighting of thesis/research units for the purpose of honours WAM
+calculations, for one-year honours degrees
+Before enrolment period
+8. Security
+8.1 The chief examiner and any staff involved in assessment must keep assessment questions and marking guides secure from
+unauthorised access until the chief examiner authorises their release. In particular:
+- digital documents must be securely protected;
+- physical documents must be locked in a drawer or room; and
+- documents must be destroyed securely in the timeframes required by the Retention and Disposal Authority for Records of
+Higher Education Functions (section 2.3).
+8.2 Staff must report suspected breaches of assessment security to the chief examiner, head of department or school and associate
+dean (education), and the unit coordinator for international teaching locations, as soon as they become aware. Staff receiving a
+security breach report must ensure the integrity of the assessment task following such a breach. If the breach involves suspected
+student academic misconduct, the matter must be reported to the responsible officer as outlined in the Student Academic Integrity
+Procedure.
+DEFINITIONS
+Additional assessment Students who fail a competency hurdle may be granted an additional assessment that reassesses the
+same learning outcomes that were failed in the competency hurdle assessment task.
+Assessment adjustments Variations in the duration, structure, format or venue of an academic assessment to accommodate the
+needs of students registered with the Disability Support Services.
+Assessment regime The set of assignments, tests or other assessment tasks that comprise the assessment for a unit and the
+percentage contribution of each task to the final unit result.
+Assessment task For the purpose of this procedure, a task that contributes to a student’s final unit result. It does not include
+formative assessment activities that do not contribute to the final unit result.
+Chief examiner The academic staff member responsible for the implementation of the unit’s assessment regime and for
+recommending the final result for each student. A dean must appoint a chief examiner for each unit taught
+by the faculty.
+Class test A written or computer-based, time-constrained (less than 2 hours and 30 minutes) assessment conducted
+in class during the teaching weeks.
+Collaboration For the purposes of completing assessment tasks, multiple intelligences working together to respond to
+learning and assessment activities. Intelligence may include collaboration between one or more humans
+or generative artificial intelligence.
+Disability As defined in the Disability Discrimination Act 1992 and ‘in relation to a person’
+, means:
+- total or partial loss of the person's bodily or mental functions;
+- total or partial loss of a part of the body;
+- the presence in the body of organisms causing disease or illness;
+- the presence in the body of organisms capable of causing disease or illness;
+Assessment Regime Procedure | 9
+
+Equivalence (of
+assessment tasks)
+Feedback Final assessment period Final result Generative artificial
+intelligence
+Group assessment Hurdle requirement Major assessment task Marking criteria Multi-level units Scheduled final
+assessment
+Similarity-detection
+system
+Student carer Supplementary
+assessment SWOT-Vac Teaching faculty Teaching location ●
+- the malfunction, malformation or disfigurement of a part of the person's body;
+- a disorder or malfunction that results in the person learning differently from a person without the
+- disorder or malfunction; or
+- a disorder, illness or disease that affects a person's thought processes, perception of reality,
+- emotions or judgment or that results in disturbed behaviour;
+- and includes a disability that:
+presently exists;
+previously existed but no longer exists;
+may exist in the future; or
+is imputed to a person.
+Equivalent assessment tasks are similar in complexity, nature, purpose and assess the same intended
+learning outcomes of the unit. Equivalence does not require assessment tasks to be identical.
+Information from academic staff about the student’s performance that helps the student improve their
+learning.
+The period at the end of the teaching period where the final assessment for a unit may be scheduled or
+due for submission
+The final mark and/or grade awarded to a student on completion of assessment for a unit.
+A set of technologies that can perform tasks normally requiring human intelligence - in this case
+specifically the ability to create new data outputs such as text, images, audio and video.
+Assessment tasks in which students work cooperatively and some element of the marks/feedback is
+awarded collectively.
+A compulsory task within a unit that must be completed successfully in order to pass the unit.
+An assessment task that contributes 20 per cent or more to the total assessment in a unit. Minor, regular
+assessed activities (e.g. weekly quizzes) may be categorised collectively as a major task.
+A description of the factors (linked to the learning outcome knowledge, understanding and skills) that will
+be taken into account in awarding assessment marks.
+A single unit taught at two or more levels, where academic content is the same but the learning outcomes
+and assessment regime distinguish between the levels.
+A timed major assessment task that is scheduled during the final assessment period for the teaching
+period (previously known as ‘examination’).
+A system (e.g. Turnitin or MOSS) that compares text, data, code or other elements in a student
+assessment against various sources including the internet, published works, commercial databases and
+assessments previously submitted through the system.
+A student registered with Disability Support Services as a student carer (as defined by the Carer
+Recognition Act 2010) who is an individual that provides personal care, support and assistance to another
+individual who needs it because the other individual has a disability, a medical condition (including a
+terminal or chronic illness), has a mental illness or is aged and frail.
+A person is not a carer merely because they are the spouse, de facto partner, parent, child, other relative
+or the guardian of an individual or because they live with an individual who requires care.
+A second chance to pass a unit that may be granted to students who are close to achieving a pass mark
+Study With-Out Teaching Vacation. A period before the final assessment period (for select teaching
+periods) in which students revise unit content in preparation for their final assessments. No assessments
+can be due for submission, held or scheduled during SWOT-Vac.
+The faculty responsible for teaching the unit as specified in the University Handbook. Where teaching is
+shared among faculties, it is the faculty with the greatest percentage of teaching responsibility.
+The physical place where a course is delivered, including Australian and international locations as well as
+Assessment Regime Procedure | 10
+
+Teaching period Teaching weeks Unit Unit coordinator Unit level Unit offering Unit-owning faculty Working day GOVERNANCE
+Parent policy Supporting procedures Supporting schedules Associated procedures Related legislation Category Approval Endorsement Procedure owner Date effective Review date Version Content enquiries online delivery. The location may or may not be a Monash campus or owned by Monash.
+A defined period in which units may be offered for study and which is published as such on the University’s
+website. A teaching period includes the weeks in which classes are delivered and the concurrent
+assessment and marking weeks up until the end of the final assessment period.
+The weeks in a teaching period where teaching, learning and assessment for a unit takes place and
+teaching activities for the unit can be scheduled.
+A component of a course represented by a unit code that is taught as a discrete entity but is not a thesis
+for a graduate research degree.
+The academic staff member assigned to coordinate all unit academic and administrative activities for each
+mode and/or location.
+A classification that indicates the year level and/or award type for which the unit is primarily offered.
+The delivery of a unit in a particular teaching period, in single or multiple modes and/or locations.
+The faculty that owns the unit.
+A day other than a Saturday or Sunday, a public holiday under the Public Holidays Act 1993 (Vic), or
+university holiday. In Malaysia, working day means a day other than a Saturday, Sunday or a public
+holiday in the relevant state in Malaysia. In Indonesia, working day means a day other than a Saturday,
+Sunday or a public holiday, including joint holidays/mass leave.
+Assessment and Academic Integrity Policy
+Grading Schema Procedure
+Marking and Feedback Procedure
+Scheduled Final Assessments Procedure
+Special Consideration Procedure
+Student Academic Integrity Procedure
+N/A
+Data Protection and Privacy Procedure
+Carers Recognition Act 2012 (Vic)
+Disability Discrimination Act 1992 (Com)
+Monash University (Academic Board) Regulations, part 3
+Monash University (Council) Regulations, part 7
+Academic
+Learning and Teaching Committee
+DATE 2 December 2019
+MEETING NUMBER 9/2019 / AGENDA ITEM 6.1
+Deputy Vice-Chancellor (Education)
+27 November 2019
+Deputy Vice-Chancellor (Education)
+1 January 2021
+1 January 2024
+12.0 (Major amendment effective 27 July 2026)
+policy-education@monash.edu
+Assessment Regime Procedure | 11
+
+Assessment Regime Procedure | 12

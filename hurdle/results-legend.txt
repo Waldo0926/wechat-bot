@@ -1,0 +1,68 @@
+https://www.monash.edu/students/admin/assessments/results/results-legend
+
+# Results – reading your marks
+
+(Student-facing page, not linked from the Teach HQ hurdle page; added because it defines NH / NGO / PGO / NS. Grade tables for years before 2017 are left out.)
+
+This table outlines the Monash grading system, providing a key to results on the academic record (transcript) according to the year of study. You should also refer to the Grading Schema Procedure (https://publicpolicydms.monash.edu/Monash/documents/1935755).
+
+### The Monash grading system
+
+| Code | Grade | Mark |
+| HD | High Distinction | 80–100 |
+| D | Distinction | 70–79 |
+| C | Credit | 60–69 |
+| P | Pass | 50–59 |
+| N | Fail | 0–49 |
+| DEF | Deferred Assessment | |
+| NAS | Not Assessed | |
+| NE | Not Examinable | |
+| NGO | Fail | |
+| NH | Hurdle Fail | 45 |
+| NS | Supplementary Assessment | |
+| NSR | Not Satisfied Requirements | |
+| PGO | Pass | |
+| SFR | Satisfied Faculty Requirements | |
+| WDN | Withdrawn | |
+| WH | Withheld | |
+| WI | Withdrawn Incomplete | |
+| WN | Withdrawn Fail | |
+
+### Honours course grades
+
+| Code | Grade | WAM |
+| H1 | First Class Honours | 80+ |
+| H2A | Second Class Honours Division A | 70 to <80 |
+| H2B | Second Class Honours Division B | 60 to <70 |
+| H3 | Third Class Honours (applies only to students who started before 2021) | 50 to <60 |
+| P | Pass (applies only to students who started on or after 1 January 2021) | 50 to <60 |
+
+### Masters awarded with distinction
+
+From 6 October 2021, students graduating with a master's degree by coursework with a WAM of 80 or above will see Awarded with distinction on their official academic record (transcript), award certificate (testamur) and Australian Higher Education Graduation Statement (AHEGS).
+
+## Grade descriptions
+
+- High Distinction (80–100): You've demonstrated extended knowledge, skills and attributes at an exceptional level, showing fluency, originality and integration of concepts.
+- Distinction (70–79): You've demonstrated extended knowledge, skills and attributes at a superior level, showing fluency, emerging originality and integration of concepts.
+- Credit (60–69): You've demonstrated fundamental knowledge, skills and attributes at a proficient level, showing fluency in concepts.
+- Pass (50–59): Satisfactory. You've demonstrated fundamental knowledge, skills and attributes at a satisfactory level.
+- Fail (0–49): You lack satisfactory demonstration of fundamental knowledge, skills and expected attributes.
+- Hurdle Fail (45): This grade means you didn't satisfactorily complete all hurdle requirements but would have otherwise achieved a mark of 45 or above in the unit.
+- Deferred Assessment: You've been granted a deferred assessment, resulting from your special consideration application. A deferred assessment is an assessment postponed to a later date. These are held during the official deferred assessment period (https://www.monash.edu/students/admin/assessments/extensions-special-consideration/defer), or at a time determined by your faculty. They will email your Monash account with the details, giving you at least five University working days' notice.
+- Not Assessed: This grade is used to finalise a unit undertaken on a non-assessed, non-award basis.
+- NGO (Fail): You haven't fulfilled the unit requirements.
+- PGO (Pass): You've fulfilled the unit requirements.
+- Supplementary Assessment (NS): You've been granted a supplementary assessment.
+- Not Satisfied Requirements (NSR): A fail grade used for study abroad, exchange, and complementary study units when Monash has not taught and assessed the unit. The mark provided by the other institution is not recorded. NSR was also used in eligible teaching periods during 2020–2021 to allow students to exclude failed units from their GPA/CGPA and WAM calculations.
+- Satisfied Faculty Requirements (SFR): A pass grade used for study abroad, exchange, and complementary study units when Monash has not taught and assessed the unit. The mark provided by the other institution is not recorded. SFR was also used in eligible teaching periods during 2020–2021 to allow students to exclude units with a passing grade from their GPA/CGPA and WAM calculations.
+- Withdrawn (WDN): You withdrew from this unit after the census date and before the Withdrawn Fail period (https://www.monash.edu/students/admin/enrolments/dates/census). The WDN grade is not a pass grade, because the unit requirements have not been completed. This grade is not included in the WAM or GPA.
+- Withheld (WH): The assessment marking is incomplete and a final grade has not yet been determined. This could be because: you have an extension to finish outstanding assessment tasks; you haven't finished all your assessments; the host institution for your Study Abroad or complementary units hasn't yet submitted your results; you have a pending academic misconduct investigation; your assessment is still being marked and your final unit result will be updated shortly.
+- Withdrawn Incomplete (WI): This grade used to be awarded based on extreme circumstances, occurring or taking effect after the Withdrawn Fail period. Not included in GPA or WAM and only applied to units that started before 22 July 2024. Students are no longer awarded Withdrawn Incomplete grades.
+- Withdrawn Fail (WN): You withdrew from this unit between the start of the Withdrawn Fail period and the end of the teaching period.
+
+## Related links
+
+- Help with your results: https://www.monash.edu/students/admin/assessments/results/help
+- Grade point average (GPA): https://www.monash.edu/students/admin/assessments/results/gpa
+- Weighted average mark (WAM): https://www.monash.edu/students/admin/assessments/results/wam
