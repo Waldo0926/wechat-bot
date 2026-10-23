@@ -11,6 +11,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   owner is told. `管理员` lists the admins with numbers and `管理员 删 <number>` removes one added this way. Admins on the
   公众号 get the commands but no 待答 notes, and alerts only go to ClawBot users.
   / 在微信里管理管理员（issue #4 最后一部分）：`管理员 配对` 给出一次性的六位配对码（10 分钟有效，输错 5 次作废），私聊 MonashGuide 或给公众号发 `配对 <配对码>` 的人就成为管理员，作者会收到通知。`管理员` 列出管理员和序号，`管理员 删 <序号>` 删掉配对加入的管理员。公众号上的管理员能用命令但收不到待答通知，告警只发给 ClawBot 上的人。
+- **Students' questions are no longer kept forever** (issue #10). Once a day the bot deletes logged questions, closed
+  待答 questions and undelivered replies older than `WXBOT_LOG_DAYS` (90), and delivered replies older than
+  `WXBOT_OUTBOX_DAYS` (30); `python -m wxbot purge` does it at once. `删除我的数据` deletes everything stored about the
+  sender, and `删数据 <待答编号>` does it for an asker on the owner's side. The introduction is unchanged (the owner
+  decided users need not be told). SQLite runs with `secure_delete`.
+  / 同学的提问不再永久保存（issue #10）：机器人每天删除超过 `WXBOT_LOG_DAYS`（90）天的提问记录、已处理的待答和没送出的回复，以及送出超过 `WXBOT_OUTBOX_DAYS`（30）天的回复；`python -m wxbot purge` 可以立刻删一次。发「删除我的数据」删掉自己的全部记录，作者可以用 `删数据 <待答编号>` 替提问人删。介绍不变（作者决定不需要告诉用户）。SQLite 开了 `secure_delete`。
 - **The bot can run away from Monash Hub** (issue #2). With `WXBOT_HUB_FILES_URL` set to the Hub repository's raw-file
   root, `mamo-sync` downloads `mamo.ts` and the two i18n files itself (whole files, replaced only when changed and only
   when they look right), and the root copy steps in `wechat-bot-mamo.service` are allowed to fail on a host without a Hub

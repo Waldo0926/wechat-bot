@@ -140,7 +140,8 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 - **恢复：** `systemctl stop wechat-bot`，先删掉 `kb.sqlite-wal` 和 `kb.sqlite-shm`，再用选好的 `kb-*.sqlite` 覆盖 `data/kb.sqlite`（属主 `wxbot`），然后 `systemctl start wechat-bot`。
 - **单独导出教过的问答：** `python -m wxbot export-qa > qa.json` 导出所有问答（问法、答案、链接），不含任何用户信息；`python -m wxbot import-qa qa.json` 导入到另一个数据库（已有的问答只补上缺的问法）。适合审阅，或者迁移服务器。
 - 超过 `WXBOT_OUTBOX_DAYS`（30）天还没送出的公众号回复不再显示，`统计` 里会显示条数。
-- 用户的提问和 openid 目前没有保留期限（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。
+- **数据保留**（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。机器人每天删一次：`log` 里超过 `WXBOT_LOG_DAYS`（90）天的提问、已处理的待答和没送出的回复，以及送出超过 `WXBOT_OUTBOX_DAYS`（30）天的回复。`python -m wxbot purge` 可以立刻删一次。教过的问答、还没处理的待答和联系人不删。数据库开了 `secure_delete`，删掉的内容在文件里会被覆盖；每晚的备份里还有，等 14 天后轮换掉。
+- **删除某个人的数据。** 用户发「删除我的数据」，他的提问、待答、待发回复和联系人记录全部删除，这条请求本身也不记录。如果是找作者要求删除，用 `删数据 <待答编号>` 删掉提这个问题的人的数据。用他的问题教出来的问答保留。
 - VPS 大约付费到 2027 年 2 月，迁移计划见第 9 节。
 
 ## 9. 迁到别的机器（VPS 大约 2027 年 2 月到期之前）
