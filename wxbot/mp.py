@@ -227,12 +227,31 @@ class MPServer:
         app = web.Application(client_max_size=64 * 1024)
         app.router.add_route("GET", "/mp", self.handle)
         app.router.add_route("POST", "/mp", self.handle)
-        app.router.add_route("GET", "/health", health)
+        app.router.add_route("GET", "/health", self.health)
         return app
 
+    async def health(self, request: web.Request) -> web.Response:
+        """For an outside check (issue #3): 200 while the bot can hear the owner, 503 when the ClawBot
+        session expired or its polling stopped, which is exactly when the bot's own alerts cannot get
+        out. Counts only, nothing about users. nginx may expose it; see deploy/nginx-wxbot.conf."""
+        state = health_state(self.kb)
+        return web.json_response(state, status=200 if state["ok"] else 503)
 
-async def health(request: web.Request) -> web.Response:
-    return web.Response(text="ok")
+
+STALE_POLL_S = 15 * 60      # a long poll ends within 35 s; this long without one means the loop is stuck
+
+
+def health_state(kb: KB, now: float | None = None) -> dict:
+    now = now or time.time()
+    last = kb.kv_get("last_poll")
+    age = int(now - int(last)) if last.isdigit() else None
+    expired = kb.kv_get("session_expired") or None
+    return {
+        "ok": not expired and (age is None or age <= STALE_POLL_S),
+        "last_poll_age_s": age,                 # None: no ClawBot login on this install (公众号 only)
+        "session_expired": expired,
+        "pending": len(kb.open_pending(999)),
+    }
 
 
 async def start(server: MPServer) -> web.AppRunner:

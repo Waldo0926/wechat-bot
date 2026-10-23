@@ -67,7 +67,8 @@ field, or an article link. Do not add an LLM to the answering path without the o
 - First message from a new follower gets the **关注语** (welcome) followed by the answer, in one reply.
 - Owner console in WeChat: teach, edit, answer, rank, inspect (see below).
 - Problems are reported to the owner's ClawBot chat (rate-limited per kind), or through MonashGuide when ClawBot is
-  down, so nobody has to watch logs.
+  down, so nobody has to watch logs. Questions waiting over a day are brought up once a day, and `GET /health`
+  (503 when the owner cannot be reached) is there for an outside uptime check.
 - Nightly backup of the knowledge base, and an export of the taught answers that leaves out user data.
 
 ### Owner commands (sent to the ClawBot chat, or to MonashGuide from the owner's WeChat)
