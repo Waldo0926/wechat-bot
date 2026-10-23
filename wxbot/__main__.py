@@ -1,4 +1,4 @@
-"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,export-qa,import-qa}"""
+"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa}"""
 from __future__ import annotations
 
 import argparse
@@ -88,6 +88,7 @@ def main() -> None:
     bk = sub.add_parser("backup")
     bk.add_argument("--dir", default=str(config.DATA / "backups"))
     bk.add_argument("--keep", type=int, default=14)
+    sub.add_parser("purge", help="delete questions and replies past WXBOT_LOG_DAYS now (the bot also does it daily)")
     sub.add_parser("export-qa")
     im = sub.add_parser("import-qa")
     im.add_argument("file")
@@ -108,6 +109,9 @@ def main() -> None:
         _status()
     elif args.cmd == "backup":
         _backup(Path(args.dir), args.keep)
+    elif args.cmd == "purge":
+        removed = KB(config.DB_FILE).purge(config.LOG_DAYS, config.OUTBOX_DAYS)
+        print(f"removed {removed} (keeping {config.LOG_DAYS:g} days)")
     elif args.cmd == "export-qa":
         print(json.dumps(KB(config.DB_FILE).export_qa(), ensure_ascii=False, indent=1))
     elif args.cmd == "import-qa":

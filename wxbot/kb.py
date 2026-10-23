@@ -245,6 +245,9 @@ class KB:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA foreign_keys=ON")
+        # Deleted rows are overwritten, not just unlinked: a purged question must not stay readable in the
+        # free pages of the file and of every backup taken from it (issue #10).
+        self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript(SCHEMA)
         self._lock = threading.Lock()
         self._qa_index: _Index | None = None
@@ -500,6 +503,26 @@ class KB:
     def log(self, user_id: str, question: str, route: str, detail: str = "") -> None:
         self.db.execute("INSERT INTO log(at, user_id, question, route, detail) VALUES (?,?,?,?,?)",
                         (time.time(), user_id, question, route, detail))
+
+    # -- retention (issue #10) ---------------------------------------------------------------------------
+    def purge(self, keep_days: float, delivered_days: float, now: float | None = None) -> dict[str, int]:
+        """Delete what users said once it is no longer useful: the log after keep_days, replies
+        delivered more than delivered_days ago (and undelivered ones after keep_days), and closed
+        待答 questions after keep_days. Taught Q&A, open questions and contacts stay."""
+        now = now or time.time()
+        old, sent = now - keep_days * 86400, now - delivered_days * 86400
+        return {
+            "log": self.db.execute("DELETE FROM log WHERE at<?", (old,)).rowcount,
+            "outbox": self.db.execute("DELETE FROM outbox WHERE (delivered_at IS NOT NULL AND delivered_at<?) "
+                                      "OR created_at<?", (sent, old)).rowcount,
+            "pending": self.db.execute("DELETE FROM pending WHERE status!='open' AND created_at<?", (old,)).rowcount,
+        }
+
+    def forget_user(self, user_id: str) -> int:
+        """Everything stored about one person: their questions, replies waiting for them, their
+        待答 questions and the contact row. Q&A taught from their question stay (they are the owner's)."""
+        return sum(self.db.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,)).rowcount
+                   for table in ("log", "outbox", "pending", "contact"))
 
     # -- what went unanswered (issue #8) ----------------------------------------------------------------
     def misses(self, days: float, limit: int = 10) -> list[tuple[str, int]]:

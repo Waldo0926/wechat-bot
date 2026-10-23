@@ -27,6 +27,7 @@ DIGEST_WEEKDAY, DIGEST_HOUR = 0, 9          # Monday 09:00, server time (the bac
 DIGEST_CHECK_S = 1800
 NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
 NUDGE_CHECK_S = 3600
+RETENTION_CHECK_S = 3600
 
 
 def _poll_level(failures: int) -> int:
@@ -179,6 +180,26 @@ async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
             raise
         except Exception as exc:
             log.warning("pending reminder failed: %s", exc)
+
+
+# -- retention (issue #10) ---------------------------------------------------------------------------
+
+async def retention(kb: KB) -> None:
+    """Once a day, delete students' questions and replies older than WXBOT_LOG_DAYS (KB.purge)."""
+    while True:
+        await asyncio.sleep(RETENTION_CHECK_S)
+        try:
+            last = kb.kv_get("purged_at")
+            if last.isdigit() and time.time() - int(last) < 86400:
+                continue
+            kb.kv_set("purged_at", str(int(time.time())))
+            removed = kb.purge(config.LOG_DAYS, config.OUTBOX_DAYS)
+            if any(removed.values()):
+                log.info("retention: removed %s", removed)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("retention purge failed: %s", exc)
 
 
 # -- run ----------------------------------------------------------------------------------------------
@@ -361,6 +382,7 @@ async def run() -> None:
             runner = await mp.start(mp.MPServer(brain, kb, forward))
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
+        spawn(retention(kb))
         if brain.note_targets():
             spawn(weekly_digest(brain, forward))
             spawn(pending_nudge(brain, forward))
