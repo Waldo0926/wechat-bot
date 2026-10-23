@@ -379,6 +379,18 @@ class KB:
             self._invalidate()
         return True
 
+    def delete_phrase(self, qa_id: int, text: str) -> bool:
+        """Drop one phrasing. The first one stays, since import-qa uses it to recognise the pair."""
+        with self._lock:
+            ids = [r["id"] for r in self.db.execute(
+                "SELECT id FROM qa_phrase WHERE qa_id=? ORDER BY id", (qa_id,))]
+            hit = self.db.execute("SELECT id FROM qa_phrase WHERE qa_id=? AND text=?", (qa_id, text)).fetchone()
+            if not hit or hit["id"] == ids[0]:
+                return False
+            self.db.execute("DELETE FROM qa_phrase WHERE id=?", (hit["id"],))
+            self._invalidate()
+        return True
+
     def update_qa(self, qa_id: int, answer: str, url: str | None = None) -> bool:
         with self._lock:
             cur = self.db.execute("UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=? WHERE id=?",
@@ -534,19 +546,27 @@ class KB:
         return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
                 for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
 
-    def import_qa(self, items: list[dict]) -> tuple[int, int]:
+    def import_qa(self, items: list[dict], replace: bool = False) -> tuple[int, int, int]:
         """Add exported pairs. One whose first phrasing and answer are already here is not added again,
         but phrasings it is missing are added to it, so a file can grow new phrasings for pairs that are
-        live. Importing the same file twice changes nothing. Returns (pairs added, phrasings added)."""
-        known = {}
-        for r in self.db.execute("SELECT id, answer FROM qa").fetchall():
-            known.setdefault((self.phrases(r["id"])[:1] or [""])[0] + "\0" + r["answer"], r["id"])
-        added = new_phrases = 0
+        live. With replace, a pair here with the same first phrasing but another answer gets the file's
+        answer and link (it keeps its number and hits) instead of a second copy. Importing the same file
+        twice changes nothing. Returns (pairs added, phrasings added, answers replaced)."""
+        known, by_first = {}, {}
+        for r in self.db.execute("SELECT id, answer FROM qa ORDER BY id").fetchall():
+            first = (self.phrases(r["id"])[:1] or [""])[0]
+            known.setdefault(first + "\0" + r["answer"], r["id"])
+            by_first.setdefault(first, r["id"])
+        added = new_phrases = replaced = 0
         for item in items:
             phrases = [p for p in item.get("phrases") or [] if p.strip()]
             if not phrases or not item.get("answer"):
                 continue
             key = phrases[0] + "\0" + item["answer"]
+            if key not in known and replace and phrases[0] in by_first:
+                self.update_qa(by_first[phrases[0]], item["answer"], item.get("url"))
+                known[key] = by_first[phrases[0]]
+                replaced += 1
             if key in known:
                 have = set(self.phrases(known[key]))
                 for p in phrases[1:]:
@@ -559,4 +579,4 @@ class KB:
                 self.add_phrase(qa_id, p)
             known[key] = qa_id
             added += 1
-        return added, new_phrases
+        return added, new_phrases, replaced

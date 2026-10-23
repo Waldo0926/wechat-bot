@@ -58,6 +58,26 @@ def run(server, coro_fn):
     return asyncio.run(go())
 
 
+def test_health_says_when_the_owner_cannot_be_reached(env):
+    kb, brain, server, _ = env
+
+    async def get(c):
+        r = await c.get("/health")
+        return r.status, await r.json()
+    assert run(server, get) == (200, {"ok": True, "last_poll_age_s": None, "session_expired": None, "pending": 0})
+    kb.kv_set("last_poll", str(int(__import__("time").time()) - 60))
+    kb.add_pending("mp:openid1", "食堂几点开")
+    status, body = run(server, get)
+    assert status == 200 and 60 <= body["last_poll_age_s"] <= 65 and body["pending"] == 1
+    kb.kv_set("last_poll", str(int(__import__("time").time()) - 3600))           # the poll loop is stuck
+    assert run(server, get)[0] == 503
+    kb.kv_set("last_poll", str(int(__import__("time").time())))
+    kb.kv_set("session_expired", "2026-10-23 10:00:00")                            # the owner must re-scan
+    status, body = run(server, get)
+    assert status == 503 and body["session_expired"] == "2026-10-23 10:00:00"
+    assert "openid" not in str(body) and "食堂" not in str(body)
+
+
 def test_url_verification(env):
     _, _, server, _ = env
 

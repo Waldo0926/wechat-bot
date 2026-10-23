@@ -26,6 +26,7 @@ For each message the bot tries, in order:
 2. **[Monash Hub](https://monashhub.secureview.tech)** (the sister project, `POST /api/v1/ask?locale=zh`):
    Handbook facts for a unit code (assessment, prerequisites, offerings, workload, and a summary with learning
    outcomes), curated official FAQs and official pages. Rendered with the website's own Chinese vocabulary.
+   Related posts from the Hub's community go under the answer, labelled as student experience.
 3. **马莫百科 articles**: title + digest + body of the account's posts, answered with the post link. Common words
    students type are mapped to the articles' own (Moodle → 学习平台, Allocate → 课表系统, 学费 → 缴费).
 
@@ -64,6 +65,10 @@ field, or an article link. Do not add an LLM to the answering path without the o
   the Handbook link is given instead, and machine translations are labelled as such.
 - "FIT2102学什么" → summary, learning outcomes, assessment, offerings, prerequisites, links (≤ 1500 bytes).
 - Falls back to the latest Handbook year that lists a unit when the default year dropped it (FIT2004 is not in 2027).
+- "FIT2102 2026" (or 2026版, 今年, 明年) asks for that Handbook year; every unit answer says which other years exist
+  and how to ask for one. `WXBOT_HUB_YEAR` pins the default year while students still sit this year's units.
+- Solved community posts from Monash Hub are offered under an answer (at most two, marked as student experience,
+  not official); when nothing official matches but posts do, they are the reply instead of a forward to the owner.
 - First message from a new follower gets the **关注语** (welcome) followed by the answer, in one reply.
 - Owner console in WeChat: teach, edit, answer, rank, inspect (see below).
 - Matching is keyword-based, so the owner can see what it missed: `未命中` lists the week's unanswered and near-miss
@@ -71,7 +76,8 @@ field, or an article link. Do not add an LLM to the answering path without the o
   use interchangeably (签证 / visa / EMGS) count as one. `tests/test_qa_files.py` is the labelled set the thresholds are
   tuned against.
 - Problems are reported to the owner's ClawBot chat (rate-limited per kind), or through MonashGuide when ClawBot is
-  down, so nobody has to watch logs.
+  down, so nobody has to watch logs. Questions waiting over a day are brought up once a day, and `GET /health`
+  (503 when the owner cannot be reached) is there for an outside uptime check.
 - Nightly backup of the knowledge base, and an export of the taught answers that leaves out user data.
 
 ### Owner commands (sent to the ClawBot chat, or to MonashGuide from the owner's WeChat)
@@ -80,6 +86,7 @@ field, or an article link. Do not add an LLM to the answering path without the o
 |---|---|
 | `教 问题 \| 答案 [\| 链接]` | add a Q&A |
 | `也问 编号 另一种问法` | add a phrasing to a Q&A |
+| `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |
 | `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |
@@ -124,6 +131,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 |---|---|---|
 | `WXBOT_HOME` | repo root | where `data/` lives |
 | `WXBOT_HUB_API` | `http://127.0.0.1:8100/api/v1` | Monash Hub API base |
+| `WXBOT_HUB_YEAR` | none (the Hub's default) | Handbook year to answer from; a year typed in the question wins |
 | `WXBOT_MP_TOKEN` | none | token typed into the 公众号 backend; the `/mp` server is off without it |
 | `WXBOT_MP_PORT` | `8102` | local port of the `/mp` server |
 | `WXBOT_OWNER_NAME` | `Waldo` | name used in "转给 …" replies |
