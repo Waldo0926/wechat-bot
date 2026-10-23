@@ -1,0 +1,184 @@
+https://www.monash.edu.my/lets-begin/enrolment/enrolment
+
+(The page set itself to the international-student view: https://www.monash.edu.my/lets-begin/enrolment/enrolment?student=international . Only the "Enrol" content is kept; the Let's Begin topic menu is listed at the end.)
+
+# Enrol
+
+Steps:
+1. Step 1: Create your Monash IT Account
+2. Step 2: Plan your course
+3. Step 3: Register your details and enrol in units
+4. Step 4: Apply for your M-Pass
+5. Step 5: What's next?
+
+Congratulations and selamat datang to Monash University Malaysia!
+Now that you have accepted your offer, it's time to prepare for unit enrolment.
+
+## Step 1: Create your Monash IT Account
+
+| Step 1.1 | Register and activate your account here (https://account-registration.monash.edu/). Please use UPPERCASE when creating your Monash IT Account. (More info: https://www.monash.edu.my/its/our-services/students/students-support#Monash_IT_Account-3) |
+| Step 1.2 | A verification email will be sent to your nominated personal email address for password setup. Please click here (https://monash.edu/esolutions/accounts-passwords/strong-passwords) for information on how to choose a strong Password. |
+| Step 1.3 | You will need to enable Multi-Factor Authentication (MFA) on your smartphone. Click here (https://www.monash.edu/esolutions/accounts-passwords/multi-factor-authentication) to find out more. |
+| Step 1.4 | Do you tend to forget your password? Sign up for the Self Service Password Reset service here (https://ims.monash.edu/). |
+
+### Are you facing problems?
+
+Contact the ITS Service Desk at +603-5514 6200 or email servicedesk.my@monash.edu.
+
+## Step 2: Plan your course
+
+Before enrolling in units, you should:
+
+- Understand your course structure: All courses have specific requirements and compulsory units (core units). Some courses have units you can choose (elective units).
+- Check which units are available: Some units cannot be taken before other units (prerequisites), or at the same time (corequisites)
+
+### Select your school (course information per school)
+
+- Arts and Social Sciences: school website (https://www.monash.edu.my/sass/current/undergraduate/commencing); elective units: unit offering list (https://docs.google.com/document/d/1oB-jGwd-NaxVa_8fboK8fnkQ2Ip-x_PfxuXTjdZ7Xe4/edit?tab=t.0)
+- Business: school website (https://www.monash.edu.my/business/current) has information about your course structure, including course maps to help you select your units (https://www.monash.edu.my/business/current/undergraduate-students/your-first-semester); course map (https://www.monash.edu.my/business/current/undergraduate-students/course-map-planning-guide)
+- Engineering: school website (https://www.monash.edu.my/engineering); course map (https://www.monash.edu.my/engineering/engineering-at-monash/undergraduates/Commencing-Undergraduate)
+- Information Technology: school website (https://www.monash.edu.my/it); What to enrol in? Consult the Enrolment Guidelines (https://www.monash.edu.my/it/home/commencing-students) to determine what units to enrol in.
+- Medicine and Health Sciences: school website (https://www.monash.edu.my/jcsmhs); Human Nutrition (https://www.monash.edu.my/jcsmhs/current-students/bachelor-of-human-nutrition); Health Sciences (Hons) (https://www.monash.edu.my/jcsmhs/study-with-us/current-students/bachelor-of-health-sciences); Master of Biotechnology (https://www.monash.edu.my/jcsmhs/current-students/biotechnology)
+- Psychology: school website (https://www.monash.edu.my/jcsmhs/current-students/psychology/info-for-commencing-students)
+- Science: school website (https://www.monash.edu.my/science/commencing-new-students-for-semester-2,-2020); elective units: Bachelor of Science (https://www.monash.edu.my/science/commencing-new-students/bachelor-of-science), Bachelor of Food Science and Technology (https://www.monash.edu.my/science/commencing-new-students/bachelor-of-food-science-and-technology), Bachelor of Medical Bioscience (https://www.monash.edu.my/science/commencing-new-students/bachelor-of-medical-bioscience), Bachelor of Applied Data Science (https://www.monash.edu.my/science/commencing-new-students/bachelor-of-applied-data-science)
+- Pathways & Immersion: school website (https://www.monash.edu.my/spi). Diploma of Higher Education Studies - What do I need to enrol? Refer to your course map (received via email). Diploma of Business - What do I need to enrol? Refer to your course map (received via email).
+- Monash English: The Education Management Office of the School of Pathways and Immersion will enrol you in all required Monash English units.
+
+Still need help? Contact the Monash Connect team (https://www.monash.edu.my/student-services/connect/_nocache) for additional support.
+
+Before enrolment, please ensure you have read through and completed the instructions in the offer letter, including activating the IT account.
+
+Note: For international students, please make sure you have passed your passport and medical screening slip to the International Student Pass (ISP) office as soon as possible to avoid any disruptions.
+
+### General Studies
+
+In line with the Ministry of Higher Education's directive, all undergraduate students commencing Semester 2, 2026 onwards are required to complete the prescribed General Studies units as part of their programme requirements. The following General Studies units must be completed to fulfill the General Studies requirements for graduation.
+
+#### Domestic Students
+
+General studies for all courses (except Diploma of Business)
+
+- MPU3192 Falsafah dan Cabaran Semasa
+- MPU3182 Aspirasi Negara Bangsa
+- MPU3312 Integrity and Anti-Corruption
+- MPU3222 Professional English
+- MPU3322 Development and Current Issues in Malaysia
+- MPU3412 Sustainability in Practice
+- *MPU3212 Bahasa Kebangsaan A (this unit is only applicable for students who did not obtain a Credit in SPM Bahasa Melayu paper/not an SPM holder)
+
+*If you have scored a minimum credit "C" for your SPM Bahasa Melayu you can obtain an exemption. For more information, please visit the General Studies website (https://www.monash.edu.my/spi/general-studies).
+
+All General Studies units are only offered in Semester 1 and Semester 2 of the academic teaching calendar and it is not offered in the October teaching calendar.
+
+Note: New Bachelor's Degree and Honours students are currently unable to enrol in General Studies units in the Web Enrolment System (WES) (https://my.monash.edu.au/wes/). Students will be notified in due course once enrolment becomes available. This arrangement does not affect students enrolled in the Diploma of Business programme.
+
+For the Diploma of Business, you will need to complete the following units:
+
+- MPU2183 Appreciation of Ethics and Civilizations
+- MPU2313 Integrity and Anti-Corruption
+- *MPU2212 National Language A (this unit is only applicable for students who did not obtain a Credit in SPM Bahasa Melayu paper/not an SPM holder)
+- MPU2412 Sustainability in Practice
+
+*If you have scored a minimum credit "C" for your SPM Bahasa Melayu you can obtain an exemption. For more information, please visit the General Studies website (https://www.monash.edu.my/spi/general-studies).
+
+Note: Not all General Studies units for Diploma of Business are available in Semester 1 and 2 of the academic teaching calendar and it is not offered in the October teaching calendar. Please refer to your Course Map that you will receive via email.
+
+Still need help? Contact the Monash Malaysia Connect team (https://www.monash.edu.my/student-services/connect/_nocache) for additional support.
+
+## Step 3: Register your details and enrol in units
+
+Monash University's Web Enrolment System (WES) is your single point of access to information, services, and resources. You may use WES to:
+
+- update your personal details
+- enrol, re-enrol and manage your enrolment
+- access exam timetables and results
+
+### Step 3.1: Register your details
+
+Using your Monash account, log into WES to complete these modules in the enrolment summary table.
+
+To get to the enrolment summary table, follow these step:
+
+1. Access WES
+2. Click on Current Students
+3. Go into Enrolment/Re-Enrolment
+4. Choose your primary course
+5. Complete the following in the Enrolment Summary table:
+   - Update your: Postal Address (where you are currently staying for the duration of your studies); Home Address (your home country or hometown); Emergency Contact Details; Mailing Name Format
+   - Complete the Monash Compulsory Modules (https://www.monash.edu.my/lets-begin/weeks-1-3/compulsory-unit-modules-academic-integrity-and-respect-at-monash)
+   - Fill out the Enrolment Questionnaire. You will receive a 10-digit transaction number after completion.
+   - Area of Study.
+
+### Step 3.2: Enrol in units
+
+To enrol in your units, choose Unit enrolment in WES.
+
+- You can enrol online before orientation unless your offer letter advises otherwise. You'll need to enrol before the deadline. You may add and discontinue units (https://www.monash.edu/enrolments/change/add-or-discontinue-units) if needed.
+- Enrol according to your course map and make sure you click SUBMIT ENROLMENT before closing the page.
+- Don't worry if you're not sure you have all the units right, you can still change units (https://www.monash.edu/students/admin/enrolments/change/add-or-discontinue-units), you have until the Friday before course start date in your offer letter.
+
+### Step 3.3: Enrol for General Studies
+
+If you have enrolled or exempted from the General Studies unit, the below prompt will appear when an attempt to enrol the unit is made.
+
+"This unit is already listed in your enrollment form or has already been completed and therefore cannot be selected more than once. Please submit your enrollment form or select another unit, or contact your faculty for further advice"
+
+Note: All General Studies units are only offered in Semester 1 and Semester 2 of the academic teaching calendar.
+
+LOG IN TO REGISTER AND ENROL: https://my.monash.edu.au/wes/
+
+### Am I enrolled?
+
+You are enrolled when you see:
+
+- the status ENROLLED beside your units
+- Submission successful in red
+
+You'll also receive a confirmation email in your Monash email.
+
+## Step 4: Apply for your M-Pass
+
+Now that you have enrolled, you can apply for the M-Pass, your student ID card.
+
+Login here (https://forms.gle/j9bPoGNVBykxHRx26) with your Monash IT Account to apply for your M-Pass. (Please ensure you log out of all your personal email accounts to access the M-Pass application form).
+
+You will be notified by email once the card is ready for collection. All forms submitted after 2pm will only be processed on the next working day.
+
+For more assistance, please submit your enquiry via Ask MoVA (https://www.monash.edu.my/student-services/connect?chatbot=open).
+
+## Step 5: What's next?
+
+### Things to do before teaching starts
+
+Some faculties require you to complete some tasks before teaching start. Please follow the instructions that apply to your course.
+
+#### Courses with maths and/or science prerequisites
+
+Assumed Knowledge Skills Analysis: https://www.monash.edu/student-academic-success/programs/assumed-knowledge
+
+After you've enrolled in units, here are your next steps. You will need to be fully enrolled to complete these tasks:
+
+- Organise your timetable
+- Complete your compulsory module
+- Update your postal address, home address and emergency contact in WES
+- Attend orientation
+
+---
+Let's Begin topic pages (not fetched):
+- Accept your offer: https://www.monash.edu.my/lets-begin/accept-your-offer/accept-an-offer
+- Visa application: https://www.monash.edu.my/lets-begin/accept-your-offer/visa-application
+- Before Orientation: https://www.monash.edu.my/lets-begin/prepare-to-arrive/before-you-arrive
+- Student Arrival Pickup: https://www.monash.edu.my/lets-begin/prepare-to-arrive/airport-pick-up
+- Where to stay: https://www.monash.edu.my/lets-begin/prepare-to-arrive/where-to-stay
+- Pre-arrival checklist: https://www.monash.edu.my/lets-begin/prepare-to-arrive/pre-departure-checklist
+- General studies: https://www.monash.edu.my/lets-begin/prepare-to-arrive/general-studies
+- Student Pass / Medical Insurance: https://www.monash.edu.my/lets-begin/prepare-to-arrive/student-pass-endorsement
+- Enrolling at Monash for the first time: https://www.monash.edu.my/lets-begin/enrolment/enrolling-at-monash-for-the-first-time
+- Getting around Sunway: https://www.monash.edu.my/lets-begin/about-uni-life/getting-around-sunway
+- Online systems and apps: https://www.monash.edu.my/lets-begin/about-uni-life/online-systems-and-apps
+- Money matters: https://www.monash.edu.my/lets-begin/about-uni-life/money-matters
+- Timetable: https://www.monash.edu.my/lets-begin/orientation/timetable
+- Want to make unit changes?: https://www.monash.edu.my/lets-begin/weeks-1-3/want-to-make-unit-changes
+- Adjust your timetable: https://www.monash.edu.my/lets-begin/weeks-1-3/adjust-your-timetable
+- Important dates: https://www.monash.edu.my/lets-begin/week-4/important-dates
+- Still have a unit you want to drop?: https://www.monash.edu.my/lets-begin/week-4/still-have-a-unit-you-want-to-drop
