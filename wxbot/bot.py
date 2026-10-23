@@ -23,6 +23,8 @@ log = logging.getLogger("wxbot")
 MAX_FAILURES, RETRY_DELAY, BACKOFF_DELAY = 3, 2, 30
 DEDUP_TTL = 300
 TEXT_DEDUP_TTL = 15
+DIGEST_WEEKDAY, DIGEST_HOUR = 0, 9          # Monday 09:00, server time (the backup timer also uses server time)
+DIGEST_CHECK_S = 1800
 NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
 NUDGE_CHECK_S = 3600
 
@@ -115,6 +117,34 @@ async def login(png: Path, timeout_s: int = 480) -> None:
                 return
             await asyncio.sleep(1)
         raise SystemExit("登录超时")
+
+
+# -- the weekly digest (issue #8) ---------------------------------------------------------------------
+
+def digest_due(now: float, last_sent: str) -> bool:
+    """Monday from 09:00 on, once a week: the last one went out more than six days ago (or never)."""
+    t = time.localtime(now)
+    if t.tm_wday != DIGEST_WEEKDAY or t.tm_hour < DIGEST_HOUR:
+        return False
+    return not last_sent.isdigit() or now - int(last_sent) > 6 * 86400
+
+
+async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """Once a week, the questions the bot could not answer go to the owner, so phrasings and synonyms
+    get added without anyone reading the log. Nothing is sent for a week with no misses."""
+    while True:
+        await asyncio.sleep(DIGEST_CHECK_S)
+        try:
+            if not digest_due(time.time(), brain.kb.kv_get("digest_sent")):
+                continue
+            brain.kb.kv_set("digest_sent", str(int(time.time())))
+            text = brain.near_misses(7)
+            if text:
+                await deliver([Out(a, "📊 本周小结\n" + text) for a in brain.note_targets()])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("weekly digest failed: %s", exc)
 
 
 # -- waiting questions (issue #3) ----------------------------------------------------------------------
@@ -332,6 +362,7 @@ async def run() -> None:
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
         if brain.note_targets():
+            spawn(weekly_digest(brain, forward))
             spawn(pending_nudge(brain, forward))
         try:
             if ilink_bot:

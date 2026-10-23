@@ -6,6 +6,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **See what the matching missed** (issue #8). `未命中 [天数]` lists the questions nobody could answer in the last
+  days, most asked first, each with the Q&A it almost hit (score from `WXBOT_QA_NEAR`, 0.3) and the `也问` to send,
+  or "现在能答了" once it is taught; then the questions answered with "你问的是不是…". The same report arrives as
+  "📊 本周小结" every Monday from 09:00 server time, only for a week that had misses.
+  / 看得到没答上的问题（issue #8）：`未命中 [天数]` 列出近几天没人答上的问题，按次数排，每条附差一点命中的问答（分数从 `WXBOT_QA_NEAR`，0.3 起算）和可以直接发的 `也问`，教过了就显示"现在能答了"；后面是回了"你问的是不是…"的问题。每周一 09:00（服务器时间）以后同样的内容自动发一份"📊 本周小结"，那周没有未命中就不发。
+- **Synonyms** (issue #8). `同义词 签证=visa=EMGS` makes the words one word for matching taught answers, so a Q&A
+  phrased with 签证 is found by a question that says visa; the words are replaced in the text before tokenising, so
+  Chinese words jieba cuts differently (学生卡) work too. `同义词` lists the groups, `同义词 删 visa` removes a word;
+  stored in the database, picked up by the running bot at once. No model anywhere.
+  / 同义词（issue #8）：`同义词 签证=visa=EMGS` 把这些词算成一个词，教过的问答写的是签证，同学问 visa 也能命中；替换发生在分词之前，所以 jieba 切法不同的中文词（学生卡）也能用。`同义词` 查看，`同义词 删 visa` 移除一个词；存在数据库里，运行中的机器人马上生效。依然不用模型。
 - **A daily reminder for questions nobody answered** (issue #3). While any 待答 question has waited over 24 hours the
   owner gets "⏰ 有 N 个问题等了超过一天还没回复" once a day, oldest first, on the usual channels (ClawBot, or MonashGuide
   when ClawBot is down). A missed or undelivered 待答 note no longer means a student waits for weeks.

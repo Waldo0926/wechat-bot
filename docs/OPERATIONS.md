@@ -134,6 +134,12 @@ All from the owner's ClawBot chat (list: `管理`). Typical flow: a "❓ 待答 
 message and the pair is stored as a new Q&A; add other ways to ask it with `也问 <id> <phrasing>`. `试 <question>` shows what
 a stranger would get and which route produced it.
 
+Once a week (Monday from 09:00 server time) the owner gets "📊 本周小结": the questions nobody answered, each with the
+Q&A it almost hit and the `也问` to send, and the questions answered with "你问的是不是…". `未命中 [days]` shows the same
+at any time. When students use another word for a taught topic (visa for 签证), `同义词 签证=visa=EMGS` makes them one
+word for matching; `同义词` lists the groups and `同义词 删 visa` removes a word. The thresholds (`WXBOT_QA_STRONG`,
+`WXBOT_QA_WEAK`, `WXBOT_QA_NEAR`) are checked against the labelled questions in `tests/test_qa_files.py`.
+
 From the server (e.g. before the owner chat is logged in again). Run them from `/opt/wechat-bot`: `wxbot` is not
 installed into the venv, so Python only finds it in that folder ("No module named wxbot" otherwise).
 
