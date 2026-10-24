@@ -13,6 +13,7 @@ So the model does not write: it quotes. What is sent:
   Quoting "你必须在到期前四个月提交续签申请；并且" without the "如果你没有满足上述任何一项要求：" above it
   told everyone the wrong deadline;
 - a page of the Australian campuses only when no Malaysia page is quoted, and marked as such;
+- not a table row (its header is not shown) nor a sentence naming a past year;
 - under them the pages they come from with links, and a line saying they are excerpts.
 When the model says the passages do not answer, or no quote survives, the question goes to the owner.
 """
@@ -76,6 +77,7 @@ _LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|�
 # A sentence that ends like this goes on in what is not shown.
 _LEANS_ON = re.compile(r"(?:[:：，,、；;]|并且|而且|或者|以及|或|和|及)$")
 _AUSTRALIA = re.compile(r"澳洲|澳大利亚|在澳|australia", re.I)
+_YEAR = re.compile(r"(?<!\d)(20\d\d)(?!\d)")
 
 
 @dataclass
@@ -202,6 +204,12 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
         return whole, "list item"
     if _AUSTRALIA.search(bare):
         return whole, "australia"
+    # A table row without its header row ("10 月入学 | OCT-MY-01 | 2025年1月6日 | …") cannot be read right.
+    if " | " in bare:
+        return whole, "table row"
+    # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now.
+    if any(int(y) < time.localtime().tm_year for y in _YEAR.findall(bare)):
+        return whole, "past year"
     return bare, ""
 
 

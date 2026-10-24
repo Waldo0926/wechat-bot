@@ -6,6 +6,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **The RAG answer no longer quotes table rows or past years.** Asked "期末考试什么时候" on 2026-10-24, it sent
+  "10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日 | …": verbatim, but one intake's row from last year with no header.
+  A quote with " | " or a year before this one is now left out like other quotes that need their context.
+  / RAG 不再摘表格行和往年的句子：2026-10-24 问“期末考试什么时候”，它摘了“10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日 | …”，字是原文，但只是去年某一批入学的一行，也没有表头。带“ | ”或年份早于今年的句子，现在和其他离开上下文会看错的句子一样不发。
 - **Taught answer for deferring a final exam.** The Hub FAQ the RAG answer quoted said deferring a final exam has no
   form of its own; the official defer page links a separate one (forms.monash.edu/deferred-and-rescheduled-assessments).
   The new Q&A is written from that page, its form and the Monash Malaysia exams FAQ. Its phrasings avoid "期末考试",

@@ -2,6 +2,7 @@
 is never called for real, and the ways it can go wrong are covered (slow, failing, quoting nothing, quoting
 what the passages do not say)."""
 import asyncio
+import time
 
 import aiohttp
 import pytest
@@ -96,6 +97,17 @@ def test_taught_answers_and_the_faq_are_not_mixed_with_guide_pages():
     text, why = ground("[1] 45 到 49 分自动有补考，不用申请也不能申请\n[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])
     assert why == "ok cut 1" and "必须选择" not in text
     assert ground("[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])[1] == "ok"
+
+
+def test_a_table_row_or_a_past_year_is_not_sent(monkeypatch):
+    finals = hit(1, "hub_guide", "https://www.monash.edu/students/admin/assessments/dates-timetables/finals", "期末考核日期",
+                 "期末考核日期\n10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日 | 2025年2月3日至14日\n"
+                 "期末考核期一般在每学期末。\n自 2022 年起改为线上考试。\n2027 年起考试周提前一周。")
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 10, 24, 0, 0, 0, 5, 297, 0)))
+    assert ground("[1] 10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日", [finals]) == (None, "fragment")
+    assert ground("[1] 自 2022 年起改为线上考试", [finals]) == (None, "fragment")
+    assert ground("[1] 2027 年起考试周提前一周", [finals])[1] == "ok"
+    assert ground("[1] 期末考核期一般在每学期末", [finals])[1] == "ok"
 
 
 def test_an_article_sentence_stops_at_a_checklist_mark_or_a_section_number():
