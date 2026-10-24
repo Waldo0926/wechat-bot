@@ -78,6 +78,9 @@ _LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|�
 _LEANS_ON = re.compile(r"(?:[:：，,、；;]|并且|而且|或者|以及|或|和|及)$")
 _AUSTRALIA = re.compile(r"澳洲|澳大利亚|在澳|australia", re.I)
 _YEAR = re.compile(r"(?<!\d)(20\d\d)(?!\d)")
+# Services Monash has switched off: Ask Mira became MoVA and Monash Connect in October 2026, but old
+# articles and some official pages still send students there.
+_RETIRED = re.compile(r"ask\s*\.?\s*mira", re.I)
 
 
 @dataclass
@@ -210,6 +213,8 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
     # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now.
     if any(int(y) < time.localtime().tm_year for y in _YEAR.findall(bare)):
         return whole, "past year"
+    if _RETIRED.search(bare):
+        return whole, "retired service"
     return bare, ""
 
 

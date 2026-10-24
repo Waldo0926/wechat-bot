@@ -6,6 +6,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **Ask Mira is gone: answers point to MoVA and Monash Connect.** Monash switched Ask Mira off in October 2026. Online
+  help is now MoVA (https://www.monash.edu.my/student-services/connect?chatbot=open), and the Student Hub became
+  Monash Connect (Building 3, Level 1; Mon–Thu 9am–5pm, Fri 9am–1pm, from Monash's email). The enrolment, timetable,
+  attendance, websites, arrival and Monash Connect answers say so, and a new Q&A answers "AskMira用不了 / MoVA是什么".
+  The RAG answer no longer quotes a sentence that sends students to Ask Mira, since old articles and some official
+  pages still do.
+  / Ask Mira 停用，答案改成 MoVA 和 Monash Connect：Monash 2026 年 10 月停用了 Ask Mira，线上咨询改用 MoVA，Student Hub 改名 Monash Connect（3 号楼 1 层；周一到周四 9:00–17:00，周五 9:00–13:00，按学校邮件）。选课、排课、出勤、常用网站、报到和 Monash Connect 几条答案都改了，新增“AskMira用不了 / MoVA是什么”问答。旧推文和部分官网页面还写着 Ask Mira，RAG 不再摘这类句子。线上要 `import-qa --replace`。
 - **Taught answers for questions the bot could not answer, and no direct answer when two are as close.** From the
   live log: a WES submission where only some units went through, a make-up class that clashes, public holidays, minor
   and elective, printing, Monash Connect in person, MDAC, opening a bank account, the 2027 Handbook, when and where final

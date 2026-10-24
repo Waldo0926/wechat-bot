@@ -13,7 +13,7 @@
    "WES怎么提交",
    "WES提交选课"
   ],
-  "answer": "选课用 WES：https://my.monash.edu/wes/student_services\n1. 选 current students 登录。专业课从第 2 个入口进，从第 1 个入口选通常提交不了。\n2. Unit Enrolment → To Add units click here，输入课程代码（比如 FIT1055）搜索，勾选后 Add selected unit(s) to enrollment form，选学期和校区 Malaysia，点 accept。\n3. 一般要先选满一整年（两个学期各 4 门）才能提交，最后点页面底部 SUBMIT。成功后学生邮箱会收到确认邮件。\n提交不了一般是先修课不满足，去 Handbook 看这门课的要求：https://handbook.monash.edu/\n新生要先交护照，大约 1 个工作日后才有 WES 权限。第 2 周周五 WES 关闭，之后要改课找学院 EMO（Student Hub 或 Ask Mira）。\n通识课 MPU 按入学学期和本地/国际生不同（26S2 起国际生是 MPU3143、MPU3172、MPU3222、MPU3312、MPU3322、MPU3412），具体问“MPU课程要修哪些”。毕业前过 50 分就行，不算 WAM 和 GPA。",
+  "answer": "选课用 WES：https://my.monash.edu/wes/student_services\n1. 选 current students 登录。专业课从第 2 个入口进，从第 1 个入口选通常提交不了。\n2. Unit Enrolment → To Add units click here，输入课程代码（比如 FIT1055）搜索，勾选后 Add selected unit(s) to enrollment form，选学期和校区 Malaysia，点 accept。\n3. 一般要先选满一整年（两个学期各 4 门）才能提交，最后点页面底部 SUBMIT。成功后学生邮箱会收到确认邮件。\n提交不了一般是先修课不满足，去 Handbook 看这门课的要求：https://handbook.monash.edu/\n新生要先交护照，大约 1 个工作日后才有 WES 权限。第 2 周周五 WES 关闭，之后要改课找学院 EMO（线下去 Monash Connect，或线上问 MoVA：https://www.monash.edu.my/student-services/connect?chatbot=open）。\n通识课 MPU 按入学学期和本地/国际生不同（26S2 起国际生是 MPU3143、MPU3172、MPU3222、MPU3312、MPU3322、MPU3412），具体问“MPU课程要修哪些”。毕业前过 50 分就行，不算 WAM 和 GPA。",
   "url": "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw"
  },
  {
@@ -40,7 +40,7 @@
    "入境要带什么材料",
    "刚到马来西亚要做什么"
   ],
-  "answer": "新生按这个顺序走：机场入境 → 到校报到 → 缴费 → WES 选课 → Allocate 排课。\n入境：带护照、eVAL、eVisa、MDAC、Offer、Approval Letter，建议走人工通道并确认盖了入境章。走自助通道的话，之后去 ISP 交资料时要主动说明；没有 MDAC 可以拍护照上的入境章代替。\n到校：正门要出示 Offer。左边是 Student Hub（有问题都可以来问）和 Lepak Place（体检集合点，进门右边领体检材料，提前到，有志愿者带去包车）。右边是 Building 2，一楼交护照和线下缴费。材料没带齐没法报到，排队前先检查。",
+  "answer": "新生按这个顺序走：机场入境 → 到校报到 → 缴费 → WES 选课 → Allocate 排课。\n入境：带护照、eVAL、eVisa、MDAC、Offer、Approval Letter，建议走人工通道并确认盖了入境章。走自助通道的话，之后去 ISP 交资料时要主动说明；没有 MDAC 可以拍护照上的入境章代替。\n到校：正门要出示 Offer。左边是 Monash Connect（原来的 Student Hub，有问题都可以来问）和 Lepak Place（体检集合点，进门右边领体检材料，提前到，有志愿者带去包车）。右边是 Building 2，一楼交护照和线下缴费。材料没带齐没法报到，排队前先检查。",
   "url": "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw"
  },
  {
@@ -54,7 +54,7 @@
    "tutorial满了",
    "怎么换上课时间"
   ],
-  "answer": "选上课时间用 Allocate：https://my-timetable.monash.edu\nWES 选完课大约 2 小时后数据会同步过来，选当前学年的 Student 入口。新生只选本学期的时间，下学期开学前再选。\n先选还有空位的时段保底；想要的时段满了可以点小红心候补，有空位系统会自动帮你换并发邮件。\n显示 Full 或 Clash：找学院 Educational Management Office（EMO），任课老师没有权限加人。第 1 周去 School Helpdesk，之后线下 Student Hub 或线上 Ask Mira（https://askmira.monash.edu.my）提交工单。\n课程时间、地点、老师可以在这里查：https://classtimetable.monash.edu/SMA2026\n课堂考试按系统上的时间参加。",
+  "answer": "选上课时间用 Allocate：https://my-timetable.monash.edu\nWES 选完课大约 2 小时后数据会同步过来，选当前学年的 Student 入口。新生只选本学期的时间，下学期开学前再选。\n先选还有空位的时段保底；想要的时段满了可以点小红心候补，有空位系统会自动帮你换并发邮件。\n显示 Full 或 Clash：找学院 Educational Management Office（EMO），任课老师没有权限加人。第 1 周去 School Helpdesk，之后线下去 Monash Connect，或线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）。\n课程时间、地点、老师可以在这里查：https://classtimetable.monash.edu/SMA2026\n课堂考试按系统上的时间参加。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -102,7 +102,7 @@
    "出勤率",
    "怎么签到"
   ],
-  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n国际学生出勤率要到 80% 才能续签，而且看的是整个学习期间。\n漏填了：去 Ask Mira（https://askmira.monash.edu.my）提交工单，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
+  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n国际学生出勤率要到 80% 才能续签，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -169,7 +169,7 @@
    "SORS是什么",
    "SORS怎么用"
   ],
-  "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://my-timetable.monash.edu\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nAsk Mira 工单：https://askmira.monash.edu.my\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
+  "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://my-timetable.monash.edu\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nMoVA 在线咨询（Ask Mira 已停用）：https://www.monash.edu.my/student-services/connect?chatbot=open\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -523,7 +523,7 @@
    "选课提交了没成功",
    "WES显示没选上"
   ],
-  "answer": "WES 选课提交后只显示一部分课选上了、有的课没成功，或者课满了选不上，到 Monash Connect 求助：https://www.monash.edu.my/student-services/connect",
+  "answer": "WES 选课提交后只显示一部分课选上了、有的课没成功，或者课满了选不上，到 Monash Connect 求助，也可以线上问 MoVA：https://www.monash.edu.my/student-services/connect?chatbot=open\nMonash Connect 在 3 号楼 1 层（Building 3, Level 1），开放时间：周一到周四 9:00–17:00，周五 9:00–13:00。",
   "url": "https://www.monash.edu.my/student-services/connect"
  },
  {
@@ -597,9 +597,12 @@
    "Monash Connect在哪",
    "去Monash Connect要干嘛",
    "Monash Connect取号",
-   "去哪里线下问问题"
+   "去哪里线下问问题",
+   "Monash Connect开放时间",
+   "Monash Connect几点下班",
+   "Student Hub在哪"
   ],
-  "answer": "去 Monash Connect 面对面咨询：进门后先取号，按自己要办的事选择类别，然后等叫号。不清楚选哪个，直接问里面的工作人员。\nMonash Connect：https://www.monash.edu.my/student-services/connect",
+  "answer": "去 Monash Connect 面对面咨询：进门后先取号，按自己要办的事选择类别，然后等叫号。不清楚选哪个，直接问里面的工作人员。\nMonash Connect 在 3 号楼 1 层（Building 3, Level 1），开放时间：周一到周四 9:00–17:00，周五 9:00–13:00。\n不想跑一趟的话，可以线上问 MoVA（Monash 的 24 小时在线助手）：https://www.monash.edu.my/student-services/connect?chatbot=open",
   "url": "https://www.monash.edu.my/student-services/connect"
  },
  {
@@ -666,5 +669,23 @@
    "孩子签证过期了"
   ],
   "answer": "学生签证过期涉及个人情况，case by case，请直接到 ISP 柜台咨询确认。"
+ },
+ {
+  "phrases": [
+   "AskMira用不了",
+   "Ask Mira怎么用",
+   "askmira",
+   "Ask Mira",
+   "MoVA是什么",
+   "MoVA怎么用",
+   "怎么在线咨询学校",
+   "线上咨询",
+   "在线提交工单",
+   "AskMira打不开",
+   "Ask Mira停用了吗",
+   "找学校客服"
+  ],
+  "answer": "Ask Mira 已经停用，现在线上咨询用 MoVA（Monash Virtual Assistant，24 小时在线助手）：https://www.monash.edu.my/student-services/connect?chatbot=open\nMoVA 答不了的，Monash Connect 团队会在工作时间回复。之前在 Ask Mira 提交过的问题不用重新提交，团队照样会回复。\n也可以线下去 Monash Connect：Monash Connect 在 3 号楼 1 层（Building 3, Level 1），开放时间：周一到周四 9:00–17:00，周五 9:00–13:00。",
+  "url": "https://www.monash.edu.my/student-services/connect"
  }
 ]
