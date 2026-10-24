@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **Taught answers for being ill with work due, and more ways to ask about resits.** A new Q&A in
+  `qa/mamo-topics.json` covers short extensions and special consideration from the official extensions page, its
+  documents page and the application form (one form for both; apply by 11.55pm on the due date). The resit Q&A gets
+  phrasings such as "挂了一门有补考吗", which the RAG answer could not quote safely, so it went to the owner.
+  / 新增“生病交不了作业”的问答：按官网延期页、证明材料页和申请表写短期延期和特殊考虑（两种用同一个表格，截止当天 23:55 前申请）。补考那条加了“挂了一门有补考吗”等问法，这类问题 RAG 摘不出安全的句子，之前会转给作者。线上要重新导入 `qa/mamo-topics.json`。
 - **The RAG answer only quotes.** Tried on the live knowledge base, free models answering in their own words added steps
   no passage has ("老师会替你申请特殊考虑") and changed facts ("贴纸剩 14 天或更少时收护照" became a 14-day grace
   period), which the judge did not catch. The model now picks at most 3 sentences from the passages as `[n] sentence`;
