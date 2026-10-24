@@ -62,12 +62,16 @@ def test_rule_run_finds_the_taught_answers_and_writes_the_report(kb, tmp_path):
 
 
 class FakeModel:
-    """Answers every RAG prompt citing passage 1, and every judge prompt with 1."""
+    """Answers every RAG prompt with the start of passage 1, word for word, and every judge prompt with 1."""
     def app(self):
         async def completions(request):
             body = await request.json()
-            judge = body["messages"][0]["content"].startswith("你是评分员")
-            content = "1" if judge else "根据资料，按官网的步骤办理[1]。"
+            system = body["messages"][0]["content"]
+            if system.startswith("你是评分员"):
+                content = "1"
+            else:
+                passage = body["messages"][1]["content"].split("\n\n[1] ", 1)[1].split("\n", 1)[1]
+                content = f"[1] {passage[:20]}"
             return web.json_response({"choices": [{"message": {"content": content}}], "usage": {}})
         app = web.Application()
         app.router.add_post("/v1/chat/completions", completions)
@@ -113,3 +117,5 @@ def test_rag_status_reads_the_log_detail():
     assert evaluate.rag_status("miss", " | rag chunks 1 timeout 8.0s") == "timeout"
     assert evaluate.rag_status("qa", "qa#2 0.43 (weak) | rag chunks 3 uncited 200t 1.0s") == "uncited"
     assert evaluate.rag_status("hub", "official_faq") == "-"
+    assert evaluate.rag_status("rag", "chunks 1,2 ok cut 1 500t 1.5s") == "cut"
+    assert evaluate.rag_status("miss", " | rag chunks 1 unsupported 500t 1.5s") == "unsupported"

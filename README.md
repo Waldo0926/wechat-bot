@@ -12,8 +12,8 @@
 A WeChat question-answering bot for the **马莫百科** (MUMGuide) official account, which serves students of
 Monash University Malaysia. A student follows the account and asks a question; the bot answers in Chinese
 from three sources, **with no language model and no token cost**, and always attaches the official link so
-the student can check the English original. An optional RAG mode (off by default) lets a free chat model answer from
-the same sources, with numbered citations, when the rules find nothing. Anything it cannot answer is forwarded to the owner, whose reply
+the student can check the English original. An optional RAG mode (off by default) lets a free chat model pick sentences
+from the same sources, checked word for word in code, when the rules find nothing. Anything it cannot answer is forwarded to the owner, whose reply
 is sent back and remembered.
 
 > Independent student project. Not affiliated with Monash University. Answers about enrolment, graduation or
@@ -64,21 +64,26 @@ The **RAG mode** (`WXBOT_RAG=1`, off by default) is asked only when those rules 
 never for a unit or degree code:
 
 1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.
-2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages, and is told
-   to answer only from them, cite each claim as [1][2], and say "这个我不确定" otherwise.
-3. A reply that cites nothing is thrown away. A good one is sent with the cited pages and their links listed under it,
-   and a line saying a model wrote it from them. When the model says the passages do not answer the question, a weak
-   rule match is not sent either: the question goes to the owner (the owner's choice, 2026-10-24).
+2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages. It does not
+   write an answer: it may only pick up to 3 sentences from them, word for word, as `[n] sentence`, or say "这个我不确定".
+3. The code checks that each quote is in the passage it names (spaces ignored) and drops the ones that are not. A
+   quote is sent as the whole sentence it is in, and not at all when it cannot be read right alone: a list item under
+   a condition ("如果你没有满足上述任何一项要求："), a line ending in "；并且" or "：", or one starting with "此流程"
+   or a "不，" with no question in front of it. When a taught Q&A or the Hub's FAQ answers, guide pages and articles are
+   not mixed in. A guide page of the Australian campuses is used only when no Malaysia page is quoted, and is marked.
+   The sentences are sent with their pages and links under them and a line saying they are excerpts. When the model
+   says the passages do not answer the question, or none of its quotes can be sent, a weak rule match is not sent either:
+   the question goes to the owner. The owner's rule (2026-10-24) is better "不知道" than a wrong procedure, and free
+   models asked to answer in their own words added steps no passage has.
 4. On the 公众号 a question the rules did answer waits only for what is left of the 4 s budget; a timeout or an error
    falls back to the rules' answer. A call that ran late still finishes and is cached (7 days), so asking again is instant.
 
 Turning it on sends the question text (no user id) to the model's provider. How well it does against the rules is
 measured in [docs/EVAL.md](docs/EVAL.md): `python -m wxbot eval --mode rule|rag [--judge]` runs the 50 questions in
 `eval/questions.jsonl` and reports retrieval hit@5, replies with the right link, correctness marked by a fixed judge
-model, unanswerable questions left alone, uncited replies dropped, timeouts and P50/P95 time, one row per run.
-On a copy of the live knowledge base (2026-10-24), answers judged correct went from 70% with the rules alone to 77% with
-glm-4-flash (often too slow for the 4 s budget) and 91–95% with Groq's free qwen3.8-27b and gpt-oss-120b (P95 1.5–1.9 s),
-and questions nothing answers were left to the owner 5–6 times out of 7 instead of once.
+model, unanswerable questions left alone, quotes not found in their passages, timeouts and P50/P95 time, one row per
+run. The judge only compares a reply with the expected points, so it does not catch an added step; replies are also
+read by hand against their passages. The current numbers are in [docs/EVAL.md](docs/EVAL.md).
 
 ## Features
 

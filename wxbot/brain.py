@@ -91,7 +91,7 @@ def intro(group: bool = False) -> str:
         "· 新生和家长：怎么报到 / 学费怎么交 / 从机场怎么去学校\n"
         "· “马莫百科”公众号写过的内容\n"
         + ("回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实；"
-           "有些回答是大模型根据这些资料整理的，会标出处，没有依据的我不会编。"
+           "有些回答是大模型从这些资料里原样摘出的句子，会标出处，不会改写或补充。"
            if config.RAG else
            "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。") +
         f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"
@@ -240,7 +240,9 @@ class Brain:
             return reply, route, f"{detail} | rag skipped: no time".strip()
         got = await self.rag.answer(question, timeout)
         if got.text:
-            return self._with_hub(got.text, question), "rag", got.detail
+            # The Hub links go under the sources, never between the quotes (a quote may hold a link).
+            quoted, sep, sources = got.text.partition("\n\n参考：\n")
+            return quoted + sep + self._with_hub(sources, question), "rag", got.detail
         if got.unsure:
             # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
             # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the

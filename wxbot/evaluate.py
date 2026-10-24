@@ -59,7 +59,7 @@ class Row:
     seconds: float
     retrieval_hit: bool
     link_in_reply: bool
-    rag: str                    # ok | uncited | unsure | timeout | error | no chunks | cached | skipped | - (not asked)
+    rag: str                    # ok | cut | uncited | unsure | unsupported | fragment | timeout | error | no chunks | cached | skipped | - (not asked)
     correct: int | None = None  # the judge's 0/1, None when not judged
 
 
@@ -77,11 +77,11 @@ def links_in(text: str | None) -> set[str]:
 
 def rag_status(route: str, detail: str) -> str:
     if route == "rag":
-        return "cached" if detail.endswith("cached") else "ok"
+        return "cached" if detail.endswith("cached") else "cut" if " ok cut " in detail else "ok"
     m = re.search(r"\| rag (.*)$", detail)
     if not m:
         return "-"
-    for word in ("timeout", "uncited", "unsure", "error", "no chunks", "skipped"):
+    for word in ("timeout", "uncited", "unsure", "unsupported", "fragment", "error", "no chunks", "skipped"):
         if word in m.group(1):
             return word
     return m.group(1)
@@ -151,6 +151,8 @@ def summary(rows: list[dict]) -> dict[str, Any]:
         "abstain": _pct(sum(r["reply"] is None for r in unans), len(unans)),
         "uncited": _pct(sum(r["rag"] == "uncited" for r in asked), len(asked)) if asked else "-",
         "unsure": _pct(sum(r["rag"] == "unsure" for r in asked), len(asked)) if asked else "-",
+        "cut": _pct(sum(r["rag"] == "cut" for r in asked), len(asked)) if asked else "-",
+        "unsupported": _pct(sum(r["rag"] in ("unsupported", "fragment") for r in asked), len(asked)) if asked else "-",
         "timeout": _pct(sum(r["rag"] in ("timeout", "error") for r in asked), len(asked)) if asked else "-",
         "p50": f"{statistics.median(times):.1f}s" if times else "-",
         "p95": f"{_p(times, 0.95):.1f}s",
@@ -182,13 +184,13 @@ def report(results: dict[str, dict], n_questions: int) -> str:
         f"{n_questions} questions: answerable ones have the links that answer them and 1–2 expected points; "
         "a few have no answer in any source, where the right outcome is no reply (the question goes to the owner).",
         "",
-        "| 配置 run | 检索命中@5 | 回答带正确链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 配置 run | 检索命中@5 | 回答带正确链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 有摘句被删 | 摘句都不能用 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, res in results.items():
         s = summary(res["rows"])
         lines.append(f"| {name} | {s['retrieval']} | {s['link']} | {s['answered']} | {s['correct']} | {s['abstain']} | "
-                     f"{s['uncited']} | {s['unsure']} | {s['timeout']} | {s['p50']} | {s['p95']} | {s['over4']} |")
+                     f"{s['uncited']} | {s['unsure']} | {s['cut']} | {s['unsupported']} | {s['timeout']} | {s['p50']} | {s['p95']} | {s['over4']} |")
     lines += ["", "Runs / 每次运行：", ""]
     for name, res in results.items():
         lines.append(f"- **{name}**: {res['mode']}, model `{res.get('model') or '-'}`, embedder `{res.get('embedder') or 'off'}`, "
@@ -199,7 +201,7 @@ def report(results: dict[str, dict], n_questions: int) -> str:
     lines += [
         "",
         "How to read it / 怎么看：检索命中@5 是前 5 个片段里有没有期望的链接；回答正确由固定的裁判模型对照参考要点打 0/1；"
-        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；“无引用被丢弃”“说不确定”“超时/出错”是 RAG 调用模型的结果占比；"
+        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；“无引用被丢弃”“说不确定”“有摘句被删”“摘句都不能用”“超时/出错”是 RAG 调用模型的结果占比（模型只能摘原句，程序逐字对照它标的资料，对不上的、或者离开上下文会看错的句子不发）；"
         "时间是每题从收到到出答案，按公众号的 4 秒预算算，超过 4 秒的回复会在下一条消息时送到。",
         "",
     ]

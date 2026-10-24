@@ -290,8 +290,10 @@ systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/o
 `ask --rag` tries the RAG answer while `WXBOT_RAG` is still `0`, and prints the route (`rag`) with the chunk ids, the
 tokens and the time. Once the evaluation ([docs/EVAL.md](EVAL.md)) looks right, set `WXBOT_RAG=1` and
 `systemctl restart wechat-bot`; the log says `rag: on, model …`. The `log` table then has `route='rag'` rows, and a
-rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited`, `unsure`,
-`error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
+rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited` (no quote
+lines), `unsure`, `unsupported` (no quote found in its passage), `fragment` (quotes found, but none
+reads right without what is around it), `error`, `no chunks`; `ok cut N` means N quotes were
+left out, and the log has them with the reason). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
 
 **Evaluating.** `eval` runs `eval/questions.jsonl` through the rules (`--mode rule`) or the rules plus the RAG answer
 (`--mode rag`, any `--model`; the cache is off so every question calls the model; `--gap 15` waits after each call,

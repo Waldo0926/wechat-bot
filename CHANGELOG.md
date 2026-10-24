@@ -5,6 +5,19 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-24
 
+### Changed / 修改
+- **The RAG answer only quotes.** Tried on the live knowledge base, free models answering in their own words added steps
+  no passage has ("老师会替你申请特殊考虑") and changed facts ("贴纸剩 14 天或更少时收护照" became a 14-day grace
+  period), which the judge did not catch. The model now picks at most 3 sentences from the passages as `[n] sentence`;
+  the code checks each one is in the passage it names (spaces ignored) and sends only those, as 「quote」[1] with the
+  pages under them and a line saying they are excerpts. Each quote is widened to its whole sentence (马莫百科
+  articles break lines mid-sentence), and a sentence that leans on what is around it is not sent: a list item under a
+  condition, one ending in "；并且" or "：", one starting with "此流程" or a "不，" with no question in front of it. When taught Q&A or
+  the Hub's FAQ answers, guide pages and articles are not mixed in. Australian campus guide pages are used only when no
+  Malaysia page is quoted, and marked. The Hub links go under the sources, not between the quotes.
+  When no quote can be sent, the question goes to the owner like an unsure one. The cache key includes the prompt, so answers made under the old prompt are not reused.
+  / RAG 回答只摘原文：在线上知识库上试答时，免费模型用自己的话回答会补出资料里没有的步骤（“老师会替你申请特殊考虑”），也会改事实（“贴纸剩 14 天或更少时收护照”变成“过期后有 14 天宽限期”），裁判模型没发现。现在模型只能从资料里摘最多 3 句，写成 `[编号] 原句`；程序逐字核对每句是否在它标的那段资料里（忽略空格），只发核对通过的，格式是「原句」[1]，下面列出页面和说明是原文摘录。摘句按所在的整句发出（马莫百科文章会在句子中间换行）；离开上下文会看错的句子不发，比如条件下面的列表项、以“；并且”或“：”结尾的、以“此流程”或前面没有问题的“不，”开头的。已教问答或 Hub FAQ 能回答时，不混入指南页和文章。澳洲校区指南页只在没有马来西亚页面可摘时才用，并会标出来。Monash Hub 链接放在参考来源下面，不再夹在摘句中间。一句都不能发时，和“不确定”一样转给作者。缓存的键包含提示词，旧提示词下的回答不会再用。
+
 ### Added / 新增
 - **Evaluation set and report.** `eval/questions.jsonl` has 50 questions: 43 the sources answer (taught Q&A asked another
   way, Monash Hub's FAQ and Malaysia guide pages), each with the links that answer it and 1–2 expected points, and 7 that
@@ -19,10 +32,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   Groq works with `WXBOT_LLM_BASE` and `WXBOT_LLM_EXTRA`) with a prompt that allows only those passages, a citation after
   each claim and "这个我不确定" otherwise. Replies with no citation are dropped; when the model says it is unsure, a weak
   rule answer is withheld too and the question goes to the owner;
-  good ones list the cited pages with links (two chunks of one page count once) and say a model wrote them. On the 公众号 a question the rules answered waits
+  good ones list the cited pages with links (two chunks of one page count once). On the 公众号 a question the rules answered waits
   only for what is left of the 4 s; timeouts and errors fall back to the rules, late calls still fill a 7-day cache.
   `ask --rag` tries it with the switch off. The introduction mentions the model only when it is on. Plain aiohttp, no SDK.
-  / 可选的 RAG 回答（`WXBOT_RAG=1`，默认关闭）：规则没命中或只有弱命中、问题里也没有课程或学位代码时，把前 5 个片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`；用 `WXBOT_LLM_BASE` 和 `WXBOT_LLM_EXTRA` 也能接 Groq），提示词要求只用这些片段、每句结论标引用、没有依据就说“这个我不确定”。没有引用的回答直接丢掉；模型说不确定时，规则的弱匹配答案也不发，问题转给作者；合格的回答列出引用的页面和链接（同一页面的两个片段只列一次），并注明是大模型整理的。公众号上，规则已有答案的问题只等 4 秒里剩下的时间；超时和出错都退回规则的答案，晚到的调用照样写进 7 天的缓存。`ask --rag` 可以在开关关着时试用。只有打开时介绍里才提到大模型。直接用 aiohttp，不装 SDK。
+  / 可选的 RAG 回答（`WXBOT_RAG=1`，默认关闭）：规则没命中或只有弱命中、问题里也没有课程或学位代码时，把前 5 个片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`；用 `WXBOT_LLM_BASE` 和 `WXBOT_LLM_EXTRA` 也能接 Groq），提示词要求只用这些片段、每句结论标引用、没有依据就说“这个我不确定”。没有引用的回答直接丢掉；模型说不确定时，规则的弱匹配答案也不发，问题转给作者；合格的回答列出引用的页面和链接（同一页面的两个片段只列一次）。公众号上，规则已有答案的问题只等 4 秒里剩下的时间；超时和出错都退回规则的答案，晚到的调用照样写进 7 天的缓存。`ask --rag` 可以在开关关着时试用。只有打开时介绍里才提到大模型。直接用 aiohttp，不装 SDK。
 - **Chunk index and hybrid search, the first step of an optional RAG mode.** `python -m wxbot index` cuts taught Q&A,
   马莫百科 articles and Monash Hub's Chinese guide pages and FAQ into passages of up to 500 characters (title in front,
   80 characters of overlap) in a new `chunk` table; `python -m wxbot search 问题` prints the top 5. Search merges the
