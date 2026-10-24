@@ -147,6 +147,19 @@ def test_the_same_question_again_comes_from_the_cache(kb, monkeypatch):
     assert second[0].split("📘")[0] == first[0].split("📘")[0] and second[2].endswith(" cached")
 
 
+def test_an_answer_cached_before_the_prompt_or_the_check_changed_is_not_reused(kb, monkeypatch):
+    fake = FakeLLM()
+
+    async def steps(b):
+        await b.answer("学生签证怎么续签")
+        monkeypatch.setattr(rag, "SYSTEM", rag.SYSTEM + "\n6. 新规则。")
+        await b.answer("学生签证怎么续签")
+        monkeypatch.setattr(config, "CHECK_MODEL", "another")
+        return await b.answer("学生签证怎么续签")
+    reply, route, detail = run(kb, fake, steps, monkeypatch)
+    assert len(fake.requests) == 3 and not detail.endswith("cached")
+
+
 def test_a_slow_model_falls_back_to_the_rules_and_fills_the_cache_for_next_time(kb, monkeypatch):
     fake = FakeLLM()
     fake.delay = 0.6

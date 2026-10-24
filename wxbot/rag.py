@@ -178,8 +178,11 @@ class Rag:
         await asyncio.get_running_loop().run_in_executor(None, self.retriever.search, "预热")
 
     def _key(self, question: str, hits: list[Hit]) -> str:
+        # The prompts and the check are part of the key: an answer made before they changed is not reused.
         passages = "\0".join(f"{h.id}:{h.text}" for h in hits)
-        return hashlib.sha1(f"{self.model}\0{normalise(question)}\0{passages}".encode()).hexdigest()
+        check = config.CHECK_MODEL if config.RAG_CHECK else "-"
+        return hashlib.sha1(f"{self.model}\0{SYSTEM}\0{CHECK_SYSTEM}\0{check}\0{normalise(question)}\0"
+                            f"{passages}".encode()).hexdigest()
 
     def _cached(self, key: str) -> tuple[bool, str | None, str]:
         row = self.kb.db.execute("SELECT answer, detail FROM rag_cache WHERE key=? AND created_at>?",
