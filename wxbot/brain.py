@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 
 from . import config, hub, mamo
-from .kb import KB, Match
+from .kb import KB, Match, clear_lead
 
 if TYPE_CHECKING:
     from .rag import Rag
@@ -298,7 +298,7 @@ class Brain:
         codes = codes_in(question)
         if top and codes and not codes & codes_in(top.phrase):
             top = None
-        if top and top.score >= config.QA_STRONG:
+        if top and top.score >= config.QA_STRONG and clear_lead(qa, config.QA_MARGIN):
             self.kb.hit(top.id)
             return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}", True
 

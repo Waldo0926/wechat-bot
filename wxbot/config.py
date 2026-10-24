@@ -44,6 +44,8 @@ MP_SECRET = os.environ.get("WXBOT_MP_SECRET", "")
 QA_STRONG = float(os.environ.get("WXBOT_QA_STRONG", "0.6"))
 QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))
 QA_NEAR = float(os.environ.get("WXBOT_QA_NEAR", "0.3"))       # 未命中 report: "almost hit" starts here
+# A strong match only counts when the next pair is at least this far behind; otherwise "你问的是不是…".
+QA_MARGIN = float(os.environ.get("WXBOT_QA_MARGIN", "0.03"))
 ARTICLE_MIN = float(os.environ.get("WXBOT_ARTICLE_MIN", "0.5"))
 ARTICLE_LEAD = float(os.environ.get("WXBOT_ARTICLE_LEAD", "0.7"))   # above this, articles go before a hub FAQ
 

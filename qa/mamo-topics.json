@@ -66,7 +66,16 @@
    "Moodle看不到课",
    "Ed怎么用",
    "Moodle打不开",
-   "Moodle挂了"
+   "Moodle挂了",
+   "作业会发到哪里",
+   "作业发在哪",
+   "作业在哪看",
+   "去哪看作业",
+   "老师布置的作业在哪看",
+   "课件在哪下载",
+   "课件在哪看",
+   "作业要求在哪看",
+   "期末考试成绩在哪看"
   ],
   "answer": "Moodle 入口：https://learning.monash.edu/my/\n课件、作业提交都在这里。点课程首页上方的 Grades 能看到每项评估的分数，期末全部出分后最终成绩也在这里看。\nIT、工程等学院的课程讨论很多在 Ed：https://edstem.org/au/dashboard（登录选 Australia，用学生邮箱登录；有的课要先从 Moodle 上的论坛入口进去才能加进 Ed）。\nGPA 和 WAM 的算法推文里有例子，也可以用 Monash Hub 的 WAM 计算器。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
@@ -275,7 +284,17 @@
    "building在哪",
    "LT在哪",
    "讲堂在哪",
-   "教学楼在哪"
+   "教学楼在哪",
+   "plenary在哪里",
+   "plenary在哪",
+   "马莫plenary在哪",
+   "plenary是在哪个教室",
+   "plenary教室在哪",
+   "lecture在哪上",
+   "上课地点在哪",
+   "马莫学校地图",
+   "马莫校园地图",
+   "学校平面图"
   ],
   "answer": "找教室、看校园地图，推荐下载 Monash Study app（应用商店搜 Monash Study），可以查看和搜索教室位置。\n网页版校园地图：https://www.monash.edu.my/__data/assets/image/0009/518724/MUM-campus-map.png\n每节课在哪个教室，可以在 Allocate 的课表或 Class Timetable 里看：https://classtimetable.monash.edu/SMA2026",
   "url": "https://www.monash.edu.my/about/maps-and-transport"
@@ -400,7 +419,9 @@
    "不及格有补考吗",
    "不及格能补考吗",
    "考试没过有补考吗",
-   "孩子挂科有补考吗"
+   "孩子挂科有补考吗",
+   "期末考试挂了怎么办",
+   "期末考试没过怎么办"
   ],
   "answer": "挂科后有没有补考（supplementary assessment），主要看总分：\n· 总分 45 到 49 分（成绩 N 或 NH）：出成绩那天显示 NS，就是自动给了补考。不用申请，也不能申请。\n· 不到 45 分：没有补考，只能重修。\n· 这些情况也没有补考：缓考（deferred）后才是 45 到 49 分；成绩是 NGO 或 NSR；competency hurdle 没过（改用补做）；占 20% 以上的考核因学术不端记零分；这门课本身不设补考（实习、项目类课，看 Handbook）。\n补考怎么考：\n· 在出成绩后 90 天内，只有一次机会。考试时间地点看 Allocate+；其他形式的，学院至少提前 5 个工作日发邮件。\n· 考过了这门课记 50 分（P），不会更高；没过还是原来的成绩。\n· 可以不考，不考就按原成绩。想拿更高分可以重修，对 WAM 更好。\n· 这门课是下学期某门课的先修课的话，补考没过，那门课的选课会被取消。\n马莫国际学生的学生签证要求在标准学制内读完，延签很难，能补考尽量补。\nHurdle 没过的规则不一样，可以问“hurdle没过怎么办”。",
   "url": "https://www.monash.edu/students/admin/assessments/supplementary"
@@ -479,9 +500,167 @@
    "考试能改时间吗",
    "孩子考试那天生病了",
    "考不了试怎么办",
-   "exam延期"
+   "exam延期",
+   "期末考试那天有事能推迟吗",
+   "期末考试那天生病了",
+   "期末考试能推迟吗"
   ],
   "answer": "期末考试（Allocate+ 上排了时间的 final assessment）那天因为生病等特殊情况考不了，要申请缓考（defer），用单独的表格：https://forms.monash.edu/deferred-and-rescheduled-assessments\n· 能申请的情况：因为自己控制不了的特殊情况没法在那天考，比如生病（包括 COVID-19）、心理健康问题、亲人去世。记错考试日期、时间或地点，代表社团做志愿者，本来可以避免的技术问题，都不行。去旅游、出门也不算，期末考试周别订行程。\n· 截止：知道考不了就尽快申请，最晚考试当天 23:55。要附证明，生病就要马上找医生开 medical certificate。证明还没拿到也要先按时提交，之后补交。\n· 考试中途不舒服：一般看过题目或开始作答后，就不能申请缓考了，能坚持尽量考完。在学校考 eExam 时，工作人员会陪你去 Health & Wellness centre，由注册护士看；放弃考试再申请的话，要交能证明病情严重的材料。\n· 结果：材料齐全的话，两个学校工作日内邮件通知。批准后成绩先显示 DEF，在缓考期（deferred assessment period）考，马莫一般是期末考试周之后大约六周，时间地点会发邮件。批准了又去考原来那场，缓考就作废。考了缓考的，就不能再有补考。\n详情：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/defer\n证明材料要求：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/documents\n缓考时间表：https://www.monash.edu/students/admin/assessments/dates-timetables/finals#assessment-dates",
   "url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration/defer"
+ },
+ {
+  "phrases": [
+   "选课只成功了一门",
+   "提交之后只显示一门成功",
+   "WES只选上了一门",
+   "选课有的没成功",
+   "选的课没选上",
+   "课满了怎么办",
+   "课满了选不上",
+   "unit满了怎么办",
+   "选课失败怎么办",
+   "WES选课失败",
+   "选课提交了没成功",
+   "WES显示没选上"
+  ],
+  "answer": "WES 选课提交后只显示一部分课选上了、有的课没成功，或者课满了选不上，到 Monash Connect 求助：https://www.monash.edu.my/student-services/connect",
+  "url": "https://www.monash.edu.my/student-services/connect"
+ },
+ {
+  "phrases": [
+   "补课撞了怎么办",
+   "补课时间撞了",
+   "补课和别的课冲突",
+   "补课时间冲突",
+   "补课课撞了咋办",
+   "make up class撞课",
+   "补课去不了怎么办",
+   "调课撞课了",
+   "调课后时间冲突",
+   "replacement class冲突"
+  ],
+  "answer": "补课（或调课）的时间和别的课撞了：给任课老师发邮件说明情况，问能不能去同一门课其他时间的那一节代替。"
+ },
+ {
+  "phrases": [
+   "公共假期要上课吗",
+   "下周一放假吗",
+   "明天放假吗",
+   "今天放假吗",
+   "公共假期放假吗",
+   "马来西亚公共假期",
+   "public holiday要上课吗",
+   "公共假期调课",
+   "假期调课"
+  ],
+  "answer": "马来西亚的公共假期请上网查雪兰莪州（Selangor，马莫所在的州）的公共假期表。遇到公共假期一般要调课，老师会发邮件通知，留意邮件就行。"
+ },
+ {
+  "phrases": [
+   "minor和elective有什么区别",
+   "minor是什么",
+   "elective是什么",
+   "free elective是什么",
+   "elective能选什么课",
+   "可以选哪些elective",
+   "可供elective的课有哪些",
+   "选修课能选哪些",
+   "minor怎么选",
+   "minor有哪些",
+   "elective可以选别的学院的课吗"
+  ],
+  "answer": "Elective：先确认是不是 Free Elective。如果是 Free Elective，所有学院的课都可以选。\nMinor：查你自己学位的课程设置。可以在 Monash Hub 查：https://monashhub.secureview.tech/courses ，也可以到官网 Handbook 查看：https://handbook.monash.edu/",
+  "url": "https://monashhub.secureview.tech/courses"
+ },
+ {
+  "phrases": [
+   "学校打印机怎么用",
+   "怎么打印",
+   "在哪打印",
+   "学校哪里可以打印",
+   "打印怎么充值",
+   "打印机在哪",
+   "怎么复印",
+   "打印要钱吗",
+   "printer怎么用",
+   "打印电脑账号密码"
+  ],
+  "answer": "马莫图书馆一楼墙上有二维码，打印要先充值，墙上有具体的使用指引，登录电脑的账号密码墙上也有说明。需要帮助可以找图书馆工作人员。"
+ },
+ {
+  "phrases": [
+   "面对面咨询服务",
+   "面对面咨询",
+   "线下咨询",
+   "现场咨询",
+   "Monash Connect怎么用",
+   "Monash Connect在哪",
+   "去Monash Connect要干嘛",
+   "Monash Connect取号",
+   "去哪里线下问问题"
+  ],
+  "answer": "去 Monash Connect 面对面咨询：进门后先取号，按自己要办的事选择类别，然后等叫号。不清楚选哪个，直接问里面的工作人员。\nMonash Connect：https://www.monash.edu.my/student-services/connect",
+  "url": "https://www.monash.edu.my/student-services/connect"
+ },
+ {
+  "phrases": [
+   "MDAC离开时间怎么填",
+   "MDAC怎么填",
+   "MDAC离境时间",
+   "MDAC出发时间怎么填",
+   "MDAC填什么",
+   "入境卡怎么填"
+  ],
+  "answer": "MDAC 的离开时间等具体填法，这里没有整理，请自行上网查找相关信息。"
+ },
+ {
+  "phrases": [
+   "maybank开户",
+   "银行开户",
+   "马来西亚怎么开银行卡",
+   "开银行账户",
+   "办银行卡要什么",
+   "Maybank要带什么",
+   "银行开户要什么材料",
+   "办卡要student letter吗"
+  ],
+  "answer": "在马来西亚开银行卡（比如 Maybank）：先在 SORS（https://sors.monash.edu.my）申请 International Student Letter，再带上有学生签证的护照原件去银行办理。之后会发推文详细介绍，敬请留意。着急的话可以先自行查找相关指南。",
+  "url": "https://sors.monash.edu.my"
+ },
+ {
+  "phrases": [
+   "Handbook2027有啥变化",
+   "2027 Handbook有什么变化",
+   "2027年的课有什么变化",
+   "明年课程有变化吗",
+   "2027课程变了吗"
+  ],
+  "answer": "2027 年各门课的信息可以在 Monash Hub 查看：https://monashhub.secureview.tech/units",
+  "url": "https://monashhub.secureview.tech/units"
+ },
+ {
+  "phrases": [
+   "期末什么时候考",
+   "期末几号考",
+   "考试安排在哪看",
+   "考试时间表在哪看",
+   "exam timetable",
+   "final exam什么时候",
+   "final什么时候考",
+   "期末考试什么时候",
+   "期末考试时间"
+  ],
+  "answer": "期末考试的时间在 Monash Study app 里点 Assessment 查看。考试时间每学期在固定时间公布，具体哪天公布每学期不一样，可以自行查官网。"
+ },
+ {
+  "phrases": [
+   "学生签证过期了怎么办",
+   "签证过期了还能留在马来西亚吗",
+   "学生签证过期了",
+   "Student Pass过期了",
+   "签证过期了还能待吗",
+   "孩子签证过期了"
+  ],
+  "answer": "学生签证过期涉及个人情况，case by case，请直接到 ISP 柜台咨询确认。"
  }
 ]
