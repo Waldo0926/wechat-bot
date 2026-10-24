@@ -176,7 +176,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |
 | `WXBOT_LLM_BASE` / `WXBOT_LLM_MODEL` | Zhipu's `https://open.bigmodel.cn/api/paas/v4` / `glm-4-flash` | any OpenAI-compatible endpoint and model |
 | `WXBOT_LLM_KEY` | none | the provider's API key (secret, only in `.env`) |
-| `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `{"reasoning_effort": "none"}` for Groq's qwen3 |
+| `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `'{"reasoning_effort": "none"}'` for Groq's qwen3 (in single quotes) |
 | `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
 

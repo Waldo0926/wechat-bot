@@ -34,6 +34,15 @@ def test_ground_lists_the_cited_passages_renumbered():
     assert ground("学生问答里写了[2]", hits)[0].startswith("学生问答里写了[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请")
 
 
+def test_ground_lists_two_chunks_of_one_page_once_and_puts_citations_before_the_full_stop():
+    url = "https://mp.weixin.qq.com/s/visa"
+    hits = [hit(1, "article", url, "续签指南"), hit(2, "article", url, "续签指南"), hit(3, url="https://b")]
+    text, why = ground("最早提前约3个月提交[1][2]。一学期 18-24 学分。 [3]", hits)
+    body, sources = text.split("\n\n参考：\n")
+    assert why == "ok" and body == "最早提前约3个月提交[1]。一学期 18-24 学分[2]。"
+    assert sources.splitlines()[:4] == ["[1] 马莫百科：续签指南", url, "[2] 官方 FAQ：t", "https://b"]
+
+
 def test_ground_drops_a_reply_with_nothing_cited_or_no_answer():
     hits = [hit(1)]
     assert ground("签证可以在网上续签。", hits) == (None, "uncited")

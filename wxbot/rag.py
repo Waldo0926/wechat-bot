@@ -80,22 +80,35 @@ def _source_line(n: int, h: Hit) -> str:
     return f"[{n}] {label} #{h.ref_id}：{h.title}"
 
 
+def _same_page(h: Hit) -> str:
+    return h.url or f"{h.source}#{h.ref_id}"
+
+
 def ground(reply: str, hits: list[Hit]) -> tuple[str | None, str]:
     """(reply with its sources listed, "ok"), or (None, why) when it cannot be shown."""
     text = reply.replace("【", "[").replace("】", "]").strip()
-    cited = []
-    for m in _CITE.finditer(text):
-        n = int(m.group(1))
-        if 1 <= n <= len(hits) and n not in cited:
-            cited.append(n)
     if not text or "不确定" in text and len(text) < 40:
         return None, "unsure"
-    if not cited:
+    # Number the cited pages 1, 2, ... in the order the reply uses them. Two chunks of one page are one
+    # source; numbers that point nowhere are dropped.
+    pages: list[str] = []
+    new: dict[int, int] = {}
+    first: dict[str, Hit] = {}
+    for m in _CITE.finditer(text):
+        n = int(m.group(1))
+        if 1 <= n <= len(hits) and n not in new:
+            page = _same_page(hits[n - 1])
+            if page not in pages:
+                pages.append(page)
+                first[page] = hits[n - 1]
+            new[n] = pages.index(page) + 1
+    if not new:
         return None, "uncited"
-    # Number the cited passages 1, 2, ... in the order the reply uses them; drop numbers that point nowhere.
-    new = {old: i for i, old in enumerate(cited, 1)}
     text = _CITE.sub(lambda m: f"[{new[int(m.group(1))]}]" if int(m.group(1)) in new else "", text)
-    sources = "\n".join(_source_line(new[old], hits[old - 1]) for old in cited)
+    text = re.sub(r"\[(\d+)\](?:\[\1\])+", r"[\1]", text)               # [1][1] after merging
+    text = re.sub(r"([。！？；，])\s*((?:\[\d+\])+)", r"\2\1", text)         # 。[1] -> [1]。
+    text = re.sub(r"\s+(\[\d+\])", r"\1", text)
+    sources = "\n".join(_source_line(i, first[page]) for i, page in enumerate(pages, 1))
     return f"{text}\n\n参考：\n{sources}\n{NOTE}", "ok"
 
 
@@ -137,6 +150,8 @@ class Rag:
         text, why = ground(reply.text, hits)
         tokens = reply.prompt_tokens + reply.completion_tokens
         detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
+        if why == "uncited":
+            log.info("rag: %s cited nothing: %r", self.model, reply.text[:160])
         self._store(key, text, detail)
         return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens)
 
