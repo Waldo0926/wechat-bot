@@ -138,7 +138,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_RAG` | `0` | `1` 打开 RAG 回答（需要先建索引、配 key） |
 | `WXBOT_LLM_BASE` / `WXBOT_LLM_MODEL` | 智谱 `https://open.bigmodel.cn/api/paas/v4` / `glm-4-flash` | 任意 OpenAI 兼容的接口和模型 |
 | `WXBOT_LLM_KEY` | 无 | 服务商的 API key（密钥，只放 `.env`） |
-| `WXBOT_LLM_EXTRA` | 无 | 请求里额外加的 JSON，比如 Groq 的 qwen3 用 `'{"reasoning_effort": "none"}'`（要加单引号） |
+| `WXBOT_LLM_EXTRA` | 无 | 请求里额外加的 JSON，比如 Groq 的 gpt-oss 用 `'{"reasoning_effort": "low"}'`（要加单引号） |
 | `WXBOT_LLM_TIMEOUT` | `8` | 规则答不上的问题最多等模型几秒 |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
 

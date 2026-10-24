@@ -49,6 +49,7 @@ def test_ground_drops_a_reply_with_nothing_cited_or_no_answer():
     assert ground("这个我不确定。", hits) == (None, "unsure")
     assert ground("这个我不确定[1]。", hits) == (None, "unsure")
     assert ground("见【1】", hits)[1] == "ok"
+    assert ground("满分是 4.0【1†L9-L12】", hits)[0].startswith("满分是 4.0[1]\n")
     assert ground("", hits) == (None, "unsure")
 
 
