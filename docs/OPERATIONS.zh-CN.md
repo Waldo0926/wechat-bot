@@ -176,7 +176,7 @@ Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址�
 
 ## 10. RAG 模式的片段索引（可选）
 
-可选的 RAG 模式会读这个索引：教过的问答、马莫百科推文、Monash Hub 的中文指南页和 FAQ，切成最多 500 字的片段（`kb.sqlite` 里的 `chunk` 表）。现在还没有任何回答用到它，不做下面这几步，机器人和以前完全一样。
+可选的 RAG 模式会读这个索引：教过的问答、马莫百科推文、Monash Hub 的中文指南页和 FAQ，切成最多 500 字的片段（`kb.sqlite` 里的 `chunk` 表）。不做下面这几步，机器人和以前完全一样。
 
 1. 在 `/opt/wechat-bot/.env` 里加一行 `WXBOT_RAG=0`。只要有 `WXBOT_RAG` 这一行，`deploy/install.sh` 就会装 `requirements-rag.txt`（onnxruntime、tokenizers 和 numpy，只用 CPU，不装 PyTorch），所以再用 `./deploy/push.sh` 部署一次。
 2. 建一次索引（第一次会把向量模型下载到 `data/models/`，大约 90 MB，并从 Hub 取所有中文指南页，要几分钟）：
@@ -188,3 +188,15 @@ Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址�
 建过一次以后它会自己保持更新：`mamo-sync`（每 6 小时）和 `import-qa` 都会更新索引，只有变了的片段才重新算向量。Hub 的页面只有 `last_changed` 变了才重新取，`index --full` 全部重取。在微信里 `教`、`改` 的问答，下一次同步时进索引。没装 onnxruntime 或设置 `WXBOT_EMBED_MODEL=off` 时，索引只用词语重叠。Hub 上没有中文的页面、页面里的英文句子都不收，和机器人从不贴英文 Handbook 段落是同一个原因。
 
 模型运行时大约占 300 MB 内存。要全部去掉：删掉 `data/models/`，从 `.env` 里去掉 `WXBOT_RAG`，再用 Python 执行 `DELETE FROM chunk`（VPS 上没装 `sqlite3` 命令）。
+
+**试用和打开 RAG 回答。** 把模型配置写进 `.env`（`WXBOT_LLM_KEY`；不用智谱 glm-4-flash 时还有 `WXBOT_LLM_BASE`、`WXBOT_LLM_MODEL`、`WXBOT_LLM_EXTRA`，见 `.env.example`）。`wxbot` 用户读不了 `.env`（root，600），所以要用 key 的命令通过 systemd 跑，由它替命令读这个文件：
+
+```bash
+systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/opt/wechat-bot \
+  -p EnvironmentFile=/opt/wechat-bot/.env -E WXBOT_HOME=/opt/wechat-bot \
+  /opt/wechat-bot/venv/bin/python -m wxbot ask --rag "学生签证怎么续签"
+```
+
+`ask --rag` 在 `WXBOT_RAG` 还是 `0` 的时候也会试 RAG 回答，并打印来源（`rag`）、用到的片段编号、token 数和耗时。评测（[docs/EVAL.md](EVAL.md)）没问题后，设置 `WXBOT_RAG=1` 再 `systemctl restart wechat-bot`，日志里会有 `rag: on, model …`。之后 `log` 表里会有 `route='rag'` 的记录；RAG 没能替代规则答案时，`detail` 里写了原因（`| rag … timeout`、`uncited`、`unsure`、`error`、`no chunks`）。如果经常超时或答得不好，改回 `WXBOT_RAG=0` 再重启，规则那边不受影响。
+
+问题原文会发给模型服务商（不含用户 id）。回答按问题的哈希存在 `rag_cache` 里，缓存 `WXBOT_RAG_CACHE_DAYS`（7）天；超过回复时间的调用会在后台跑完并写进缓存。

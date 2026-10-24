@@ -12,7 +12,7 @@ from typing import Any
 
 import aiohttp
 
-from . import config, ilink, mp, pcwx
+from . import config, ilink, mp, pcwx, rag
 from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
@@ -349,7 +349,10 @@ async def run() -> None:
     if not account and not config.MP_TOKEN:
         raise SystemExit("nothing to run: no iLink login (python -m wxbot login) and no WXBOT_MP_TOKEN")
     async with aiohttp.ClientSession() as http:
-        brain = Brain(kb, http, admins_for(kb, account))
+        brain = Brain(kb, http, admins_for(kb, account), rag.make(kb, http))
+        if brain.rag:
+            log.info("rag: on, model %s", brain.rag.model)
+            spawn(brain.rag.warm())
         ilink_bot = Bot(http, kb, account, brain) if account else None
         pc: pcwx.PCWeChat | None = None
 

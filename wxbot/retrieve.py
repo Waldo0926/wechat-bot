@@ -47,6 +47,7 @@ class Retriever:
         self._lex: _Index | None = None
         self._ids: list[int] = []
         self._mat = None
+        self._toks: dict[int, tuple[str, set[str]]] = {}
 
     def _signature(self) -> tuple:
         n, last = self.kb.db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
@@ -60,10 +61,18 @@ class Retriever:
         sig = self._signature()
         if sig == self._sig:
             return
-        rows = self.kb.db.execute("SELECT id, source, ref_id, url, title, text, vec, model FROM chunk").fetchall()
+        rows = self.kb.db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
         rewrite = synonym_rewriter(self.kb.synonyms()) or (lambda text: text)
+        if sig[3] != (self._sig or (None,) * 4)[3]:
+            self._toks = {}
+        # jieba takes seconds over a few thousand chunks; after a sync only the changed ones are cut again.
+        toks = {}
+        for r in rows:
+            old = self._toks.get(r["id"])
+            toks[r["id"]] = old if old and old[0] == r["sha1"] else (r["sha1"], tokens(rewrite(f"{r['title']} {r['text']}")))
+        self._toks = toks
         self._rows = {r["id"]: dict(r) for r in rows}
-        self._lex = _Index([(r["id"], r["title"], tokens(rewrite(f"{r['title']} {r['text']}"))) for r in rows], rewrite)
+        self._lex = _Index([(r["id"], r["title"], toks[r["id"]][1]) for r in rows], rewrite)
         self._ids, self._mat = [], None
         if self.embedder is not None:
             import numpy as np

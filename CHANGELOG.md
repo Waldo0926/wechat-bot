@@ -6,6 +6,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **Optional RAG answer** (`WXBOT_RAG=1`, off by default). When the rules find nothing or only a weak match, and the
+  question names no unit or degree, the top 5 chunks go to a free OpenAI-compatible model (default Zhipu `glm-4-flash`;
+  Groq works with `WXBOT_LLM_BASE` and `WXBOT_LLM_EXTRA`) with a prompt that allows only those passages, a citation after
+  each claim and "这个我不确定" otherwise. Replies with no citation are dropped and the question goes to the owner as before;
+  good ones list the cited passages with links and say a model wrote them. On the 公众号 a question the rules answered waits
+  only for what is left of the 4 s; timeouts and errors fall back to the rules, late calls still fill a 7-day cache.
+  `ask --rag` tries it with the switch off. The introduction mentions the model only when it is on. Plain aiohttp, no SDK.
+  / 可选的 RAG 回答（`WXBOT_RAG=1`，默认关闭）：规则没命中或只有弱命中、问题里也没有课程或学位代码时，把前 5 个片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`；用 `WXBOT_LLM_BASE` 和 `WXBOT_LLM_EXTRA` 也能接 Groq），提示词要求只用这些片段、每句结论标引用、没有依据就说“这个我不确定”。没有引用的回答直接丢掉，问题照旧转给作者；合格的回答列出引用的片段和链接，并注明是大模型整理的。公众号上，规则已有答案的问题只等 4 秒里剩下的时间；超时和出错都退回规则的答案，晚到的调用照样写进 7 天的缓存。`ask --rag` 可以在开关关着时试用。只有打开时介绍里才提到大模型。直接用 aiohttp，不装 SDK。
 - **Chunk index and hybrid search, the first step of an optional RAG mode.** `python -m wxbot index` cuts taught Q&A,
   马莫百科 articles and Monash Hub's Chinese guide pages and FAQ into passages of up to 500 characters (title in front,
   80 characters of overlap) in a new `chunk` table; `python -m wxbot search 问题` prints the top 5. Search merges the
