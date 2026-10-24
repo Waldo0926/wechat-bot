@@ -294,7 +294,8 @@ rules answer that the RAG answer could not improve says why in `detail` (`| rag 
 `error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
 
 **Evaluating.** `eval` runs `eval/questions.jsonl` through the rules (`--mode rule`) or the rules plus the RAG answer
-(`--mode rag`, any `--model`; the cache is off so every question calls the model), with the same 4 s budget as the
+(`--mode rag`, any `--model`; the cache is off so every question calls the model; `--gap 15` waits after each call,
+so that a free tier's tokens-per-minute limit does not turn the run into 429 errors), with the same 4 s budget as the
 公众号. `--judge` marks each answer 0/1 against its expected points with a fixed judge (`WXBOT_JUDGE_MODEL`, default
 glm-4-flash, and `WXBOT_JUDGE_BASE` / `WXBOT_JUDGE_KEY`, defaulting to the `WXBOT_LLM_*` ones), so runs with different
 models are comparable. Every run is kept in `data/eval/results.json` under its `--name`, and the report with all runs is
