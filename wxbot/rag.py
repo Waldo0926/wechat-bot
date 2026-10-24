@@ -86,7 +86,9 @@ def _same_page(h: Hit) -> str:
 
 def ground(reply: str, hits: list[Hit]) -> tuple[str | None, str]:
     """(reply with its sources listed, "ok"), or (None, why) when it cannot be shown."""
-    text = reply.replace("【", "[").replace("】", "]").strip()
+    # gpt-oss cites as 【2†L9-L12】 (its browsing format) and some models use full-width brackets.
+    text = re.sub(r"【(\d{1,2})†[^】]*】", r"[\1]", reply)
+    text = text.replace("【", "[").replace("】", "]").strip()
     if not text or "不确定" in text and len(text) < 40:
         return None, "unsure"
     # Number the cited pages 1, 2, ... in the order the reply uses them. Two chunks of one page are one
