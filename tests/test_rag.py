@@ -30,18 +30,19 @@ def test_ground_sends_quotes_found_word_for_word_with_their_pages_renumbered():
     text, why = ground("[3] 先在 EMGS 网站交申请\n[1] 「续签要在签证到期前三个月提交」\n[9] 还有别的", hits)
     assert why == "ok cut 1"                    # [9] names no passage given
     body, sources = text.split("\n\n参考：\n")
-    assert body == "资料原文：\n「先在 EMGS 网站交申请」[1]\n「续签要在签证到期前三个月提交」[2]"
+    # Each quote is sent as the whole sentence it is in.
+    assert body == "资料原文：\n「先在 EMGS 网站交申请，再等邮件通知。」[1]\n「续签要在签证到期前三个月提交。」[2]"
     assert sources.splitlines()[:4] == ["[1] 马莫百科：t", "https://mp.weixin.qq.com/s/x", "[2] 官方 FAQ：t", "https://a"]
     assert sources.endswith(NOTE)
     assert ground("[2] 去 Monash Residence 官网申请住宿", hits)[0].endswith(
-        "「去 Monash Residence 官网申请住宿」[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请\n" + NOTE)
+        "「去 Monash Residence 官网申请住宿。」[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请\n" + NOTE)
 
 
 def test_ground_lists_two_chunks_of_one_page_once():
     url = "https://mp.weixin.qq.com/s/visa"
     hits = [hit(1, "article", url, "续签指南", "最早提前约3个月提交。"), hit(2, "article", url, "续签指南", "一学期 18-24 学分。")]
     text, why = ground("[1] 最早提前约3个月提交\n[2] 一学期 18-24 学分", hits)
-    assert why == "ok" and text.startswith("资料原文：\n「最早提前约3个月提交」[1]\n「一学期 18-24 学分」[1]\n\n参考：\n"
+    assert why == "ok" and text.startswith("资料原文：\n「最早提前约3个月提交。」[1]\n「一学期 18-24 学分。」[1]\n\n参考：\n"
                                            "[1] 马莫百科：续签指南\n" + url + "\n")
 
 
@@ -59,9 +60,48 @@ def test_a_quote_that_is_not_in_its_passage_is_never_sent():
 def test_ground_reads_the_formats_models_write_and_keeps_three_quotes():
     hits = [hit(1, text="满分是 4.0，按学分加权平均。第二句话在这里。第三句话在这里。第四句话在这里。")]
     assert ground("【1†L9-L12】 满分是 4.0", hits)[1] == "ok"
-    assert ground("- [1]：“满分是 4.0”[1]", hits)[0].startswith("资料原文：\n「满分是 4.0」[1]\n")
+    assert ground("- [1]：“满分是 4.0”[1]", hits)[0].startswith("资料原文：\n「满分是 4.0，按学分加权平均。」[1]\n")
     text, why = ground("[1] 满分是 4.0\n[1] 第二句话在这里\n[1] 第三句话在这里\n[1] 第四句话在这里\n[1] 满分是 4.0", hits)
-    assert why == "ok" and text.count("「") == 3 and "第四" not in text
+    assert why == "ok cut 1" and text.count("「") == 3 and "第四" not in text
+
+
+def test_a_sentence_that_needs_what_is_around_it_is_not_sent():
+    renew = hit(1, url="https://a", title="续签", text=(
+        "续签\n最早可在到期前约 3 个月提交续签申请。\n如果你没有满足上述任何一项要求：\n"
+        "· 你必须在你学生签证（Student Pass）和/或i-Kad到期前四个月提交续签申请；并且\n· 你必须联系 ISP。"))
+    faq = hit(2, url="https://b", title="补考", text="补考\n答：不，你必须使用补考申请表进行申请。")
+    cancel = hit(3, url="https://c", title="取消签证", text="取消签证\n此流程也适用于你前往休学的情况。\n续签需要同时满足以下要求：\n· 成绩要求 WAM 至少 50。")
+    hits = [renew, faq, cancel]
+    # The deadline without the condition above it told everyone to apply four months ahead.
+    text, why = ground("[1] 最早可在到期前约 3 个月提交续签申请\n[1] 你必须在你学生签证（Student Pass）和/或i-Kad到期前四个月提交续签申请", hits)
+    assert why == "ok cut 1" and "四个月" not in text
+    assert ground("[1] 你必须联系 ISP", hits) == (None, "fragment")              # a list item under a condition
+    assert ground("[2] 你必须使用补考申请表进行申请", hits) == (None, "fragment")   # "不，" answers a question not shown
+    assert ground("[3] 也适用于你前往休学的情况\n[3] 成绩要求 WAM 至少 50", hits) == (None, "fragment")
+    assert ground("[1] 如果你没有满足上述任何一项要求", hits) == (None, "fragment")
+
+
+def test_an_article_sentence_broken_over_lines_is_sent_whole():
+    art = hit(1, "article", "https://mp.weixin.qq.com/s/x", "交换", "交换\n多数项目按一学期\n算。一学期通常对应\n18–24\n个\nMonash\n学分。\n下一段")
+    text, why = ground("[1] 一学期通常对应", [art])
+    assert why == "ok" and text.startswith("资料原文：\n「一学期通常对应18–24个Monash学分。」[1]\n")
+    assert ground("[1] 多数项目按一学期", [art])[0].startswith("资料原文：\n「多数项目按一学期算。」[1]\n")
+
+
+def test_an_australian_campus_page_is_marked_and_used_only_when_nothing_else_answers():
+    au = hit(1, url="https://www.monash.edu/students/admin/change-documents", title="医疗证明",
+             text="医疗证明\n如果你在校园内，你可以在大学健康服务处预约医疗证明。")
+    oshc = hit(2, url="https://www.monash.edu/oshc", title="保险", text="保险\n对于不持学生签证的海外访客，我们强烈建议自行购买在澳期间的个人医疗保险。")
+    my = hit(3, url="https://www.monash.edu.my/health", title="健康", text="健康\n校内诊所可以开具医疗证明。")
+    policy = hit(4, url="https://www.monash.edu/policy-bank/x", title="政策", text="政策\n特殊考虑要在截止后两个工作日内申请。")
+    assert rag.australian(au) and not rag.australian(my) and not rag.australian(policy)
+    text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明", [au, oshc, my, policy])
+    assert why == "ok" and "（澳洲校区页面，马来西亚校区可能不同）" in text
+    text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明\n[3] 校内诊所可以开具医疗证明", [au, oshc, my])
+    assert why == "ok cut 1" and "大学健康服务处" not in text and "澳洲" not in text
+    assert ground("[2] 我们强烈建议自行购买在澳期间的个人医疗保险", [au, oshc, my]) == (None, "fragment")
+    assert "澳洲校区" in rag.messages("q", [au, my])[1]["content"]
+    assert ground("[4] 特殊考虑要在截止后两个工作日内申请", [au, oshc, my, policy])[1] == "ok"
 
 
 def test_ground_drops_a_reply_with_no_quote_or_no_answer():
@@ -126,13 +166,27 @@ def test_a_question_the_rules_miss_is_answered_from_the_passages_with_sources(kb
     outs, (route, detail) = run(kb, fake, steps, monkeypatch)
     assert [o.to for o in outs] == [USER]           # nothing forwarded to the owner
     text = outs[0].text
-    assert text.startswith("资料原文：\n「签证到期前三个月在 EMGS 网站提交续签申请」[1]\n\n参考：\n"
+    assert text.startswith("资料原文：\n「签证到期前三个月在 EMGS 网站提交续签申请，带护照。」[1]\n\n参考：\n"
                            "[1] 官方 FAQ：学生签证怎么续签\n" + VISA_URL)
     assert NOTE in text and config.HUB_SITE in text
     assert route == "rag" and detail.startswith("chunks ") and " ok 340t " in detail
     auth, body = fake.requests[0]
     assert auth == "Bearer test-key" and body["model"] == "glm-4-flash" and body["temperature"] == 0
     assert "[1] 官方 FAQ《学生签证怎么续签》" in body["messages"][1]["content"]
+
+
+def test_the_hub_links_go_under_the_sources_even_when_a_quote_has_a_link(kb, monkeypatch):
+    Chunks(kb).sync("hub_faq", [Doc("hub_faq", "fees", 0, "https://www.monash.edu.my/fees", "学费怎么交",
+                                    "答：学费在 https://www.monash.edu.my/pay 网上缴纳。")])
+    fake = FakeLLM()
+    fake.reply = "[1] 学费在 https://www.monash.edu.my/pay 网上缴纳"
+    monkeypatch.setattr(hub.guides, "link", lambda url: f"{config.HUB_SITE}/guides/x?u={url[-3:]}")
+
+    async def steps(b):
+        return await b.answer("学费怎么交")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    quoted, sources = reply.split("\n\n参考：\n")
+    assert route == "rag" and "📘" not in quoted and "📘" in sources
 
 
 def test_the_same_question_again_comes_from_the_cache(kb, monkeypatch):

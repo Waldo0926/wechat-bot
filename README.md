@@ -66,9 +66,12 @@ never for a unit or degree code:
 1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.
 2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages. It does not
    write an answer: it may only pick up to 3 sentences from them, word for word, as `[n] sentence`, or say "这个我不确定".
-3. The code checks that each quote is in the passage it names (spaces ignored) and drops the ones that are not. Only
-   the quotes found are sent, with their pages and links under them and a line saying they are excerpts. When the model
-   says the passages do not answer the question, or none of its quotes is found, a weak rule match is not sent either:
+3. The code checks that each quote is in the passage it names (spaces ignored) and drops the ones that are not. A
+   quote is sent as the whole sentence it is in, and not at all when it cannot be read right alone: a list item under
+   a condition ("如果你没有满足上述任何一项要求："), a line ending in "；并且" or "：", or one starting with "此流程"
+   or an FAQ's "不，". A page of the Australian campuses is used only when no Malaysia page is quoted, and is marked.
+   The sentences are sent with their pages and links under them and a line saying they are excerpts. When the model
+   says the passages do not answer the question, or none of its quotes can be sent, a weak rule match is not sent either:
    the question goes to the owner. The owner's rule (2026-10-24) is better "不知道" than a wrong procedure, and free
    models asked to answer in their own words added steps no passage has.
 4. On the 公众号 a question the rules did answer waits only for what is left of the 4 s budget; a timeout or an error

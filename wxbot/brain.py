@@ -240,7 +240,9 @@ class Brain:
             return reply, route, f"{detail} | rag skipped: no time".strip()
         got = await self.rag.answer(question, timeout)
         if got.text:
-            return self._with_hub(got.text, question), "rag", got.detail
+            # The Hub links go under the sources, never between the quotes (a quote may hold a link).
+            quoted, sep, sources = got.text.partition("\n\n参考：\n")
+            return quoted + sep + self._with_hub(sources, question), "rag", got.detail
         if got.unsure:
             # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
             # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the
