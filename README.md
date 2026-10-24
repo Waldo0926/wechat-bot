@@ -69,7 +69,8 @@ never for a unit or degree code:
 3. The code checks that each quote is in the passage it names (spaces ignored) and drops the ones that are not. A
    quote is sent as the whole sentence it is in, and not at all when it cannot be read right alone: a list item under
    a condition ("如果你没有满足上述任何一项要求："), a line ending in "；并且" or "：", or one starting with "此流程"
-   or an FAQ's "不，". A page of the Australian campuses is used only when no Malaysia page is quoted, and is marked.
+   or a "不，" with no question in front of it. When a taught Q&A or the Hub's FAQ answers, guide pages and articles are
+   not mixed in. A guide page of the Australian campuses is used only when no Malaysia page is quoted, and is marked.
    The sentences are sent with their pages and links under them and a line saying they are excerpts. When the model
    says the passages do not answer the question, or none of its quotes can be sent, a weak rule match is not sent either:
    the question goes to the owner. The owner's rule (2026-10-24) is better "不知道" than a wrong procedure, and free

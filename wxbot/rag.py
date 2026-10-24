@@ -60,14 +60,15 @@ HARD_TIMEOUT_S = 20.0        # a call that ran past the reply keeps going this l
 PASSAGE_CHARS = 600
 MAX_QUOTES = 3
 MIN_QUOTE = 6                # characters, so that a quote says something
-MAX_SENTENCE = 250           # a quote widened past this is a paragraph with no full stop: not sent
+MAX_SENTENCE = 180           # a quote widened past this is a paragraph with no full stop: not sent
 
 # "[2] 原句" per line; gpt-oss writes 【2†L9-L12】 and some models full-width brackets.
 _LINE = re.compile(r"^\s*(?:[-*•]\s*)?[\[【](\d{1,2})(?:†[^】\]]*)?[\]】]\s*[:：]?\s*(.+?)\s*$")
 _QUOTE_MARKS = "「」『』“”\"'《》 "
 _END = "。！？!?"
-_PUNCT = _END + "，,；;：:、）)】」』”\"'…—-|"
-_LIST_ITEM = re.compile(r"^\s*(?:[·•\-*]|\d{1,2}[.、)）])\s*")
+_STOP = "✓✔｜|"             # 马莫百科 checklists and section numbers ("10｜最后…"): a sentence stops there
+_LINE_DONE = _END + "：:；;" + _STOP
+_LIST_ITEM = re.compile(r"^\s*(?:[·•\-*#✓✔｜|]|\d{1,2}[.、)）｜|])\s*")
 _FAQ_PREFIX = re.compile(r"^(?:答|问|A|Q)\s*[:：]\s*")
 # A sentence that starts like this leans on the one before it, or answers a question that is not shown.
 _LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|如果这|如果不|不[，,。]|否[，,]|是的?[，,]|可以[，,]"
@@ -94,7 +95,10 @@ def normalise(question: str) -> str:
 
 
 def australian(h: Hit) -> bool:
-    """A monash.edu page for the Australian campuses; the policy bank is for every campus."""
+    """A monash.edu guide page for the Australian campuses; the policy bank is for every campus. Taught Q&A
+    and the Hub's FAQ are written for Malaysia students even when their link is on monash.edu."""
+    if h.source != "hub_guide":
+        return False
     m = re.match(r"https?://(?:www\.)?monash\.edu(?![.\w])(/[^?#]*)?", h.url or "")
     return bool(m) and not (m.group(1) or "").startswith(("/policy-bank", "/malaysia"))
 
@@ -133,7 +137,7 @@ def _soft_break(text: str, i: int, h: Hit) -> bool:
     if h.source != "article":
         return False
     before, after = text[:i].rstrip(), text[i + 1:].lstrip()
-    return bool(before) and bool(after) and before[-1] not in _PUNCT and not _LIST_ITEM.match(after)
+    return bool(before) and bool(after) and before[-1] not in _LINE_DONE and not _LIST_ITEM.match(after)
 
 
 def sentence(quote: str, h: Hit) -> tuple[int, int] | None:
@@ -147,9 +151,11 @@ def sentence(quote: str, h: Hit) -> tuple[int, int] | None:
         return None
     start, end = idx[at], idx[at + len(q) - 1] + 1
     floor = text.find("\n") + 1 if text.startswith(h.title + "\n") else 0
-    while start > floor and text[start - 1] not in _END and not (text[start - 1] == "\n" and not _soft_break(text, start - 1, h)):
+    while start > floor and text[start - 1] not in _END + _STOP \
+            and not (text[start - 1] == "\n" and not _soft_break(text, start - 1, h)):
         start -= 1
-    while end < len(text) and text[end - 1] not in _END and not (text[end] == "\n" and not _soft_break(text, end, h)):
+    while end < len(text) and text[end - 1] not in _END and text[end] not in _STOP \
+            and not (text[end] == "\n" and not _soft_break(text, end, h)):
         end += 1
     return start, end
 
@@ -186,8 +192,12 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
     header = _list_header(h.text, span[0])
     if len(bare) > MAX_SENTENCE:
         return whole, "too long"
-    if _LEANS_BACK.match(bare) or _LEANS_ON.search(bare):
+    # "答：可以，这叫 intermission" opens the answer to the question in the title: that is fine.
+    opens_answer = h.source in ("qa", "hub_faq") and bool(_FAQ_PREFIX.match(whole))
+    if (_LEANS_BACK.match(bare) and not opens_answer) or _LEANS_ON.search(bare):
         return whole, "needs context"
+    if bare.endswith(("？", "?")):
+        return whole, "a question"
     if header is not None and header.endswith((":", "：")):
         return whole, "list item"
     if _AUSTRALIA.search(bare):
@@ -217,6 +227,12 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
             lean.append(f"{why}: {whole}")
         elif (n, whole) not in found:
             found.append((n, whole))
+    # Taught Q&A and the Hub's FAQ are written for these students and checked; when they answer, a guide page
+    # or an article is not added to them (an old FAQ page said "你必须选择参加考核" next to qa#22's "可以不考").
+    curated = [(n, q) for n, q in found if hits[n - 1].source in ("qa", "hub_faq")]
+    if curated and len(curated) < len(found):
+        lean += [f"not curated: {q}" for n, q in found if (n, q) not in curated]
+        found = curated
     # The Australian campuses' page only when nothing from a Malaysia page answers.
     if any(not australian(hits[n - 1]) for n, _ in found):
         lean += [f"australian page: {q}" for n, q in found if australian(hits[n - 1])]

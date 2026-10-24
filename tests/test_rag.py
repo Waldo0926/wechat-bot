@@ -24,7 +24,7 @@ def hit(i, source="hub_faq", url=None, title="t", text=None):
 
 
 def test_ground_sends_quotes_found_word_for_word_with_their_pages_renumbered():
-    hits = [hit(1, url="https://a", text="续签要在签证到期前三个月提交。"),
+    hits = [hit(1, "hub_guide", url="https://a", text="续签要在签证到期前三个月提交。"),
             hit(2, "qa", None, "宿舍怎么申请", "答：去 Monash Residence 官网申请住宿。"),
             hit(3, "article", "https://mp.weixin.qq.com/s/x", text="先在 EMGS 网站\n交申请，再等邮件通知。")]
     text, why = ground("[3] 先在 EMGS 网站交申请\n[1] 「续签要在签证到期前三个月提交」\n[9] 还有别的", hits)
@@ -32,7 +32,7 @@ def test_ground_sends_quotes_found_word_for_word_with_their_pages_renumbered():
     body, sources = text.split("\n\n参考：\n")
     # Each quote is sent as the whole sentence it is in.
     assert body == "资料原文：\n「先在 EMGS 网站交申请，再等邮件通知。」[1]\n「续签要在签证到期前三个月提交。」[2]"
-    assert sources.splitlines()[:4] == ["[1] 马莫百科：t", "https://mp.weixin.qq.com/s/x", "[2] 官方 FAQ：t", "https://a"]
+    assert sources.splitlines()[:4] == ["[1] 马莫百科：t", "https://mp.weixin.qq.com/s/x", "[2] 官网：t", "https://a"]
     assert sources.endswith(NOTE)
     assert ground("[2] 去 Monash Residence 官网申请住宿", hits)[0].endswith(
         "「去 Monash Residence 官网申请住宿。」[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请\n" + NOTE)
@@ -69,7 +69,7 @@ def test_a_sentence_that_needs_what_is_around_it_is_not_sent():
     renew = hit(1, url="https://a", title="续签", text=(
         "续签\n最早可在到期前约 3 个月提交续签申请。\n如果你没有满足上述任何一项要求：\n"
         "· 你必须在你学生签证（Student Pass）和/或i-Kad到期前四个月提交续签申请；并且\n· 你必须联系 ISP。"))
-    faq = hit(2, url="https://b", title="补考", text="补考\n答：不，你必须使用补考申请表进行申请。")
+    faq = hit(2, "hub_guide", url="https://b", title="补考", text="补考\n常见问题\n· 不，你必须使用补考申请表进行申请。")
     cancel = hit(3, url="https://c", title="取消签证", text="取消签证\n此流程也适用于你前往休学的情况。\n续签需要同时满足以下要求：\n· 成绩要求 WAM 至少 50。")
     hits = [renew, faq, cancel]
     # The deadline without the condition above it told everyone to apply four months ahead.
@@ -79,6 +79,30 @@ def test_a_sentence_that_needs_what_is_around_it_is_not_sent():
     assert ground("[2] 你必须使用补考申请表进行申请", hits) == (None, "fragment")   # "不，" answers a question not shown
     assert ground("[3] 也适用于你前往休学的情况\n[3] 成绩要求 WAM 至少 50", hits) == (None, "fragment")
     assert ground("[1] 如果你没有满足上述任何一项要求", hits) == (None, "fragment")
+    # "可以，" right after "答：" answers the question in the title of a taught Q&A or an FAQ.
+    pause = hit(4, "hub_faq", url="https://www.monash.edu/x", title="可以休学吗", text="可以休学吗\n答：可以，这叫 intermission（休学）。")
+    assert ground("[1] 可以，这叫 intermission（休学）", [pause])[0].startswith("资料原文：\n「可以，这叫 intermission（休学）。」[1]")
+    # A question from the passage is not an answer.
+    table = hit(5, "article", url="https://mp.weixin.qq.com/s/t", title="交换", text="交换\n多数项目按一学期规划\n最后一学期可以交换吗？")
+    assert ground("[1] 多数项目按一学期规划", [table]) == (None, "fragment")
+
+
+def test_taught_answers_and_the_faq_are_not_mixed_with_guide_pages():
+    qa = hit(1, "qa", "https://www.monash.edu/exams/supplementary", "挂了一门有补考吗",
+             "问：挂了一门有补考吗\n答：45 到 49 分自动有补考，不用申请也不能申请。")
+    old = hit(2, "hub_guide", "https://www.monash.edu.my/business/faq", "商学院 FAQ",
+              "商学院 FAQ\n如果你符合补考的资格要求，你必须选择参加考核。")
+    assert not rag.australian(qa)
+    text, why = ground("[1] 45 到 49 分自动有补考，不用申请也不能申请\n[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])
+    assert why == "ok cut 1" and "必须选择" not in text
+    assert ground("[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])[1] == "ok"
+
+
+def test_an_article_sentence_stops_at_a_checklist_mark_or_a_section_number():
+    art = hit(1, "article", "https://mp.weixin.qq.com/s/v", "续签", "续签\n可以继续看《交换指南》\n10｜最后把重点压缩成一张清单\n"
+              "✓ 最早可提前约 3 个月提交续签\n✓ Coursework：WAM 至少 50")
+    text, why = ground("[1] 最早可提前约 3 个月提交续签", [art])
+    assert why == "ok" and text.startswith("资料原文：\n「最早可提前约 3 个月提交续签」[1]\n")
 
 
 def test_an_article_sentence_broken_over_lines_is_sent_whole():
@@ -89,11 +113,11 @@ def test_an_article_sentence_broken_over_lines_is_sent_whole():
 
 
 def test_an_australian_campus_page_is_marked_and_used_only_when_nothing_else_answers():
-    au = hit(1, url="https://www.monash.edu/students/admin/change-documents", title="医疗证明",
+    au = hit(1, "hub_guide", url="https://www.monash.edu/students/admin/change-documents", title="医疗证明",
              text="医疗证明\n如果你在校园内，你可以在大学健康服务处预约医疗证明。")
-    oshc = hit(2, url="https://www.monash.edu/oshc", title="保险", text="保险\n对于不持学生签证的海外访客，我们强烈建议自行购买在澳期间的个人医疗保险。")
-    my = hit(3, url="https://www.monash.edu.my/health", title="健康", text="健康\n校内诊所可以开具医疗证明。")
-    policy = hit(4, url="https://www.monash.edu/policy-bank/x", title="政策", text="政策\n特殊考虑要在截止后两个工作日内申请。")
+    oshc = hit(2, "hub_guide", url="https://www.monash.edu/oshc", title="保险", text="保险\n对于不持学生签证的海外访客，我们强烈建议自行购买在澳期间的个人医疗保险。")
+    my = hit(3, "hub_guide", url="https://www.monash.edu.my/health", title="健康", text="健康\n校内诊所可以开具医疗证明。")
+    policy = hit(4, "hub_guide", url="https://www.monash.edu/policy-bank/x", title="政策", text="政策\n特殊考虑要在截止后两个工作日内申请。")
     assert rag.australian(au) and not rag.australian(my) and not rag.australian(policy)
     text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明", [au, oshc, my, policy])
     assert why == "ok" and "（澳洲校区页面，马来西亚校区可能不同）" in text

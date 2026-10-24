@@ -12,10 +12,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   the code checks each one is in the passage it names (spaces ignored) and sends only those, as 「quote」[1] with the
   pages under them and a line saying they are excerpts. Each quote is widened to its whole sentence (马莫百科
   articles break lines mid-sentence), and a sentence that leans on what is around it is not sent: a list item under a
-  condition, one ending in "；并且" or "：", one starting with "此流程" or an FAQ's "不，". Australian campus pages are
-  used only when no Malaysia page is quoted, and marked. The Hub links go under the sources, not between the quotes.
+  condition, one ending in "；并且" or "：", one starting with "此流程" or a "不，" with no question in front of it. When taught Q&A or
+  the Hub's FAQ answers, guide pages and articles are not mixed in. Australian campus guide pages are used only when no
+  Malaysia page is quoted, and marked. The Hub links go under the sources, not between the quotes.
   When no quote can be sent, the question goes to the owner like an unsure one. The cache key includes the prompt, so answers made under the old prompt are not reused.
-  / RAG 回答只摘原文：在线上知识库上试答时，免费模型用自己的话回答会补出资料里没有的步骤（“老师会替你申请特殊考虑”），也会改事实（“贴纸剩 14 天或更少时收护照”变成“过期后有 14 天宽限期”），裁判模型没发现。现在模型只能从资料里摘最多 3 句，写成 `[编号] 原句`；程序逐字核对每句是否在它标的那段资料里（忽略空格），只发核对通过的，格式是「原句」[1]，下面列出页面和说明是原文摘录。摘句按所在的整句发出（马莫百科文章会在句子中间换行）；离开上下文会看错的句子不发，比如条件下面的列表项、以“；并且”或“：”结尾的、以“此流程”或 FAQ 里的“不，”开头的。澳洲校区页面只在没有马来西亚页面可摘时才用，并会标出来。Monash Hub 链接放在参考来源下面，不再夹在摘句中间。一句都不能发时，和“不确定”一样转给作者。缓存的键包含提示词，旧提示词下的回答不会再用。
+  / RAG 回答只摘原文：在线上知识库上试答时，免费模型用自己的话回答会补出资料里没有的步骤（“老师会替你申请特殊考虑”），也会改事实（“贴纸剩 14 天或更少时收护照”变成“过期后有 14 天宽限期”），裁判模型没发现。现在模型只能从资料里摘最多 3 句，写成 `[编号] 原句`；程序逐字核对每句是否在它标的那段资料里（忽略空格），只发核对通过的，格式是「原句」[1]，下面列出页面和说明是原文摘录。摘句按所在的整句发出（马莫百科文章会在句子中间换行）；离开上下文会看错的句子不发，比如条件下面的列表项、以“；并且”或“：”结尾的、以“此流程”或前面没有问题的“不，”开头的。已教问答或 Hub FAQ 能回答时，不混入指南页和文章。澳洲校区指南页只在没有马来西亚页面可摘时才用，并会标出来。Monash Hub 链接放在参考来源下面，不再夹在摘句中间。一句都不能发时，和“不确定”一样转给作者。缓存的键包含提示词，旧提示词下的回答不会再用。
 
 ### Added / 新增
 - **Evaluation set and report.** `eval/questions.jsonl` has 50 questions: 43 the sources answer (taught Q&A asked another
