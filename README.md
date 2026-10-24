@@ -166,6 +166,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_HOME` | repo root | where `data/` lives |
 | `WXBOT_HUB_API` | `http://127.0.0.1:8100/api/v1` | Monash Hub API base |
 | `WXBOT_HUB_YEAR` | none (the Hub's default) | Handbook year to answer from; a year typed in the question wins |
+| `WXBOT_HUB_CAMPUS` | `malaysia` | campus whose official pages the Hub ranks first; empty sends none |
 | `WXBOT_MP_TOKEN` | none | token typed into the 公众号 backend; the `/mp` server is off without it |
 | `WXBOT_MP_PORT` | `8102` | local port of the `/mp` server |
 | `WXBOT_OWNER_NAME` | `Waldo` | name used in "转给 …" replies |
