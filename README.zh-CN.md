@@ -52,7 +52,7 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 3. 没有任何引用的回答直接丢掉。合格的回答下面列出引用的页面和链接，并注明是大模型根据这些资料整理的。模型说资料里没有答案时，规则的弱匹配答案也不发，问题转给作者（作者 2026-10-24 定的）。
 4. 公众号上，规则已经有答案的问题只等 4 秒预算里剩下的时间；超时或出错就用规则的答案。超时的调用会在后台跑完并缓存 7 天，再问一次就是秒回。
 
-打开后，问题原文（不含用户 id）会发给模型服务商。和规则比效果如何，见 [docs/EVAL.md](docs/EVAL.md)。
+打开后，问题原文（不含用户 id）会发给模型服务商。和规则比效果如何，见 [docs/EVAL.md](docs/EVAL.md)：`python -m wxbot eval --mode rule|rag [--judge]` 跑 `eval/questions.jsonl` 里的 50 道题，报告检索命中@5、回答带正确链接、固定裁判模型打分的正确率、不该答的没乱答、无引用被丢弃、超时和 P50/P95 耗时，每次运行一行。
 
 ## 功能
 
@@ -106,7 +106,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
@@ -162,6 +162,8 @@ wxbot/
   retrieve.py   片段的混合检索（词语重叠 + 向量，RRF 融合）
   llm.py        OpenAI 兼容的聊天接口客户端（直接用 aiohttp）
   rag.py        RAG 回答：提示词、引用检查、缓存、超时
+  evaluate.py   `eval`：在 eval/questions.jsonl 上比较规则和 RAG 回答，生成报告
+eval/           评测题目（和可选的人工标注）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
   tasks.py      spawn()：启动后台任务并保留引用，保证跑完
 deploy/         systemd 单元、nginx 站点、安装/部署脚本

@@ -40,15 +40,18 @@ def extra_fields() -> dict:
 
 
 async def chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: float, model: str | None = None,
-               max_tokens: int = 300) -> Reply:
-    if not config.LLM_KEY:
+               max_tokens: int = 300, base: str | None = None, key: str | None = None,
+               extra: dict | None = None) -> Reply:
+    """base, key and extra default to the WXBOT_LLM_* settings (eval's judge passes its own)."""
+    key = key if key is not None else config.LLM_KEY
+    if not key:
         raise LLMError("WXBOT_LLM_KEY is not set")
     body = {"model": model or config.LLM_MODEL, "messages": messages, "temperature": 0, "max_tokens": max_tokens,
-            **extra_fields()}
+            **(extra_fields() if extra is None else extra)}
     start = time.monotonic()
     try:
-        async with http.post(f"{config.LLM_BASE}/chat/completions", json=body,
-                             headers={"Authorization": f"Bearer {config.LLM_KEY}"},
+        async with http.post(f"{(base or config.LLM_BASE).rstrip('/')}/chat/completions", json=body,
+                             headers={"Authorization": f"Bearer {key}"},
                              timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
             if resp.status != 200:
                 # The body says why (bad key, rate limit, content filter); never the key itself.

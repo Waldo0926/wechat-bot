@@ -293,5 +293,18 @@ tokens and the time. Once the evaluation ([docs/EVAL.md](EVAL.md)) looks right, 
 rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited`, `unsure`,
 `error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
 
+**Evaluating.** `eval` runs `eval/questions.jsonl` through the rules (`--mode rule`) or the rules plus the RAG answer
+(`--mode rag`, any `--model`; the cache is off so every question calls the model), with the same 4 s budget as the
+公众号. `--judge` marks each answer 0/1 against its expected points with a fixed judge (`WXBOT_JUDGE_MODEL`, default
+glm-4-flash, and `WXBOT_JUDGE_BASE` / `WXBOT_JUDGE_KEY`, defaulting to the `WXBOT_LLM_*` ones), so runs with different
+models are comparable. Every run is kept in `data/eval/results.json` under its `--name`, and the report with all runs is
+written to `data/eval/EVAL.md` (the `wxbot` user cannot write `docs/`). Run it through `systemd-run` as above, e.g.
+`... -m wxbot eval --mode rag --judge`, then copy the report into the repository from the laptop:
+`scp mcs21-vps:/opt/wechat-bot/data/eval/EVAL.md docs/EVAL.md`. To try another provider for one run, put its three
+`WXBOT_LLM_*` lines in a root-only file (say `/root/groq.env`, mode 600) and add `-p EnvironmentFile=/root/groq.env`
+after the first one: the later file wins, `.env` stays as it is, and the key is not on the command line.
+Human labels go in `eval/labels.jsonl` (`{"id": "q01", "run": "rag glm-4-flash", "correct": 1}` per line); the report
+then shows how often the judge agrees.
+
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
