@@ -10,7 +10,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import bot, config, mamo
+from . import bot, config, hub, mamo
 from .brain import Brain
 from .kb import KB
 
@@ -18,6 +18,7 @@ from .kb import KB
 async def _ask(question: str) -> None:
     kb = KB(config.DB_FILE)
     async with aiohttp.ClientSession() as http:
+        await hub.guides.load_now(http)
         reply, route, detail = await Brain(kb, http, set()).answer(question)
     print(f"[{route} {detail}]\n{reply or '(miss -> 转给 Waldo)'}")
 

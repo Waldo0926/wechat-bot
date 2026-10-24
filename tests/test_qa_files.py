@@ -42,6 +42,7 @@ def test_every_pair_links_an_article(kb):
     ("马来西亚学生要修哪些通识课", "MPU3182"), ("MPU3172是什么", "MPU3172"), ("26S1入学MPU", "Monash Malaysia Connect"),
     ("学校地址", "Jalan Lagoon Selatan"), ("从机场怎么去学校", "SunU-Monash"), ("校车几点", "22:15"),
     ("教室在哪", "Monash Study app"), ("学校地图", "Monash Study app"),
+    ("GPA怎么算", "Σ(等级分 × 学分)"), ("WAM怎么算", "wam/calculator"), ("绩点", "HD 4.0"), ("MPU算WAM吗", "不算进"),
     ("巴士", "22:15"), ("公交", "SunU-Monash"), ("LT在哪", "Monash Study app"), ("GS是什么", "MPU3172"),
     ("马来语课要修吗", "MPU3143"),
     ("什么是hurdle", "2026 年 12 月 31 日"), ("hurdle改了什么", "additional assessment"),
@@ -64,7 +65,7 @@ def test_topics_get_their_answer(kb, question, expected):
 
 @pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
                                       "FIT2004考试难吗", "怎么申请奖学金", "银行卡怎么办", "期末考试什么时候",
-                                      "WAM门槛", "多少分及格",
-                                      "WAM怎么算", "GPA怎么算", "2026下半年入学要准备什么"])
+                                      "多少分及格",
+                                      "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None
