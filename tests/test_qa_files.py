@@ -23,6 +23,13 @@ def _answer(kb, q):
     return kb.get_qa(m[0].id)["answer"] if sure else None
 
 
+def test_no_answer_sends_students_to_ask_mira(kb):
+    # Ask Mira was switched off in October 2026; MoVA and Monash Connect replaced it.
+    for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
+        answer = item["answer"].lower().replace(" ", "")
+        assert "askmira.monash" not in answer and "student hub 或" not in answer, item["phrases"][0]
+
+
 def test_every_link_is_a_source(kb):
     # An answer Waldo gave from his own experience (where the printers are) can have no link.
     for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
@@ -71,6 +78,8 @@ def test_every_link_is_a_source(kb):
     ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
     ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
     ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"),
+    ("AskMira用不了", "MoVA"), ("MoVA是什么", "MoVA"), ("面对面咨询服务", "Building 3"),
+    ("Monash Connect在哪", "Building 3"), ("Allocate显示Full", "MoVA"), ("签到码漏填了", "MoVA"),
     ("期末考试那天有事能推迟考吗", "deferred-and-rescheduled-assessments"), ("期末考试挂了怎么办", "45 到 49"),
 ])
 def test_topics_get_their_answer(kb, question, expected):

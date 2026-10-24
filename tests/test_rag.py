@@ -110,6 +110,14 @@ def test_a_table_row_or_a_past_year_is_not_sent(monkeypatch):
     assert ground("[1] 期末考核期一般在每学期末", [finals])[1] == "ok"
 
 
+def test_a_sentence_sending_students_to_ask_mira_is_not_sent():
+    page = hit(1, "hub_guide", "https://www.monash.edu.my/sass/faqs", "SASS 常见问题",
+               "SASS 常见问题\n通过 AskMira 联系学位课程顾问。\n线上 Ask Mira 提交工单。\n学位课程顾问可以帮你规划选课。")
+    assert ground("[1] 通过 AskMira 联系学位课程顾问", [page]) == (None, "fragment")
+    assert ground("[1] 线上 Ask Mira 提交工单", [page]) == (None, "fragment")
+    assert ground("[1] 学位课程顾问可以帮你规划选课", [page])[1] == "ok"
+
+
 def test_an_article_sentence_stops_at_a_checklist_mark_or_a_section_number():
     art = hit(1, "article", "https://mp.weixin.qq.com/s/v", "续签", "续签\n可以继续看《交换指南》\n10｜最后把重点压缩成一张清单\n"
               "✓ 最早可提前约 3 个月提交续签\n✓ Coursework：WAM 至少 50")
