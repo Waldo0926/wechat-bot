@@ -5,14 +5,15 @@
 ![aiohttp](https://img.shields.io/badge/aiohttp-3.9%2B-2C5BB4?logo=aiohttp&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
-![No LLM](https://img.shields.io/badge/LLM-none-lightgrey)
+![LLM: optional](https://img.shields.io/badge/LLM-optional%2C%20off%20by%20default-lightgrey)
 
 [中文](README.zh-CN.md) · English
 
 A WeChat question-answering bot for the **马莫百科** (MUMGuide) official account, which serves students of
 Monash University Malaysia. A student follows the account and asks a question; the bot answers in Chinese
 from three sources, **with no language model and no token cost**, and always attaches the official link so
-the student can check the English original. Anything it cannot answer is forwarded to the owner, whose reply
+the student can check the English original. An optional RAG mode (off by default) lets a free chat model answer from
+the same sources, with numbered citations, when the rules find nothing. Anything it cannot answer is forwarded to the owner, whose reply
 is sent back and remembered.
 
 > Independent student project. Not affiliated with Monash University. Answers about enrolment, graduation or
@@ -53,11 +54,25 @@ Two WeChat channels, because each can do only part of the job:
 | iLink "ClawBot" (Tencent's official personal-bot API) | the owner only | private to the account that scanned the QR code; cannot be shared or join groups, so it is the admin console and the alert channel |
 | MonashGuide personal account via jwping/wxbot (`wxbot/pcwx.py`) | group chats, private chats | answers when @-ed in a group; unofficial, so it is a separate small account (ban risk accepted by the owner). With `WXBOT_OWNER_WXID` set, 待答 notes go to the owner's WeChat through it, and alerts fall back to it when ClawBot is down |
 
-## Why no AI
+## Rules first, a model only as an option
 
-Monash Hub is deliberately generative-AI-free, and so is this bot: matching is jieba words + CJK character
+Monash Hub is deliberately generative-AI-free, and so is this bot's main path: matching is jieba words + CJK character
 bigrams with IDF-weighted overlap (`wxbot/kb.py`), and every answer can be traced to a Q&A row, a Handbook
-field, or an article link. Do not add an LLM to the answering path without the owner's decision.
+field, or an article link.
+
+The **RAG mode** (`WXBOT_RAG=1`, off by default) is asked only when those rules found nothing or only a weak match, and
+never for a unit or degree code:
+
+1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.
+2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages, and is told
+   to answer only from them, cite each claim as [1][2], and say "这个我不确定" otherwise.
+3. A reply that cites nothing is thrown away and the question goes to the owner as before. A good one is sent with the
+   cited passages and their links listed under it, and a line saying a model wrote it from them.
+4. On the 公众号 a question the rules did answer waits only for what is left of the 4 s budget; a timeout or an error
+   falls back to the rules' answer. A call that ran late still finishes and is cached (7 days), so asking again is instant.
+
+Turning it on sends the question text (no user id) to the model's provider. How well it does against the rules is
+measured in [docs/EVAL.md](docs/EVAL.md).
 
 ## Features
 
@@ -78,7 +93,7 @@ field, or an article link. Do not add an LLM to the answering path without the o
 - Problems are reported to the owner's ClawBot chat (rate-limited per kind), or through MonashGuide when ClawBot is
   down, so nobody has to watch logs. Questions waiting over a day are brought up once a day, and `GET /health`
   (503 when the owner cannot be reached) is there for an outside uptime check.
-- A chunk index for the optional RAG mode (work in progress, nothing answers from it yet): taught Q&A, 马莫百科
+- A chunk index for the optional RAG mode: taught Q&A, 马莫百科
   articles and Monash Hub's Chinese guides and FAQ cut into short passages, searched by word overlap plus a local
   vector model (bge-small-zh on onnxruntime, CPU only), merged with reciprocal rank fusion. `python -m wxbot index`
   builds it, `python -m wxbot search 问题` shows the top 5. See [docs/OPERATIONS.md](docs/OPERATIONS.md) §10.
@@ -158,6 +173,12 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `off` (or no onnxruntime) = word overlap only |
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
+| `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |
+| `WXBOT_LLM_BASE` / `WXBOT_LLM_MODEL` | Zhipu's `https://open.bigmodel.cn/api/paas/v4` / `glm-4-flash` | any OpenAI-compatible endpoint and model |
+| `WXBOT_LLM_KEY` | none | the provider's API key (secret, only in `.env`) |
+| `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `{"reasoning_effort": "none"}` for Groq's qwen3 |
+| `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
+| `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
 
 See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
 
@@ -177,6 +198,8 @@ wxbot/
   chunks.py     the chunk index for the RAG mode: cutting, incremental updates, Monash Hub guides and FAQ
   embed.py      local sentence vectors (onnxruntime, optional)
   retrieve.py   hybrid search over the chunks (word overlap + vectors, RRF)
+  llm.py        OpenAI-compatible chat client (plain aiohttp)
+  rag.py        the RAG answer: prompt, citation check, cache, timeout
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
   tasks.py      spawn(): background tasks that are kept alive until they finish
 deploy/         systemd units, nginx site, install/push scripts

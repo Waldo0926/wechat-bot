@@ -255,8 +255,8 @@ copies from the checkout as it does now.
 ## 10. Chunk index for the RAG mode (optional)
 
 The index is what the optional RAG mode will read: taught Q&A, 马莫百科 articles, and Monash Hub's Chinese guide pages
-and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`). Nothing answers from it yet, and
-without these steps the bot behaves exactly as before.
+and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`). Without these steps the bot
+behaves exactly as before.
 
 1. Add `WXBOT_RAG=0` to `/opt/wechat-bot/.env`. Any `WXBOT_RAG` line makes `deploy/install.sh` install
    `requirements-rag.txt` (onnxruntime, tokenizers and numpy, CPU only, no PyTorch), so deploy once more with `./deploy/push.sh`.
@@ -276,3 +276,22 @@ inside a page, are left out, for the same reason the bot never pastes English Ha
 
 The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
 out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).
+
+**Trying and turning on the RAG answer.** Put the model settings in `.env` (`WXBOT_LLM_KEY`, and `WXBOT_LLM_BASE`,
+`WXBOT_LLM_MODEL`, `WXBOT_LLM_EXTRA` for anything but Zhipu's glm-4-flash; see `.env.example`). The `wxbot` user cannot
+read `.env` (root, 600), so a command that needs the key runs through systemd, which reads the file for it:
+
+```bash
+systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/opt/wechat-bot \
+  -p EnvironmentFile=/opt/wechat-bot/.env -E WXBOT_HOME=/opt/wechat-bot \
+  /opt/wechat-bot/venv/bin/python -m wxbot ask --rag "学生签证怎么续签"
+```
+
+`ask --rag` tries the RAG answer while `WXBOT_RAG` is still `0`, and prints the route (`rag`) with the chunk ids, the
+tokens and the time. Once the evaluation ([docs/EVAL.md](EVAL.md)) looks right, set `WXBOT_RAG=1` and
+`systemctl restart wechat-bot`; the log says `rag: on, model …`. The `log` table then has `route='rag'` rows, and a
+rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited`, `unsure`,
+`error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
+
+The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
+for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.

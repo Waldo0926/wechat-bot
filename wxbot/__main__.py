@@ -16,11 +16,15 @@ from .brain import Brain
 from .kb import KB
 
 
-async def _ask(question: str) -> None:
+async def _ask(question: str, use_rag: bool) -> None:
+    from . import rag
     kb = KB(config.DB_FILE)
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
-        reply, route, detail = await Brain(kb, http, set()).answer(question)
+        brain = Brain(kb, http, set(), rag.make(kb, http, force=use_rag))
+        if use_rag and brain.rag is None:
+            print("(RAG is not available: see the warning above)")
+        reply, route, detail = await brain.answer(question)
     print(f"[{route} {detail}]\n{reply or '(miss -> 转给 Waldo)'}")
 
 
@@ -103,6 +107,7 @@ def main() -> None:
     sub.add_parser("run")
     a = sub.add_parser("ask")
     a.add_argument("question")
+    a.add_argument("--rag", action="store_true", help="also try the RAG answer, even with WXBOT_RAG=0")
     t = sub.add_parser("teach")
     t.add_argument("question")
     t.add_argument("answer")
@@ -133,7 +138,7 @@ def main() -> None:
     elif args.cmd == "run":
         asyncio.run(bot.run())
     elif args.cmd == "ask":
-        asyncio.run(_ask(args.question))
+        asyncio.run(_ask(args.question, args.rag))
     elif args.cmd == "teach":
         print(f"#{KB(config.DB_FILE).add_qa(args.question, args.answer, args.url)}")
     elif args.cmd in ("mamo-add", "mamo-sync", "mamo-sync-api"):

@@ -5,7 +5,8 @@ Hub's Chinese guide pages and FAQ. Every chunk keeps the link it came from, so a
 point there. `python -m wxbot index` builds it; after that, mamo-sync and import-qa keep it current.
 
 Updating is incremental: a chunk whose text did not change keeps its vector, so a rerun only embeds
-what is new. Nothing here answers anyone yet: `python -m wxbot search` shows what a question would find.
+what is new. The RAG answer (wxbot/rag.py) reads it when WXBOT_RAG=1; `python -m wxbot search` shows
+what a question would find.
 """
 from __future__ import annotations
 
