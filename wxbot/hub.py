@@ -331,12 +331,22 @@ def teach_out_lines(i18n: HubI18n, unit: dict[str, Any] | None) -> list[str]:
     entries = [e for e in notice.get("entries") or [] if e.get("change") or e.get("plan")]
     if not entries:
         return []
-    lines = ["📌 " + (i18n.t("teachOut.title") or "学院通知：这门课有变动")]
+    title = "📌 " + (i18n.t("teachOut.title") or "学院通知：这门课有变动")
+    # Each faculty page is one campus's (applies_to). FIT2004's Australian and Malaysia entries list
+    # different degrees; FIT1049's change is on the Australian page only, so it is labelled as such.
+    campus = config.HUB_CAMPUS
+    if campus and any(e.get("applies_to") for e in entries):
+        here = [e for e in entries if e.get("applies_to") in (campus, None)]
+        if not here:
+            title += "（只有澳洲校区的页面写了，马来西亚校区的页面没有列这门课）" if campus == "malaysia" else ""
+        entries = here or entries
+    lines = [title]
     for e in entries[:3]:
         who = f"（{e['course']}）" if e.get("course") else ""
         lines.append("· " + "：".join(x for x in (f"{e.get('change') or ''}{who}", e.get("plan") or "") if x))
     sources = notice.get("sources") or {}
-    url = next((v.get("url") for v in sources.values() if isinstance(v, dict) and v.get("url")), None)
+    used = [sources.get(e.get("source")) for e in entries] + list(sources.values())
+    url = next((v.get("url") for v in used if isinstance(v, dict) and v.get("url")), None)
     lines.append("学院原文照录，请向学院确认是否适用于你的校区和入学年份。" + (f"\n🔗 {url}" if url else ""))
     return lines
 

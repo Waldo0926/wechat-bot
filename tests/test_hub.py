@@ -500,6 +500,31 @@ def test_teach_out_notice_keeps_the_faculty_wording():
     assert len(text.encode()) <= hub.OVERVIEW_BUDGET
 
 
+TEACH_OUT_SOURCES = {
+    "it-au": {"url": "https://www.monash.edu/it/current-students/courses/re-enrolment/undergraduate", "applies_to": "australia"},
+    "it-my": {"url": "https://www.monash.edu.my/it/current-students/Course-Offered/undergraduates/re-enrollment",
+              "applies_to": "malaysia"}}
+
+
+def test_teach_out_notice_is_the_malaysia_one_when_there_is_one():
+    unit = {**UNIT_2102, "teach_out": {"entries": [
+        {"change": "No longer offered", "course": "BCS, BSE", "plan": "Replace with FIT3234 (S1 and S2)",
+         "source": "it-au", "applies_to": "australia"},
+        {"change": "No longer offered", "course": "BCS, BCS in DS, BCS in AI, BSE", "plan": "Replace with FIT3234 (S1 and S2)",
+         "source": "it-my", "applies_to": "malaysia"}], "sources": TEACH_OUT_SOURCES}}
+    text = "\n".join(hub.teach_out_lines(I18N, unit))
+    assert "（BCS, BCS in DS, BCS in AI, BSE）" in text and "（BCS, BSE）" not in text
+    assert "monash.edu.my/it/" in text and "www.monash.edu/it/" not in text and "澳洲" not in text
+
+
+def test_teach_out_notice_only_on_the_australian_page_says_so():
+    unit = {**UNIT_2102, "teach_out": {"entries": [
+        {"change": "Final offering S2 2027", "course": "ALL", "plan": "Replace with FIT2119 from 2028 (S1 and S2)",
+         "source": "it-au", "applies_to": "australia"}], "sources": {"it-au": TEACH_OUT_SOURCES["it-au"]}}}
+    text = "\n".join(hub.teach_out_lines(I18N, unit))
+    assert "只有澳洲校区的页面写了" in text and "Replace with FIT2119" in text and "www.monash.edu/it/" in text
+
+
 def test_area_of_study_card():
     assert hub.aos_codes("MMEDCHEM01介绍") == ["MMEDCHEM01"] and hub.aos_codes("FIT2102") == []
     aos = {"aos_code": "MMEDCHEM01", "title": "药物化学", "aos_type": "主修", "study_level": "本科", "credit_points": 48,
