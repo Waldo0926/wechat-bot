@@ -173,3 +173,18 @@ Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址�
 4. 把 `wxbot.secureview.tech` 的 DNS（A 记录或隧道路由）切过去。公众号后台的 URL 和 Token 都不变，不用动；给公众号发条消息，回复应该来自新机器。
 5. 搬或者重新登录 MonashGuide（第 5b 节），看 `docker logs` 和群里 @ 一下。
 6. 看一天 `/health` 和提醒，没问题就关掉旧机器。异地备份的拉取（第 8 节）要改指向新机器。
+
+## 10. RAG 模式的片段索引（可选）
+
+可选的 RAG 模式会读这个索引：教过的问答、马莫百科推文、Monash Hub 的中文指南页和 FAQ，切成最多 500 字的片段（`kb.sqlite` 里的 `chunk` 表）。现在还没有任何回答用到它，不做下面这几步，机器人和以前完全一样。
+
+1. 在 `/opt/wechat-bot/.env` 里加一行 `WXBOT_RAG=0`。只要有 `WXBOT_RAG` 这一行，`deploy/install.sh` 就会装 `requirements-rag.txt`（onnxruntime、tokenizers 和 numpy，只用 CPU，不装 PyTorch），所以再用 `./deploy/push.sh` 部署一次。
+2. 建一次索引（第一次会把向量模型下载到 `data/models/`，大约 90 MB，并从 Hub 取所有中文指南页，要几分钟）：
+   ```bash
+   cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot index
+   ```
+3. 看一个问题能找到什么：`... -m wxbot search "学生签证怎么续签"` 打印前 5 条，带词语分数（`lex`）、余弦相似度（`cos`）和融合后的分数。
+
+建过一次以后它会自己保持更新：`mamo-sync`（每 6 小时）和 `import-qa` 都会更新索引，只有变了的片段才重新算向量。Hub 的页面只有 `last_changed` 变了才重新取，`index --full` 全部重取。在微信里 `教`、`改` 的问答，下一次同步时进索引。没装 onnxruntime 或设置 `WXBOT_EMBED_MODEL=off` 时，索引只用词语重叠。Hub 上没有中文的页面、页面里的英文句子都不收，和机器人从不贴英文 Handbook 段落是同一个原因。
+
+模型运行时大约占 300 MB 内存。要全部去掉：删掉 `data/models/`，从 `.env` 里去掉 `WXBOT_RAG`，再用 Python 执行 `DELETE FROM chunk`（VPS 上没装 `sqlite3` 命令）。

@@ -56,6 +56,7 @@ Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 ji
 - 作者在微信里管理：教、改、答、统计、查看（见下表）。
 - 匹配是关键词式的，所以要让作者看得到没答上的：`未命中` 列出近一周没答上和差一点命中的问题，附上可以直接发的 `也问`；每周一早上自动发一份小结；`同义词` 把同学混用的词（签证 / visa / EMGS）算成一个词。`tests/test_qa_files.py` 是调阈值用的标注集。
 - 出问题时机器人自己把提醒推到作者的 ClawBot（同类问题限频），ClawBot 掉线时改走 MonashGuide，不用盯日志。等了超过一天的待答问题每天提醒一次；`GET /health`（作者收不到消息时回 503）给外部监控用。
+- 给可选的 RAG 模式准备的片段索引（还在做，目前不用它回答）：教过的问答、马莫百科推文、Monash Hub 的中文指南和 FAQ 切成短片段，用词语重叠加本地向量模型（onnxruntime 跑 bge-small-zh，只用 CPU）检索，再用倒数排名融合（RRF）合并。`python -m wxbot index` 建索引，`python -m wxbot search 问题` 显示前 5 条。见[运维手册](docs/OPERATIONS.zh-CN.md)第 10 节。
 - 每晚自动备份知识库；可以单独导出教过的问答（不含用户数据）。
 - 同学的提问保留 `WXBOT_LOG_DAYS`（90）天后删除，任何人发「删除我的数据」都能删掉自己的全部记录（介绍里不提，作者决定不需要告诉用户）。
 
@@ -96,7 +97,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,export-qa,import-qa}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
@@ -122,6 +123,9 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | 手打的"@名字"也算 @ 了机器人 |
 | `WXBOT_OWNER_WXID` | 无 | 作者的 wxid：待答通知和备用告警通过 MonashGuide 发到这里 |
 | `WXBOT_MP_APPID`、`WXBOT_MP_SECRET` | 无 | 仅用于没在用的 `mamo-sync-api` |
+| `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | 片段索引用的本地向量模型；`off`（或没装 onnxruntime）就只用词语重叠 |
+| `WXBOT_MODELS_DIR` | `data/models` | 向量模型下载到哪 |
+| `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | 低于这两个分数的片段不算检索结果（词语覆盖率 / 余弦相似度） |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 
@@ -138,6 +142,9 @@ wxbot/
   ilink.py      腾讯 iLink Bot API 客户端
   pcwx.py       MonashGuide 个人号（群聊），通过 jwping/wxbot
   mamo.py       马莫百科文章抓取和文章列表同步
+  chunks.py     RAG 模式的片段索引：切分、增量更新、Monash Hub 指南和 FAQ
+  embed.py      本地句向量（onnxruntime，可选）
+  retrieve.py   片段的混合检索（词语重叠 + 向量，RRF 融合）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
   tasks.py      spawn()：启动后台任务并保留引用，保证跑完
 deploy/         systemd 单元、nginx 站点、安装/部署脚本
