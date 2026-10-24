@@ -67,7 +67,8 @@ never for a unit or degree code:
 2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages, and is told
    to answer only from them, cite each claim as [1][2], and say "这个我不确定" otherwise.
 3. Only the sentences that cite a passage are sent: a step the model adds on its own ("老师会替你申请特殊考虑") comes
-   without a number. A reply that cites nothing is thrown away. A good one is sent with the cited pages and their links listed under it,
+   without a number. Then a second model checks every sentence against the passages it cites and cuts the ones they do
+   not support; if none is left, or the check fails, nothing is sent. A reply that cites nothing is thrown away. A good one is sent with the cited pages and their links listed under it,
    and a line saying a model wrote it from them. When the model says the passages do not answer the question, a weak
    rule match is not sent either: the question goes to the owner (the owner's choice, 2026-10-24).
 4. On the 公众号 a question the rules did answer waits only for what is left of the 4 s budget; a timeout or an error
@@ -186,6 +187,9 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `'{"reasoning_effort": "low"}'` for Groq's gpt-oss (in single quotes) |
 | `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
+| `WXBOT_CHECK_MODEL` | `WXBOT_LLM_MODEL` | the second model that checks each sentence against its passages, e.g. `qwen/qwen3.8-27b` on Groq |
+| `WXBOT_CHECK_EXTRA` | `WXBOT_LLM_EXTRA` | extra JSON for the checking call, e.g. `'{"reasoning_effort": "none"}'` for qwen3 |
+| `WXBOT_RAG_CHECK` | `1` | `0` turns the check off (for eval comparisons only) |
 
 See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
 

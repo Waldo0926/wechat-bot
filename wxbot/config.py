@@ -85,3 +85,9 @@ LLM_EXTRA = os.environ.get("WXBOT_LLM_EXTRA", "")
 # for what is left of the 4 s.
 LLM_TIMEOUT = float(os.environ.get("WXBOT_LLM_TIMEOUT", "8"))
 RAG_CACHE_DAYS = float(os.environ.get("WXBOT_RAG_CACHE_DAYS", "7"))
+# Every RAG reply is checked sentence by sentence against the passages it cites by a second call, best with a
+# different model (on Groq its own rate limit, too), on the same endpoint and key. Sentences it does not mark as
+# supported are cut; with none left the question goes to the owner. Off (0) only for eval comparisons.
+RAG_CHECK = os.environ.get("WXBOT_RAG_CHECK", "1") != "0"
+CHECK_MODEL = os.environ.get("WXBOT_CHECK_MODEL", "") or LLM_MODEL
+CHECK_EXTRA = os.environ["WXBOT_CHECK_EXTRA"] if "WXBOT_CHECK_EXTRA" in os.environ else LLM_EXTRA

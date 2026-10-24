@@ -26,7 +26,9 @@ The main answering path has **no language model** and spends no tokens, matching
 On 2026-10-24 the owner decided to add an **optional RAG answer** (`wxbot/rag.py`, off unless `WXBOT_RAG=1`). It is
 asked only when the rules found nothing or only a weak match, never for a unit or degree code, and it must cite the
 chunks it was given (`wxbot/chunks.py`, `retrieve.py`); sentences without a citation are cut (that is where invented
-steps hide), and a reply with none is dropped. When the model says the passages do
+steps hide), a second model then checks each sentence against its passages and cuts what they do not support
+(`WXBOT_CHECK_MODEL`; an unchecked reply is never sent), and a reply with nothing left is dropped. The owner's rule
+(2026-10-24): better "不知道" than a wrong procedure. When the model says the passages do
 not answer the question, the weak rule answer is withheld too and the question goes to the owner (owner's choice: a
 "你问的是不是…" guess about something else is worse than "已转给作者"). A timeout or an error still falls back to the rules. Keep it that way: free models only (Zhipu glm-4-flash, Groq's free tier), no paid service, tests never call a
 real model or download one, and the rules stay the fallback when the model is slow or down.

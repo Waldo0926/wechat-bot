@@ -288,10 +288,12 @@ systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/o
 ```
 
 `ask --rag` tries the RAG answer while `WXBOT_RAG` is still `0`, and prints the route (`rag`) with the chunk ids, the
-tokens and the time. Once the evaluation ([docs/EVAL.md](EVAL.md)) looks right, set `WXBOT_RAG=1` and
+tokens and the time. Set `WXBOT_CHECK_MODEL` (and `WXBOT_CHECK_EXTRA`) to a second model for the sentence check; on Groq,
+`qwen/qwen3.8-27b` with `'{"reasoning_effort": "none"}'` next to `openai/gpt-oss-120b`. Once the evaluation
+([docs/EVAL.md](EVAL.md)) looks right, set `WXBOT_RAG=1` and
 `systemctl restart wechat-bot`; the log says `rag: on, model …`. The `log` table then has `route='rag'` rows, and a
 rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited`, `unsure`,
-`error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
+`unsupported`, `check error`, `error`, `no chunks`; `ok cut N` means the check cut N sentences). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
 
 **Evaluating.** `eval` runs `eval/questions.jsonl` through the rules (`--mode rule`) or the rules plus the RAG answer
 (`--mode rag`, any `--model`; the cache is off so every question calls the model; `--gap 15` waits after each call,

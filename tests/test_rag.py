@@ -67,11 +67,20 @@ class FakeLLM:
         self.reply = "签证到期前三个月在 EMGS 网站提交续签[1]。"
         self.delay = 0.0
         self.status = 200
-        self.requests = []
+        self.verdict = "1:1"            # what the checking call answers
+        self.check_status = 200
+        self.requests = []              # the answering calls
+        self.checks = []                # the checking calls
 
     def app(self):
         async def completions(request):
             body = await request.json()
+            if body["messages"][0]["content"].startswith("你是核对员"):
+                self.checks.append(body)
+                if self.check_status != 200:
+                    return web.json_response({"error": {"message": "rate limited"}}, status=self.check_status)
+                return web.json_response({"choices": [{"message": {"content": self.verdict}}],
+                                          "usage": {"prompt_tokens": 200, "completion_tokens": 5}})
             self.requests.append((request.headers.get("Authorization"), body))
             await asyncio.sleep(self.delay)
             if self.status != 200:
@@ -118,7 +127,8 @@ def test_a_question_the_rules_miss_is_answered_from_the_passages_with_sources(kb
     text = outs[0].text
     assert text.startswith("签证到期前三个月在 EMGS 网站提交续签[1]。\n\n参考：\n[1] 官方 FAQ：学生签证怎么续签\n" + VISA_URL)
     assert NOTE in text and config.HUB_SITE in text
-    assert route == "rag" and detail.startswith("chunks ") and " ok 340t " in detail
+    assert route == "rag" and detail.startswith("chunks ") and " ok 545t " in detail   # answer 340 + check 205
+    assert "1. 签证到期前三个月在 EMGS 网站提交续签[1]。" in fake.checks[0]["messages"][1]["content"]
     auth, body = fake.requests[0]
     assert auth == "Bearer test-key" and body["model"] == "glm-4-flash" and body["temperature"] == 0
     assert "[1] 官方 FAQ《学生签证怎么续签》" in body["messages"][1]["content"]
@@ -220,6 +230,47 @@ def test_a_weak_rule_answer_is_withheld_when_the_model_finds_no_answer_in_the_pa
     assert route == "miss" and "(weak)" in detail and "unsure" in detail
     assert again[0] is None and again[2].endswith("cached")
     assert failing[1] == "qa" and "你问的是不是" in failing[0] and "error" in failing[2]
+
+
+def test_the_check_cuts_sentences_the_passages_do_not_support(kb, monkeypatch):
+    fake = FakeLLM()
+    fake.reply = "签证到期前三个月在 EMGS 网站提交续签[1]。老师会替你申请延期[1]。"
+    fake.verdict = "1:1\n2:0"
+    monkeypatch.setattr(config, "CHECK_MODEL", "checker")
+    monkeypatch.setattr(config, "CHECK_EXTRA", '{"reasoning_effort": "none"}')
+
+    async def steps(b):
+        return await b.answer("学生签证怎么续签")
+    reply, route, detail = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "ok cut 1" in detail
+    assert reply.startswith("签证到期前三个月在 EMGS 网站提交续签[1]。\n\n参考：") and "老师" not in reply
+    assert fake.checks[0]["model"] == "checker" and fake.checks[0]["reasoning_effort"] == "none"
+
+
+def test_a_reply_with_nothing_supported_goes_to_the_owner(kb, monkeypatch):
+    kb.add_qa("签证续签要等多久才能拿到新签证", "大约两到四周。")
+    fake = FakeLLM()
+    fake.verdict = "1:0"
+
+    async def steps(b):
+        return await b.handle(USER, "签证续签"), await b.answer("签证续签")
+    outs, again = run(kb, fake, steps, monkeypatch)
+    assert {o.to for o in outs} == {USER, ADMIN}       # the weak rule answer is withheld too
+    assert again[0] is None and " unsupported 545t " in again[2] and again[2].endswith("cached")
+
+
+def test_an_unchecked_reply_is_never_sent_nor_cached(kb, monkeypatch):
+    fake = FakeLLM()
+    fake.check_status = 429
+    fake.verdict = "我觉得都对"                          # and an unreadable verdict counts as a no
+
+    async def steps(b):
+        first = await b.answer("学生签证怎么续签")
+        fake.check_status = 200
+        return first, await b.answer("学生签证怎么续签")
+    first, second = run(kb, fake, steps, monkeypatch)
+    assert first[0] is None and "check error" in first[2]
+    assert second[0] is None and "unsupported" in second[2] and len(fake.requests) == 2
 
 
 def test_llm_chat_strips_thinking_and_sends_extra_fields(monkeypatch):

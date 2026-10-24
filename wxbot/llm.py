@@ -31,11 +31,12 @@ class Reply:
 _THINK = re.compile(r"<think>.*?</think>", re.S)
 
 
-def extra_fields() -> dict:
+def extra_fields(raw: str | None = None) -> dict:
+    raw = config.LLM_EXTRA if raw is None else raw
     try:
-        extra = json.loads(config.LLM_EXTRA) if config.LLM_EXTRA else {}
+        extra = json.loads(raw) if raw else {}
     except ValueError:
-        raise LLMError("WXBOT_LLM_EXTRA is not valid JSON")
+        raise LLMError("WXBOT_LLM_EXTRA / WXBOT_CHECK_EXTRA is not valid JSON")
     return extra if isinstance(extra, dict) else {}
 
 
