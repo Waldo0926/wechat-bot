@@ -259,7 +259,7 @@ and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`
 without these steps the bot behaves exactly as before.
 
 1. Add `WXBOT_RAG=0` to `/opt/wechat-bot/.env`. Any `WXBOT_RAG` line makes `deploy/install.sh` install
-   `requirements-rag.txt` (fastembed and numpy, CPU only), so deploy once more with `./deploy/push.sh`.
+   `requirements-rag.txt` (onnxruntime, tokenizers and numpy, CPU only, no PyTorch), so deploy once more with `./deploy/push.sh`.
 2. Build it once (the first run downloads the vector model, about 90 MB, into `data/models/`, and fetches every Chinese
    guide page from the Hub; a few minutes):
    ```bash
@@ -270,7 +270,7 @@ without these steps the bot behaves exactly as before.
 
 After the first build it stays current on its own: `mamo-sync` (every 6 hours) and `import-qa` update it, and only
 changed passages are embedded again. Hub pages are fetched again only when their `last_changed` moved;
-`index --full` fetches them all. Q&A taught from WeChat (`教`, `改`) are picked up by the next sync. Without fastembed,
+`index --full` fetches them all. Q&A taught from WeChat (`教`, `改`) are picked up by the next sync. Without onnxruntime,
 or with `WXBOT_EMBED_MODEL=off`, the index works on word overlap alone. Hub pages with no Chinese, and English lines
 inside a page, are left out, for the same reason the bot never pastes English Handbook prose.
 

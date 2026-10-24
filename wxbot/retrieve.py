@@ -2,7 +2,7 @@
 
 The two rankings are merged with reciprocal rank fusion (RRF): a chunk scores 1 / (k + rank) in each
 list it appears in. Ranks, not raw scores, so an IDF overlap and a cosine never have to be put on one
-scale. Either list alone still works: without fastembed the vector list is simply empty.
+scale. Either list alone still works: without onnxruntime the vector list is simply empty.
 """
 from __future__ import annotations
 

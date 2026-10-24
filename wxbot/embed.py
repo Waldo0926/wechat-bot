@@ -1,8 +1,10 @@
-"""Sentence vectors for the chunk index, from a small local model. Optional: without fastembed
-(pip install -r requirements-rag.txt) or with WXBOT_EMBED_MODEL=off, search is lexical only.
+"""Sentence vectors for the chunk index, from a small local model. Optional: without the packages in
+requirements-rag.txt, or with WXBOT_EMBED_MODEL=off, search is lexical only.
 
-fastembed runs the ONNX export on the CPU: BAAI/bge-small-zh-v1.5 is about 90 MB on disk and a few
-hundred MB in memory, and a short question takes milliseconds. No service, no key, no cost.
+The model is the ONNX export of BAAI/bge-small-zh-v1.5 (about 90 MB, downloaded once from Hugging Face into
+data/models), run with onnxruntime on the CPU: a short question takes milliseconds. No service, no key, no
+cost. This is what fastembed does for the same model, without fastembed: it pins pillow below 13, which
+has known vulnerabilities, for image models this bot never uses.
 """
 from __future__ import annotations
 
@@ -14,8 +16,10 @@ from . import config
 
 log = logging.getLogger(__name__)
 
-# bge-*-zh is trained with this instruction in front of short queries (not passages). fastembed's
-# query_embed does not add it.
+# Model name -> (Hugging Face repo with the ONNX export, file in it). Any other name is read as "repo:file".
+ONNX = {"BAAI/bge-small-zh-v1.5": ("Qdrant/bge-small-zh-v1.5", "model_optimized.onnx")}
+MAX_TOKENS = 512
+# bge-*-zh is trained with this instruction in front of short queries (not passages).
 BGE_ZH_QUERY = "为这个句子生成表示以用于检索相关文章："
 
 
@@ -36,18 +40,41 @@ def _unit(rows: Any) -> Any:
     return rows / np.where(norms == 0, 1, norms)
 
 
-class FastEmbedder:
+class OnnxEmbedder:
+    """BERT-style encoder: the [CLS] vector, normalised (how bge is meant to be pooled)."""
+
     def __init__(self, name: str, cache_dir: str):
-        from fastembed import TextEmbedding
+        import onnxruntime
+        from huggingface_hub import snapshot_download
+        from tokenizers import Tokenizer
+        repo, model_file = ONNX[name] if name in ONNX else name.split(":", 1)
+        path = snapshot_download(repo, cache_dir=cache_dir, allow_patterns=[model_file, "tokenizer.json"])
         self.name = name
-        self.model = TextEmbedding(name, cache_dir=cache_dir)
+        self.tokenizer = Tokenizer.from_file(os.path.join(path, "tokenizer.json"))
+        self.tokenizer.enable_truncation(MAX_TOKENS)
+        self.tokenizer.enable_padding()
+        opts = onnxruntime.SessionOptions()
+        opts.intra_op_num_threads = min(4, os.cpu_count() or 1)   # leave cores for the Hub on the same VPS
+        self.session = onnxruntime.InferenceSession(os.path.join(path, model_file), opts,
+                                                    providers=["CPUExecutionProvider"])
+        self.inputs = {i.name for i in self.session.get_inputs()}
         self.prefix = BGE_ZH_QUERY if "bge" in name.lower() and "zh" in name.lower() else ""
 
+    def _encode(self, texts: list[str]) -> Any:
+        import numpy as np
+        enc = self.tokenizer.encode_batch(texts)
+        feed = {"input_ids": np.array([e.ids for e in enc], dtype=np.int64),
+                "attention_mask": np.array([e.attention_mask for e in enc], dtype=np.int64),
+                "token_type_ids": np.array([e.type_ids for e in enc], dtype=np.int64)}
+        out = self.session.run(None, {k: v for k, v in feed.items() if k in self.inputs})[0]
+        return _unit(out[:, 0] if out.ndim == 3 else out)
+
     def passages(self, texts: list[str]) -> Any:
-        return _unit(list(self.model.embed(texts, batch_size=16)))
+        import numpy as np
+        return np.vstack([self._encode(texts[i:i + 16]) for i in range(0, len(texts), 16)])
 
     def query(self, text: str) -> Any:
-        return _unit(list(self.model.embed([self.prefix + text]))[0])
+        return self._encode([self.prefix + text])[0]
 
 
 _cache: dict[str, Embedder | None] = {}
@@ -63,10 +90,10 @@ def load(name: str | None = None) -> Embedder | None:
             config.MODELS_DIR.mkdir(parents=True, exist_ok=True)
             # The services may write only to data/ (ProtectSystem=strict); the download cache goes there too.
             os.environ.setdefault("HF_HOME", str(config.MODELS_DIR / "hf"))
-            _cache[name] = FastEmbedder(name, str(config.MODELS_DIR))
+            _cache[name] = OnnxEmbedder(name, str(config.MODELS_DIR))
             log.info("embedder: %s", name)
         except ImportError:
-            log.warning("fastembed is not installed (requirements-rag.txt): chunk search is lexical only")
+            log.warning("onnxruntime/tokenizers are not installed (requirements-rag.txt): chunk search is lexical only")
             _cache[name] = None
         except Exception as exc:
             # A failed download must not stop mamo-sync; the next run tries again.

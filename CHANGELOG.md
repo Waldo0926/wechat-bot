@@ -9,11 +9,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **Chunk index and hybrid search, the first step of an optional RAG mode.** `python -m wxbot index` cuts taught Q&A,
   马莫百科 articles and Monash Hub's Chinese guide pages and FAQ into passages of up to 500 characters (title in front,
   80 characters of overlap) in a new `chunk` table; `python -m wxbot search 问题` prints the top 5. Search merges the
-  Q&A matcher's word overlap with a local vector model (`BAAI/bge-small-zh-v1.5` through fastembed, CPU only, from
+  Q&A matcher's word overlap with a local vector model (`BAAI/bge-small-zh-v1.5` on onnxruntime, CPU only, from
   `requirements-rag.txt`) by reciprocal rank fusion, at most two passages per link. Updates are incremental: only changed
   text is embedded again and Hub pages are fetched only when they changed. Once built, `mamo-sync` and `import-qa` keep it
   current. Hub text with no Chinese is left out. Nothing answers from it yet; no language model and no cost.
-  / 片段索引和混合检索，可选 RAG 模式的第一步：`python -m wxbot index` 把教过的问答、马莫百科推文、Monash Hub 的中文指南页和 FAQ 切成最多 500 字的片段（开头带标题，相邻重叠 80 字），存进新的 `chunk` 表；`python -m wxbot search 问题` 打印前 5 条。检索把问答匹配用的词语重叠和本地向量模型（fastembed 跑 `BAAI/bge-small-zh-v1.5`，只用 CPU，在 `requirements-rag.txt` 里）用倒数排名融合合起来，同一个链接最多两段。增量更新：只有改过的文字重新算向量，Hub 页面变了才重新取。建过一次以后，`mamo-sync` 和 `import-qa` 会顺带更新。Hub 上没有中文的内容不收。目前还没有回答用到它，不用大模型，不花钱。
+  / 片段索引和混合检索，可选 RAG 模式的第一步：`python -m wxbot index` 把教过的问答、马莫百科推文、Monash Hub 的中文指南页和 FAQ 切成最多 500 字的片段（开头带标题，相邻重叠 80 字），存进新的 `chunk` 表；`python -m wxbot search 问题` 打印前 5 条。检索把问答匹配用的词语重叠和本地向量模型（onnxruntime 跑 `BAAI/bge-small-zh-v1.5`，只用 CPU，在 `requirements-rag.txt` 里）用倒数排名融合合起来，同一个链接最多两段。增量更新：只有改过的文字重新算向量，Hub 页面变了才重新取。建过一次以后，`mamo-sync` 和 `import-qa` 会顺带更新。Hub 上没有中文的内容不收。目前还没有回答用到它，不用大模型，不花钱。
 - **GPA and WAM answer.** "GPA怎么算", "WAM怎么算", "绩点" and similar had only weak matches (one landed on the MPU
   answer). The new pair gives the GPA and CGPA grade values from the official GPA page, what WAM counts (NH as 45,
   WDN left out), and links the official WAM calculator.

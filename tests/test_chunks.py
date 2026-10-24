@@ -225,24 +225,58 @@ def test_import_qa_updates_a_built_index(kb, monkeypatch, tmp_path, capsys):
     assert chunks.Chunks(kb).count("qa") == 4
 
 
-def test_fast_embedder_adds_the_bge_query_instruction_and_normalises(monkeypatch, tmp_path):
+def test_onnx_embedder_pools_cls_adds_the_bge_query_instruction_and_normalises(monkeypatch, tmp_path):
+    """onnxruntime, tokenizers and huggingface_hub replaced by stand-ins: the wiring, not the model."""
     import types
-    seen = []
+    seen = {}
 
-    class TextEmbedding:
-        def __init__(self, name, cache_dir):
-            seen.append(("init", name, cache_dir))
+    class Enc:
+        def __init__(self, text):
+            self.ids, self.attention_mask, self.type_ids = [len(text), 1], [1, 1], [0, 0]
 
-        def embed(self, texts, batch_size=256):
-            for t in texts:
-                seen.append(t)
-                yield np.array([3.0, 4.0])
+    class Tokenizer:
+        @staticmethod
+        def from_file(path):
+            seen["tokenizer"] = path
+            return Tokenizer()
 
-    monkeypatch.setitem(sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=TextEmbedding))
+        def enable_truncation(self, n):
+            seen["max"] = n
+
+        def enable_padding(self):
+            pass
+
+        def encode_batch(self, texts):
+            seen.setdefault("texts", []).extend(texts)
+            return [Enc(t) for t in texts]
+
+    class Session:
+        def __init__(self, path, opts, providers):
+            seen["model"] = path
+
+        def get_inputs(self):
+            return [types.SimpleNamespace(name="input_ids"), types.SimpleNamespace(name="attention_mask")]
+
+        def run(self, outputs, feed):
+            seen["feed"] = sorted(feed)
+            n = feed["input_ids"].shape[0]
+            # (batch, tokens, dim): the first token is [CLS]
+            return [np.tile(np.array([[[3.0, 4.0], [9.0, 9.0]]], dtype=np.float32), (n, 1, 1))]
+
+    def snapshot_download(repo, cache_dir, allow_patterns):
+        seen["repo"], seen["files"] = repo, allow_patterns
+        return str(tmp_path)
+
+    monkeypatch.setitem(sys.modules, "onnxruntime", types.SimpleNamespace(
+        SessionOptions=lambda: types.SimpleNamespace(), InferenceSession=Session))
+    monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=snapshot_download))
+    monkeypatch.setitem(sys.modules, "tokenizers", types.SimpleNamespace(Tokenizer=Tokenizer))
     monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "models")
     monkeypatch.setattr(embed, "_cache", {})
     e = embed.load("BAAI/bge-small-zh-v1.5")
+    assert seen["repo"] == "Qdrant/bge-small-zh-v1.5" and seen["files"] == ["model_optimized.onnx", "tokenizer.json"]
     assert np.allclose(e.query("签证"), [0.6, 0.8])
-    assert seen[-1] == embed.BGE_ZH_QUERY + "签证"
-    assert np.allclose(e.passages(["a", "b"]), [[0.6, 0.8], [0.6, 0.8]]) and seen[-2:] == ["a", "b"]
+    assert seen["texts"][-1] == embed.BGE_ZH_QUERY + "签证"
+    assert seen["feed"] == ["attention_mask", "input_ids"]      # only the inputs the model has
+    assert e.passages(["a"] * 20).shape == (20, 2) and seen["max"] == 512
     assert embed.load("off") is None and embed.load("BAAI/bge-small-zh-v1.5") is e

@@ -6,7 +6,7 @@ id wxbot >/dev/null 2>&1 || useradd --system --home-dir /opt/wechat-bot --shell 
 [ -x venv/bin/python ] || python3 -m venv venv
 venv/bin/pip install -q --upgrade pip
 venv/bin/pip install -q -r requirements.txt
-# The RAG mode's local vector model (fastembed), only on a host that opted in by putting WXBOT_RAG in .env.
+# The RAG mode's local vector model (onnxruntime), only on a host that opted in by putting WXBOT_RAG in .env.
 if grep -qs '^WXBOT_RAG=' .env; then venv/bin/pip install -q -r requirements-rag.txt; fi
 install -d -o wxbot -g wxbot -m 700 data
 find . -path ./data -prune -o -exec chown root:root {} +

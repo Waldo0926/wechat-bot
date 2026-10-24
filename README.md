@@ -80,7 +80,7 @@ field, or an article link. Do not add an LLM to the answering path without the o
   (503 when the owner cannot be reached) is there for an outside uptime check.
 - A chunk index for the optional RAG mode (work in progress, nothing answers from it yet): taught Q&A, 马莫百科
   articles and Monash Hub's Chinese guides and FAQ cut into short passages, searched by word overlap plus a local
-  vector model (bge-small-zh through fastembed, CPU only), merged with reciprocal rank fusion. `python -m wxbot index`
+  vector model (bge-small-zh on onnxruntime, CPU only), merged with reciprocal rank fusion. `python -m wxbot index`
   builds it, `python -m wxbot search 问题` shows the top 5. See [docs/OPERATIONS.md](docs/OPERATIONS.md) §10.
 - Nightly backup of the knowledge base, and an export of the taught answers that leaves out user data.
 - Students' questions are kept for `WXBOT_LOG_DAYS` (90) and then deleted, and anyone can send `删除我的数据` to delete
@@ -155,7 +155,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | names that count as a typed @-mention |
 | `WXBOT_OWNER_WXID` | none | the owner's wxid: 待答 notes and backup alerts go there through MonashGuide |
 | `WXBOT_MP_APPID`, `WXBOT_MP_SECRET` | none | only for the unused `mamo-sync-api` |
-| `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `off` (or no fastembed) = word overlap only |
+| `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `off` (or no onnxruntime) = word overlap only |
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
 
@@ -175,7 +175,7 @@ wxbot/
   pcwx.py       MonashGuide personal account (group chats) through jwping/wxbot
   mamo.py       马莫百科 article fetching and the post-list sync
   chunks.py     the chunk index for the RAG mode: cutting, incremental updates, Monash Hub guides and FAQ
-  embed.py      local sentence vectors (fastembed, optional)
+  embed.py      local sentence vectors (onnxruntime, optional)
   retrieve.py   hybrid search over the chunks (word overlap + vectors, RRF)
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
   tasks.py      spawn(): background tasks that are kept alive until they finish
