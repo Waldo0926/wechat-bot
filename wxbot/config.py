@@ -14,6 +14,8 @@ HUB_SITE = "https://monashhub.secureview.tech"
 # next year in October). Set it to this year while students still sit this year's units (issue #6); a year
 # typed in the question ("FIT2102 2026") always wins.
 HUB_YEAR = int(os.environ.get("WXBOT_HUB_YEAR", "0") or 0) or None
+# The campus whose pages the Hub ranks first (/ask "campus"); the bot is for Monash Malaysia students. Empty: none.
+HUB_CAMPUS = os.environ.get("WXBOT_HUB_CAMPUS", "malaysia").strip()
 
 OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # The owner's personal WeChat wxid (as MonashGuide sees it). Set: 待答 notes go to him through MonashGuide,

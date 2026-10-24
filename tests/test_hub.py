@@ -180,6 +180,8 @@ def _fake_hub(unit_years: dict[str, list[int]], calls: list[str] | None = None):
     are listed in the given years."""
     async def ask(request):
         body = await request.json()
+        if calls is not None:
+            calls.append(f"ask campus={body.get('campus')}")
         year = body.get("year") or 2027
         code = "FIT2004" if "FIT2004" in body["query"] else "FIT2102" if "FIT2102" in body["query"] else "FIT9999"
         if year not in unit_years.get(code, []):
@@ -239,10 +241,21 @@ def test_ask_falls_back_to_the_latest_year_that_lists_the_unit(monkeypatch):
 def test_each_unit_page_is_read_once_per_answer(monkeypatch):
     calls = []
     _run_ask(monkeypatch, {"FIT2004": [2026, 2025]}, "FIT2004 工作量", calls)
-    assert len(calls) == 1          # year fallback, Chinese workload and teach-out notice share one read
+    # Year fallback, Chinese workload and teach-out notice share one read.
+    assert len([c for c in calls if c.startswith("/units")]) == 1
     calls.clear()
     _run_ask(monkeypatch, {"FIT2102": [2027]}, "FIT2102 工作量", calls)
-    assert len(calls) == 1
+    assert len([c for c in calls if c.startswith("/units")]) == 1
+
+
+def test_ask_asks_for_malaysia_pages_first(monkeypatch):
+    calls = []
+    _run_ask(monkeypatch, {"FIT2102": [2027]}, "FIT2102 工作量", calls)
+    assert "ask campus=malaysia" in calls
+    monkeypatch.setattr(config, "HUB_CAMPUS", "")
+    calls.clear()
+    _run_ask(monkeypatch, {"FIT2102": [2027]}, "FIT2102 工作量", calls)
+    assert "ask campus=None" in calls
 
 
 def test_ask_says_when_a_unit_is_in_no_year(monkeypatch):

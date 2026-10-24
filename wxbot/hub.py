@@ -922,7 +922,8 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget, y
     """year: the Handbook year asked for (typed in the question or pinned by WXBOT_HUB_YEAR); None is the
     Hub's default. The Hub answers an explicit year strictly, so the unit_not_found fallback below still
     finds the latest year that lists the unit and says which year was asked for."""
-    payload = {"query": question[:500], **({"year": year} if year else {})}
+    payload = {"query": question[:500], **({"year": year} if year else {}),
+               **({"campus": config.HUB_CAMPUS} if config.HUB_CAMPUS else {})}
     status, data = await _call(session, "POST", "/ask", budget, params={"locale": "zh"}, json=payload)
     if not data:
         return HubError(f"/ask {status}") if _down(status) else None

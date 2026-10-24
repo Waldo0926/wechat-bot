@@ -117,6 +117,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_HOME` | 仓库根目录 | `data/` 所在位置 |
 | `WXBOT_HUB_API` | `http://127.0.0.1:8100/api/v1` | Monash Hub API 地址 |
 | `WXBOT_HUB_YEAR` | 无（用 Hub 的默认年份） | 查哪一年的 Handbook；问题里写了年份以问题为准 |
+| `WXBOT_HUB_CAMPUS` | `malaysia` | Hub 优先给哪个校区的官网页面；留空就不传 |
 | `WXBOT_MP_TOKEN` | 无 | 填在公众号后台的 Token；不设置则不启动 `/mp` 服务 |
 | `WXBOT_MP_PORT` | `8102` | `/mp` 服务的本地端口 |
 | `WXBOT_OWNER_NAME` | `Waldo` | "转给 …" 回复里的名字 |

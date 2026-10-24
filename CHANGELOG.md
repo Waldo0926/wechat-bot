@@ -6,6 +6,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **Monash Hub ranks Malaysia pages first.** Every `/ask` call now sends `"campus": "malaysia"` (Monash Hub #209), so a
+  Malaysia page beats an Australian one on the same topic ("转专业" found the Australian internal-transfer page).
+  `WXBOT_HUB_CAMPUS` changes it; empty sends nothing. Deploy after the Hub's #209 is live.
+  / Monash Hub 优先给马来西亚校区的页面：每次调 `/ask` 都带 `"campus": "malaysia"`（Monash Hub #209），同一个话题马来西亚页面排在澳洲页面前面（之前“转专业”找到的是澳洲的页面）。用 `WXBOT_HUB_CAMPUS` 改，留空就不传。要等 Hub 的 #209 上线后再部署。
 - **Taught answer for changing course at Monash Malaysia.** Asked "转专业是符合转的要求就可以还是择优录取啊", the
   RAG answer quoted the Australian internal-transfer page: the Malaysia page is in the index but its Chinese text says
   "转学位课程", never "转专业". The new Q&A is written from the Malaysia Internal Course Transfer page (eligibility,
