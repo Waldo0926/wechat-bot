@@ -184,7 +184,7 @@ def report(results: dict[str, dict], n_questions: int) -> str:
         f"{n_questions} questions: answerable ones have the links that answer them and 1–2 expected points; "
         "a few have no answer in any source, where the right outcome is no reply (the question goes to the owner).",
         "",
-        "| 配置 run | 检索命中@5 | 回答带正确链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 核对删了句子 | 核对后全删 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
+        "| 配置 run | 检索命中@5 | 回答带正确链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 有摘句对不上被删 | 摘句全对不上 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, res in results.items():
@@ -201,7 +201,7 @@ def report(results: dict[str, dict], n_questions: int) -> str:
     lines += [
         "",
         "How to read it / 怎么看：检索命中@5 是前 5 个片段里有没有期望的链接；回答正确由固定的裁判模型对照参考要点打 0/1；"
-        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；“无引用被丢弃”“说不确定”“核对删了句子”“核对后全删”“超时/出错”是 RAG 调用模型的结果占比（核对是第二个模型逐句对照引用的原文，没依据的句子删掉）；"
+        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；“无引用被丢弃”“说不确定”“有摘句对不上被删”“摘句全对不上”“超时/出错”是 RAG 调用模型的结果占比（模型只能摘原句，程序逐字对照它标的资料，对不上的句子不发）；"
         "时间是每题从收到到出答案，按公众号的 4 秒预算算，超过 4 秒的回复会在下一条消息时送到。",
         "",
     ]

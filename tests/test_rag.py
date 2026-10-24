@@ -1,6 +1,6 @@
 """The optional RAG answer (wxbot/rag.py, llm.py, Brain.answer) against a fake chat-model server: the model
-is never called for real, and the three ways it can go wrong are covered (slow, failing, answering with
-nothing cited)."""
+is never called for real, and the ways it can go wrong are covered (slow, failing, quoting nothing, quoting
+what the passages do not say)."""
 import asyncio
 
 import aiohttp
@@ -19,68 +19,69 @@ ADMIN, USER, MP_USER = "admin@im.wechat", "stranger@im.wechat", "mp:openid123"
 VISA_URL = "https://www.monash.edu.my/visa-renewal"
 
 
-def hit(i, source="hub_faq", url=None, title="t"):
-    return Hit(i, source, str(i), url, title, f"text {i}", 0.0)
+def hit(i, source="hub_faq", url=None, title="t", text=None):
+    return Hit(i, source, str(i), url, title, text or f"第 {i} 段资料的原文。", 0.0)
 
 
-def test_ground_lists_the_cited_passages_renumbered():
-    hits = [hit(1, url="https://a"), hit(2, "qa", None, "宿舍怎么申请"), hit(3, "article", "https://mp.weixin.qq.com/s/x")]
-    text, why = ground("先在 EMGS 交申请[3]，再等邮件[1][3]。还有[9]。", hits)
-    assert why == "ok"
+def test_ground_sends_quotes_found_word_for_word_with_their_pages_renumbered():
+    hits = [hit(1, url="https://a", text="续签要在签证到期前三个月提交。"),
+            hit(2, "qa", None, "宿舍怎么申请", "答：去 Monash Residence 官网申请住宿。"),
+            hit(3, "article", "https://mp.weixin.qq.com/s/x", text="先在 EMGS 网站\n交申请，再等邮件通知。")]
+    text, why = ground("[3] 先在 EMGS 网站交申请\n[1] 「续签要在签证到期前三个月提交」\n[9] 还有别的", hits)
+    assert why == "ok cut 1"                    # [9] names no passage given
     body, sources = text.split("\n\n参考：\n")
-    assert body == "先在 EMGS 交申请[1]，再等邮件[2][1]。"        # "还有[9]。" names no passage given
+    assert body == "资料原文：\n「先在 EMGS 网站交申请」[1]\n「续签要在签证到期前三个月提交」[2]"
     assert sources.splitlines()[:4] == ["[1] 马莫百科：t", "https://mp.weixin.qq.com/s/x", "[2] 官方 FAQ：t", "https://a"]
     assert sources.endswith(NOTE)
-    assert ground("学生问答里写了[2]", hits)[0].startswith("学生问答里写了[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请")
+    assert ground("[2] 去 Monash Residence 官网申请住宿", hits)[0].endswith(
+        "「去 Monash Residence 官网申请住宿」[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请\n" + NOTE)
 
 
-def test_ground_lists_two_chunks_of_one_page_once_and_puts_citations_before_the_full_stop():
+def test_ground_lists_two_chunks_of_one_page_once():
     url = "https://mp.weixin.qq.com/s/visa"
-    hits = [hit(1, "article", url, "续签指南"), hit(2, "article", url, "续签指南"), hit(3, url="https://b")]
-    text, why = ground("最早提前约3个月提交[1][2]。一学期 18-24 学分。 [3]", hits)
-    body, sources = text.split("\n\n参考：\n")
-    assert why == "ok" and body == "最早提前约3个月提交[1]。一学期 18-24 学分[2]。"
-    assert sources.splitlines()[:4] == ["[1] 马莫百科：续签指南", url, "[2] 官方 FAQ：t", "https://b"]
+    hits = [hit(1, "article", url, "续签指南", "最早提前约3个月提交。"), hit(2, "article", url, "续签指南", "一学期 18-24 学分。")]
+    text, why = ground("[1] 最早提前约3个月提交\n[2] 一学期 18-24 学分", hits)
+    assert why == "ok" and text.startswith("资料原文：\n「最早提前约3个月提交」[1]\n「一学期 18-24 学分」[1]\n\n参考：\n"
+                                           "[1] 马莫百科：续签指南\n" + url + "\n")
 
 
-def test_ground_sends_only_the_sentences_that_name_a_passage():
-    hits = [hit(1, url="https://a"), hit(2, url="https://b")]
-    text, why = ground("先在 Moodle 上传作业[1]。再交医生证明[2]。老师收到证明后会替你申请特殊考虑。\n"
-                       "这样就有记录了。这个我不确定。", hits)
-    assert why == "ok" and text.split("\n\n参考：")[0] == "先在 Moodle 上传作业[1]。再交医生证明[2]。"
-    assert ground("签证可以网上续签。记得早点办。", hits) == (None, "uncited")
-    assert ground("1. 登录 SORS[1]\n2. 交材料\n3. 等 EMGS 批准[2]", hits)[0].startswith("1. 登录 SORS[1]\n3. 等 EMGS 批准[2]\n")
+def test_a_quote_that_is_not_in_its_passage_is_never_sent():
+    hits = [hit(1, url="https://a", text="请在 Moodle 上传作业，并在三个工作日内提交医生证明。"),
+            hit(2, url="https://b", text="ISP 会在贴纸剩 14 天或更少时收护照。")]
+    # A paraphrase, an added step, and a quote put on the wrong passage.
+    assert ground("[1] 老师收到证明后会替你申请特殊考虑\n[2] 过期后有 14 天宽限期", hits) == (None, "unsupported")
+    assert ground("[2] 请在 Moodle 上传作业", hits) == (None, "unsupported")
+    text, why = ground("[1] 请在 Moodle 上传作业，并在三个工作日内提交医生证明。\n[1] 老师会替你申请特殊考虑", hits)
+    assert why == "ok cut 1" and "老师" not in text
+    assert ground("[1] 上传", hits) == (None, "unsupported")       # too short to say anything
 
 
-def test_ground_drops_a_reply_with_nothing_cited_or_no_answer():
+def test_ground_reads_the_formats_models_write_and_keeps_three_quotes():
+    hits = [hit(1, text="满分是 4.0，按学分加权平均。第二句话在这里。第三句话在这里。第四句话在这里。")]
+    assert ground("【1†L9-L12】 满分是 4.0", hits)[1] == "ok"
+    assert ground("- [1]：“满分是 4.0”[1]", hits)[0].startswith("资料原文：\n「满分是 4.0」[1]\n")
+    text, why = ground("[1] 满分是 4.0\n[1] 第二句话在这里\n[1] 第三句话在这里\n[1] 第四句话在这里\n[1] 满分是 4.0", hits)
+    assert why == "ok" and text.count("「") == 3 and "第四" not in text
+
+
+def test_ground_drops_a_reply_with_no_quote_or_no_answer():
     hits = [hit(1)]
     assert ground("签证可以在网上续签。", hits) == (None, "uncited")
     assert ground("这个我不确定。", hits) == (None, "unsure")
     assert ground("这个我不确定[1]。", hits) == (None, "unsure")
-    assert ground("见【1】", hits)[1] == "ok"
-    assert ground("满分是 4.0【1†L9-L12】", hits)[0].startswith("满分是 4.0[1]\n")
     assert ground("", hits) == (None, "unsure")
 
 
 class FakeLLM:
     def __init__(self):
-        self.reply = "签证到期前三个月在 EMGS 网站提交续签[1]。"
+        self.reply = "[1] 签证到期前三个月在 EMGS 网站提交续签申请"
         self.delay = 0.0
         self.status = 200
-        self.verdict = "1:1"            # what the checking call answers
-        self.check_status = 200
-        self.requests = []              # the answering calls
-        self.checks = []                # the checking calls
+        self.requests = []
 
     def app(self):
         async def completions(request):
             body = await request.json()
-            if body["messages"][0]["content"].startswith("你是核对员"):
-                self.checks.append(body)
-                if self.check_status != 200:
-                    return web.json_response({"error": {"message": "rate limited"}}, status=self.check_status)
-                return web.json_response({"choices": [{"message": {"content": self.verdict}}],
-                                          "usage": {"prompt_tokens": 200, "completion_tokens": 5}})
             self.requests.append((request.headers.get("Authorization"), body))
             await asyncio.sleep(self.delay)
             if self.status != 200:
@@ -125,10 +126,10 @@ def test_a_question_the_rules_miss_is_answered_from_the_passages_with_sources(kb
     outs, (route, detail) = run(kb, fake, steps, monkeypatch)
     assert [o.to for o in outs] == [USER]           # nothing forwarded to the owner
     text = outs[0].text
-    assert text.startswith("签证到期前三个月在 EMGS 网站提交续签[1]。\n\n参考：\n[1] 官方 FAQ：学生签证怎么续签\n" + VISA_URL)
+    assert text.startswith("资料原文：\n「签证到期前三个月在 EMGS 网站提交续签申请」[1]\n\n参考：\n"
+                           "[1] 官方 FAQ：学生签证怎么续签\n" + VISA_URL)
     assert NOTE in text and config.HUB_SITE in text
-    assert route == "rag" and detail.startswith("chunks ") and " ok 545t " in detail   # answer 340 + check 205
-    assert "1. 签证到期前三个月在 EMGS 网站提交续签[1]。" in fake.checks[0]["messages"][1]["content"]
+    assert route == "rag" and detail.startswith("chunks ") and " ok 340t " in detail
     auth, body = fake.requests[0]
     assert auth == "Bearer test-key" and body["model"] == "glm-4-flash" and body["temperature"] == 0
     assert "[1] 官方 FAQ《学生签证怎么续签》" in body["messages"][1]["content"]
@@ -147,17 +148,15 @@ def test_the_same_question_again_comes_from_the_cache(kb, monkeypatch):
     assert second[0].split("📘")[0] == first[0].split("📘")[0] and second[2].endswith(" cached")
 
 
-def test_an_answer_cached_before_the_prompt_or_the_check_changed_is_not_reused(kb, monkeypatch):
+def test_an_answer_cached_before_the_prompt_changed_is_not_reused(kb, monkeypatch):
     fake = FakeLLM()
 
     async def steps(b):
         await b.answer("学生签证怎么续签")
         monkeypatch.setattr(rag, "SYSTEM", rag.SYSTEM + "\n6. 新规则。")
-        await b.answer("学生签证怎么续签")
-        monkeypatch.setattr(config, "CHECK_MODEL", "another")
         return await b.answer("学生签证怎么续签")
     reply, route, detail = run(kb, fake, steps, monkeypatch)
-    assert len(fake.requests) == 3 and not detail.endswith("cached")
+    assert len(fake.requests) == 2 and not detail.endswith("cached")
 
 
 def test_a_slow_model_falls_back_to_the_rules_and_fills_the_cache_for_next_time(kb, monkeypatch):
@@ -178,7 +177,7 @@ def test_a_slow_model_falls_back_to_the_rules_and_fills_the_cache_for_next_time(
     assert later[1] == "rag" and later[2].endswith("cached") and len(fake.requests) == 1
 
 
-def test_an_uncited_reply_is_not_shown(kb, monkeypatch):
+def test_a_reply_in_its_own_words_is_not_shown(kb, monkeypatch):
     fake = FakeLLM()
     fake.reply = "签证一般可以在网上续签，记得早点办。"
 
@@ -245,50 +244,21 @@ def test_a_weak_rule_answer_is_withheld_when_the_model_finds_no_answer_in_the_pa
     assert failing[1] == "qa" and "你问的是不是" in failing[0] and "error" in failing[2]
 
 
-def test_the_check_cuts_sentences_the_passages_do_not_support(kb, monkeypatch):
-    fake = FakeLLM()
-    fake.reply = "签证到期前三个月在 EMGS 网站提交续签[1]。老师会替你申请延期[1]。"
-    fake.verdict = "1:1\n2:0"
-    monkeypatch.setattr(config, "CHECK_MODEL", "checker")
-    monkeypatch.setattr(config, "CHECK_EXTRA", '{"reasoning_effort": "none"}')
-
-    async def steps(b):
-        return await b.answer("学生签证怎么续签")
-    reply, route, detail = run(kb, fake, steps, monkeypatch)
-    assert route == "rag" and "ok cut 1" in detail
-    assert reply.startswith("签证到期前三个月在 EMGS 网站提交续签[1]。\n\n参考：") and "老师" not in reply
-    assert fake.checks[0]["model"] == "checker" and fake.checks[0]["reasoning_effort"] == "none"
-
-
-def test_a_reply_with_nothing_supported_goes_to_the_owner(kb, monkeypatch):
+def test_a_reply_with_no_quote_from_the_passages_goes_to_the_owner(kb, monkeypatch):
     kb.add_qa("签证续签要等多久才能拿到新签证", "大约两到四周。")
     fake = FakeLLM()
-    fake.verdict = "1:0"
+    fake.reply = "[1] 签证到期后还有 14 天宽限期"
 
     async def steps(b):
         return await b.handle(USER, "签证续签"), await b.answer("签证续签")
     outs, again = run(kb, fake, steps, monkeypatch)
     assert {o.to for o in outs} == {USER, ADMIN}       # the weak rule answer is withheld too
-    assert again[0] is None and " unsupported 545t " in again[2] and again[2].endswith("cached")
-
-
-def test_an_unchecked_reply_is_never_sent_nor_cached(kb, monkeypatch):
-    fake = FakeLLM()
-    fake.check_status = 429
-    fake.verdict = "我觉得都对"                          # and an unreadable verdict counts as a no
-
-    async def steps(b):
-        first = await b.answer("学生签证怎么续签")
-        fake.check_status = 200
-        return first, await b.answer("学生签证怎么续签")
-    first, second = run(kb, fake, steps, monkeypatch)
-    assert first[0] is None and "check error" in first[2]
-    assert second[0] is None and "unsupported" in second[2] and len(fake.requests) == 2
+    assert again[0] is None and " unsupported 340t " in again[2] and again[2].endswith("cached")
 
 
 def test_llm_chat_strips_thinking_and_sends_extra_fields(monkeypatch):
     fake = FakeLLM()
-    fake.reply = "<think>let me see</think>\n答案[1]"
+    fake.reply = "<think>let me see</think>\n[1] 答案"
     monkeypatch.setattr(config, "LLM_KEY", "k")
     monkeypatch.setattr(config, "LLM_EXTRA", '{"reasoning_effort": "none"}')
 
@@ -298,7 +268,7 @@ def test_llm_chat_strips_thinking_and_sends_extra_fields(monkeypatch):
             async with aiohttp.ClientSession() as http:
                 return await llm.chat(http, [{"role": "user", "content": "hi"}], timeout=2)
     reply = asyncio.run(go())
-    assert reply.text == "答案[1]" and reply.prompt_tokens == 300
+    assert reply.text == "[1] 答案" and reply.prompt_tokens == 300
     assert fake.requests[0][1]["reasoning_effort"] == "none"
 
 
