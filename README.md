@@ -76,8 +76,9 @@ Turning it on sends the question text (no user id) to the model's provider. How 
 measured in [docs/EVAL.md](docs/EVAL.md): `python -m wxbot eval --mode rule|rag [--judge]` runs the 50 questions in
 `eval/questions.jsonl` and reports retrieval hit@5, replies with the right link, correctness marked by a fixed judge
 model, unanswerable questions left alone, uncited replies dropped, timeouts and P50/P95 time, one row per run.
-On a copy of the live knowledge base (2026-10-24), answers judged correct went from 70% with the rules alone to 81% with
-glm-4-flash (often too slow for the 4 s budget) and 91–93% with Groq's free qwen3.8-27b and gpt-oss-120b (P95 1.5–2.0 s).
+On a copy of the live knowledge base (2026-10-24), answers judged correct went from 70% with the rules alone to 77% with
+glm-4-flash (often too slow for the 4 s budget) and 91–95% with Groq's free qwen3.8-27b and gpt-oss-120b (P95 1.5–1.9 s),
+and questions nothing answers were left to the owner 5–6 times out of 7 instead of once.
 
 ## Features
 
