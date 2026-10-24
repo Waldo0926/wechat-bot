@@ -157,6 +157,20 @@ def test_greetings_alone_get_the_introduction(b):
     assert not brain_mod.is_greeting("你好，请问学费怎么交")
 
 
+def test_thanks_and_goodbyes_get_a_short_reply_and_never_reach_the_owner(b):
+    cases = {"好的谢谢学长": "不客气", "谢谢！": "不客气", "好的，谢谢": "不客气", "明白了，谢谢老师": "不客气",
+             "Thank you so much": "不客气", "辛苦学长了[抱拳]": "不客气", "拜拜": "拜拜", "晚安": "拜拜",
+             "看到了": "好的", "好的": "好的", "收到🙏": "好的", "嗯嗯": "好的", "没事了": "好的", "好的我去试试": "好的",
+             "那我等你回复": "好的", "👍": "好的", "[强]": "好的", "我去看看再说": "好的"}
+    for q, start in cases.items():
+        b.recent.clear()                         # not the rate limit's business here
+        out = say(b, USER, q)
+        assert len(out) == 1 and out[0].to == USER and out[0].text.startswith(start), q
+    assert not b.kb.open_pending()
+    for q in ["好的，学费怎么交", "谢谢，那签证怎么续签", "可以吗", "我去哪交学费", "你好", "学长好，谢谢", "好了吗"]:
+        assert brain_mod.sign_off(q) is None, q
+
+
 def test_questions_about_the_bot_get_the_introduction(b):
     for q in ["你能干什么", "你会什么", "你是什么大模型", "能问什么", "你是真人吗"]:
         out = say(b, USER, q)
