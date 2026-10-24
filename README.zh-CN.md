@@ -5,11 +5,11 @@
 ![aiohttp](https://img.shields.io/badge/aiohttp-3.9%2B-2C5BB4?logo=aiohttp&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
-![No LLM](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E4%B8%8D%E4%BD%BF%E7%94%A8-lightgrey)
+![大模型：可选](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E5%8F%AF%E9%80%89%EF%BC%8C%E9%BB%98%E8%AE%A4%E5%85%B3%E9%97%AD-lightgrey)
 
 中文 · [English](README.md)
 
-「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会转给作者，作者的回复会发回给提问人，并被机器人记住。
+「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会转给作者，作者的回复会发回给提问人，并被机器人记住。另有一个可选的 RAG 模式（默认关闭）：规则答不上时，让免费的大模型根据同样的资料回答，并标出编号引用。
 
 > 学生个人项目，与 Monash University 无官方隶属关系。涉及选课、毕业、签证的决定请以学校官方页面为准。
 
@@ -41,9 +41,18 @@
 | iLink「ClawBot」（腾讯官方个人机器人接口） | 只有作者 | 只属于扫码的那个号，别人加不了、也拉不进群，所以用作管理后台和告警渠道 |
 | MonashGuide 个人号，通过 jwping/wxbot（`wxbot/pcwx.py`） | 群聊、私聊 | 在群里被 @ 时回答；非官方方案，所以用单独的小号（封号风险作者已知晓）。设置 `WXBOT_OWNER_WXID` 后，待答通知通过它发到作者微信，ClawBot 掉线时告警也改走它 |
 
-## 为什么不用 AI
+## 规则优先，大模型只是可选
 
-Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 jieba 分词 + 中文双字组 + IDF 加权重叠（`wxbot/kb.py`），每条回答都能追溯到一条问答、一个 Handbook 字段或一个文章链接。没有作者的决定，不要往回答流程里加大模型。
+Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：匹配靠 jieba 分词 + 中文双字组 + IDF 加权重叠（`wxbot/kb.py`），每条回答都能追溯到一条问答、一个 Handbook 字段或一个文章链接。
+
+**RAG 模式**（`WXBOT_RAG=1`，默认关闭）只在规则没命中或只有弱命中时才用，带课程或学位代码的问题不用：
+
+1. 在片段索引上混合检索：词语重叠加本地 bge-small-zh 向量，用 RRF 合并，取前 5 段。
+2. 把问题和编号的片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`），要求只根据片段回答，每句结论标 [1][2]，没有依据就说“这个我不确定”。
+3. 没有任何引用的回答直接丢掉。合格的回答下面列出引用的页面和链接，并注明是大模型根据这些资料整理的。模型说资料里没有答案时，规则的弱匹配答案也不发，问题转给作者（作者 2026-10-24 定的）。
+4. 公众号上，规则已经有答案的问题只等 4 秒预算里剩下的时间；超时或出错就用规则的答案。超时的调用会在后台跑完并缓存 7 天，再问一次就是秒回。
+
+打开后，问题原文（不含用户 id）会发给模型服务商。和规则比效果如何，见 [docs/EVAL.md](docs/EVAL.md)：`python -m wxbot eval --mode rule|rag [--judge]` 跑 `eval/questions.jsonl` 里的 50 道题，报告检索命中@5、回答带正确链接、固定裁判模型打分的正确率、不该答的没乱答、无引用被丢弃、超时和 P50/P95 耗时，每次运行一行。在线上知识库的副本上（2026-10-24），裁判判对的比例：只用规则 70%，加 glm-4-flash 77%（经常赶不上 4 秒），加 Groq 免费的 qwen3.8-27b 和 gpt-oss-120b 91–95%（P95 1.5–1.9 秒）；没有答案的 7 道题里，转给作者的从 1 道变成 5–6 道。
 
 ## 功能
 
@@ -56,7 +65,7 @@ Monash Hub 有意不使用生成式 AI，这个机器人也一样：匹配靠 ji
 - 作者在微信里管理：教、改、答、统计、查看（见下表）。
 - 匹配是关键词式的，所以要让作者看得到没答上的：`未命中` 列出近一周没答上和差一点命中的问题，附上可以直接发的 `也问`；每周一早上自动发一份小结；`同义词` 把同学混用的词（签证 / visa / EMGS）算成一个词。`tests/test_qa_files.py` 是调阈值用的标注集。
 - 出问题时机器人自己把提醒推到作者的 ClawBot（同类问题限频），ClawBot 掉线时改走 MonashGuide，不用盯日志。等了超过一天的待答问题每天提醒一次；`GET /health`（作者收不到消息时回 503）给外部监控用。
-- 给可选的 RAG 模式准备的片段索引（还在做，目前不用它回答）：教过的问答、马莫百科推文、Monash Hub 的中文指南和 FAQ 切成短片段，用词语重叠加本地向量模型（onnxruntime 跑 bge-small-zh，只用 CPU）检索，再用倒数排名融合（RRF）合并。`python -m wxbot index` 建索引，`python -m wxbot search 问题` 显示前 5 条。见[运维手册](docs/OPERATIONS.zh-CN.md)第 10 节。
+- 可选 RAG 模式用的片段索引：教过的问答、马莫百科推文、Monash Hub 的中文指南和 FAQ 切成短片段，用词语重叠加本地向量模型（onnxruntime 跑 bge-small-zh，只用 CPU）检索，再用倒数排名融合（RRF）合并。`python -m wxbot index` 建索引，`python -m wxbot search 问题` 显示前 5 条。见[运维手册](docs/OPERATIONS.zh-CN.md)第 10 节。
 - 每晚自动备份知识库；可以单独导出教过的问答（不含用户数据）。
 - 同学的提问保留 `WXBOT_LOG_DAYS`（90）天后删除，任何人发「删除我的数据」都能删掉自己的全部记录（介绍里不提，作者决定不需要告诉用户）。
 
@@ -97,7 +106,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
@@ -126,6 +135,12 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | 片段索引用的本地向量模型；`off`（或没装 onnxruntime）就只用词语重叠 |
 | `WXBOT_MODELS_DIR` | `data/models` | 向量模型下载到哪 |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | 低于这两个分数的片段不算检索结果（词语覆盖率 / 余弦相似度） |
+| `WXBOT_RAG` | `0` | `1` 打开 RAG 回答（需要先建索引、配 key） |
+| `WXBOT_LLM_BASE` / `WXBOT_LLM_MODEL` | 智谱 `https://open.bigmodel.cn/api/paas/v4` / `glm-4-flash` | 任意 OpenAI 兼容的接口和模型 |
+| `WXBOT_LLM_KEY` | 无 | 服务商的 API key（密钥，只放 `.env`） |
+| `WXBOT_LLM_EXTRA` | 无 | 请求里额外加的 JSON，比如 Groq 的 gpt-oss 用 `'{"reasoning_effort": "low"}'`（要加单引号） |
+| `WXBOT_LLM_TIMEOUT` | `8` | 规则答不上的问题最多等模型几秒 |
+| `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 
@@ -145,6 +160,10 @@ wxbot/
   chunks.py     RAG 模式的片段索引：切分、增量更新、Monash Hub 指南和 FAQ
   embed.py      本地句向量（onnxruntime，可选）
   retrieve.py   片段的混合检索（词语重叠 + 向量，RRF 融合）
+  llm.py        OpenAI 兼容的聊天接口客户端（直接用 aiohttp）
+  rag.py        RAG 回答：提示词、引用检查、缓存、超时
+  evaluate.py   `eval`：在 eval/questions.jsonl 上比较规则和 RAG 回答，生成报告
+eval/           评测题目（和可选的人工标注）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
   tasks.py      spawn()：启动后台任务并保留引用，保证跑完
 deploy/         systemd 单元、nginx 站点、安装/部署脚本

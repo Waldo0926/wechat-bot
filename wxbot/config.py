@@ -69,3 +69,19 @@ PCWX_NAMES = [n.strip() for n in os.environ.get("WXBOT_PCWX_NAMES", "马莫百�
 # onnxruntime not installed, leaves the index lexical only: the same jieba + bigram matching as the Q&A.
 EMBED_MODEL = os.environ.get("WXBOT_EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
 MODELS_DIR = Path(os.environ.get("WXBOT_MODELS_DIR", str(DATA / "models")))
+
+# RAG mode (wxbot/rag.py): when the rules find nothing or only a weak match, a chat model answers from the chunks
+# above and must cite them. Off unless WXBOT_RAG=1; the rules stay the main path and the fallback. Any
+# OpenAI-compatible endpoint works; the default is Zhipu's free glm-4-flash.
+RAG = os.environ.get("WXBOT_RAG", "0") == "1"
+LLM_BASE = os.environ.get("WXBOT_LLM_BASE", "https://open.bigmodel.cn/api/paas/v4").rstrip("/")
+LLM_KEY = os.environ.get("WXBOT_LLM_KEY", "")
+LLM_MODEL = os.environ.get("WXBOT_LLM_MODEL", "glm-4-flash")
+# Extra JSON fields for the request body, for what one provider needs and another rejects, e.g. turning off
+# "thinking": {"reasoning_effort": "none"} on Groq's qwen3, {"thinking": {"type": "disabled"}} on GLM-4.7-Flash.
+LLM_EXTRA = os.environ.get("WXBOT_LLM_EXTRA", "")
+# How long a question with nothing else to answer it may wait for the model. On the 公众号 a wait over 4 s turns
+# into "我还在查" and the answer comes with the next message (mp.LATE); a question the rules did answer only waits
+# for what is left of the 4 s.
+LLM_TIMEOUT = float(os.environ.get("WXBOT_LLM_TIMEOUT", "8"))
+RAG_CACHE_DAYS = float(os.environ.get("WXBOT_RAG_CACHE_DAYS", "7"))

@@ -6,6 +6,23 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **Evaluation set and report.** `eval/questions.jsonl` has 50 questions: 43 the sources answer (taught Q&A asked another
+  way, Monash Hub's FAQ and Malaysia guide pages), each with the links that answer it and 1–2 expected points, and 7 that
+  nothing answers. `python -m wxbot eval --mode rule|rag [--model M] [--judge] [--gap S]` scores a run: retrieval hit@5, replies
+  with the right link, correctness marked by a fixed judge model, unanswerable questions left alone, uncited or unsure
+  RAG replies, timeouts, P50/P95 time and the share over 4 s. Runs are kept by name and the report (`docs/EVAL.md`) has
+  one row per run; human labels in `eval/labels.jsonl` give the judge's agreement. CI checks the retrieval on the
+  repository's own Q&A.
+  / 评测集和报告：`eval/questions.jsonl` 有 50 道题，其中 43 道资料里有答案（换种问法的已教问答、Monash Hub 的 FAQ 和马来西亚校区指南页），每道带能回答它的链接和 1–2 个参考要点；另外 7 道哪里都没有答案。`python -m wxbot eval --mode rule|rag [--model M] [--judge] [--gap S]` 给一次运行打分：检索命中@5、回答带正确链接、固定裁判模型打分的正确率、不该答的没乱答、无引用或“不确定”的 RAG 回答、超时、P50/P95 耗时和超过 4 秒的比例。每次运行按名字保存，报告（`docs/EVAL.md`）每次运行一行；`eval/labels.jsonl` 里的人工标注用来算裁判的一致率。CI 用仓库自带的问答检查检索命中率。
+- **Optional RAG answer** (`WXBOT_RAG=1`, off by default). When the rules find nothing or only a weak match, and the
+  question names no unit or degree, the top 5 chunks go to a free OpenAI-compatible model (default Zhipu `glm-4-flash`;
+  Groq works with `WXBOT_LLM_BASE` and `WXBOT_LLM_EXTRA`) with a prompt that allows only those passages, a citation after
+  each claim and "这个我不确定" otherwise. Replies with no citation are dropped; when the model says it is unsure, a weak
+  rule answer is withheld too and the question goes to the owner;
+  good ones list the cited pages with links (two chunks of one page count once) and say a model wrote them. On the 公众号 a question the rules answered waits
+  only for what is left of the 4 s; timeouts and errors fall back to the rules, late calls still fill a 7-day cache.
+  `ask --rag` tries it with the switch off. The introduction mentions the model only when it is on. Plain aiohttp, no SDK.
+  / 可选的 RAG 回答（`WXBOT_RAG=1`，默认关闭）：规则没命中或只有弱命中、问题里也没有课程或学位代码时，把前 5 个片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`；用 `WXBOT_LLM_BASE` 和 `WXBOT_LLM_EXTRA` 也能接 Groq），提示词要求只用这些片段、每句结论标引用、没有依据就说“这个我不确定”。没有引用的回答直接丢掉；模型说不确定时，规则的弱匹配答案也不发，问题转给作者；合格的回答列出引用的页面和链接（同一页面的两个片段只列一次），并注明是大模型整理的。公众号上，规则已有答案的问题只等 4 秒里剩下的时间；超时和出错都退回规则的答案，晚到的调用照样写进 7 天的缓存。`ask --rag` 可以在开关关着时试用。只有打开时介绍里才提到大模型。直接用 aiohttp，不装 SDK。
 - **Chunk index and hybrid search, the first step of an optional RAG mode.** `python -m wxbot index` cuts taught Q&A,
   马莫百科 articles and Monash Hub's Chinese guide pages and FAQ into passages of up to 500 characters (title in front,
   80 characters of overlap) in a new `chunk` table; `python -m wxbot search 问题` prints the top 5. Search merges the

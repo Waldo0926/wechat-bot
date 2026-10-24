@@ -255,8 +255,8 @@ copies from the checkout as it does now.
 ## 10. Chunk index for the RAG mode (optional)
 
 The index is what the optional RAG mode will read: taught Q&A, 马莫百科 articles, and Monash Hub's Chinese guide pages
-and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`). Nothing answers from it yet, and
-without these steps the bot behaves exactly as before.
+and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`). Without these steps the bot
+behaves exactly as before.
 
 1. Add `WXBOT_RAG=0` to `/opt/wechat-bot/.env`. Any `WXBOT_RAG` line makes `deploy/install.sh` install
    `requirements-rag.txt` (onnxruntime, tokenizers and numpy, CPU only, no PyTorch), so deploy once more with `./deploy/push.sh`.
@@ -276,3 +276,36 @@ inside a page, are left out, for the same reason the bot never pastes English Ha
 
 The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
 out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).
+
+**Trying and turning on the RAG answer.** Put the model settings in `.env` (`WXBOT_LLM_KEY`, and `WXBOT_LLM_BASE`,
+`WXBOT_LLM_MODEL`, `WXBOT_LLM_EXTRA` for anything but Zhipu's glm-4-flash; see `.env.example`). The `wxbot` user cannot
+read `.env` (root, 600), so a command that needs the key runs through systemd, which reads the file for it:
+
+```bash
+systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/opt/wechat-bot \
+  -p EnvironmentFile=/opt/wechat-bot/.env -E WXBOT_HOME=/opt/wechat-bot \
+  /opt/wechat-bot/venv/bin/python -m wxbot ask --rag "学生签证怎么续签"
+```
+
+`ask --rag` tries the RAG answer while `WXBOT_RAG` is still `0`, and prints the route (`rag`) with the chunk ids, the
+tokens and the time. Once the evaluation ([docs/EVAL.md](EVAL.md)) looks right, set `WXBOT_RAG=1` and
+`systemctl restart wechat-bot`; the log says `rag: on, model …`. The `log` table then has `route='rag'` rows, and a
+rules answer that the RAG answer could not improve says why in `detail` (`| rag … timeout`, `uncited`, `unsure`,
+`error`, `no chunks`). If it times out often or answers badly, set `WXBOT_RAG=0` and restart: the rules are not touched.
+
+**Evaluating.** `eval` runs `eval/questions.jsonl` through the rules (`--mode rule`) or the rules plus the RAG answer
+(`--mode rag`, any `--model`; the cache is off so every question calls the model; `--gap 15` waits after each call,
+so that a free tier's tokens-per-minute limit does not turn the run into 429 errors), with the same 4 s budget as the
+公众号. `--judge` marks each answer 0/1 against its expected points with a fixed judge (`WXBOT_JUDGE_MODEL`, default
+glm-4-flash, and `WXBOT_JUDGE_BASE` / `WXBOT_JUDGE_KEY`, defaulting to the `WXBOT_LLM_*` ones), so runs with different
+models are comparable. Every run is kept in `data/eval/results.json` under its `--name`, and the report with all runs is
+written to `data/eval/EVAL.md` (the `wxbot` user cannot write `docs/`). Run it through `systemd-run` as above, e.g.
+`... -m wxbot eval --mode rag --judge`, then copy the report into the repository from the laptop:
+`scp mcs21-vps:/opt/wechat-bot/data/eval/EVAL.md docs/EVAL.md`. To try another provider for one run, put its three
+`WXBOT_LLM_*` lines in a root-only file (say `/root/groq.env`, mode 600) and add `-p EnvironmentFile=/root/groq.env`
+after the first one: the later file wins, `.env` stays as it is, and the key is not on the command line.
+Human labels go in `eval/labels.jsonl` (`{"id": "q01", "run": "rag glm-4-flash", "correct": 1}` per line); the report
+then shows how often the judge agrees.
+
+The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
+for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.

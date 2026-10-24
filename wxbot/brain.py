@@ -5,11 +5,15 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import aiohttp
 
 from . import config, hub, mamo
 from .kb import KB, Match
+
+if TYPE_CHECKING:
+    from .rag import Rag
 
 # Monash Hub lists every 马莫百科 post by topic (选课, 签证, 交换...), which also works outside the 公众号.
 MAMO_ARCHIVE = f"📚 马莫百科往期文章（按主题分类）：{config.HUB_SITE}/mamo"
@@ -63,6 +67,9 @@ def codes_in(text: str) -> set[str]:
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
 FORGET = {"删除我的数据", "删除我的记录", "删掉我的数据", "删掉我的记录"}
 HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
+# What a 公众号 reply may spend in Brain.answer when the rules already have something to say: mp.REPLY_BUDGET_S
+# is 4 s and the rest is WeChat, the outbox and the XML.
+MP_BUDGET_S = 3.5
 
 
 @dataclass
@@ -83,7 +90,10 @@ def intro(group: bool = False) -> str:
         "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
         "· 新生和家长：怎么报到 / 学费怎么交 / 从机场怎么去学校\n"
         "· “马莫百科”公众号写过的内容\n"
-        "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。"
+        + ("回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实；"
+           "有些回答是大模型根据这些资料整理的，会标出处，没有依据的我不会编。"
+           if config.RAG else
+           "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。") +
         f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"
         f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
     )
@@ -170,10 +180,11 @@ def _can_push(user_id: str) -> bool:
 
 
 class Brain:
-    def __init__(self, kb: KB, http: aiohttp.ClientSession, admins: set[str]):
+    def __init__(self, kb: KB, http: aiohttp.ClientSession, admins: set[str], rag: Rag | None = None):
         self.kb = kb
         self.http = http
         self.admins = admins
+        self.rag = rag          # the optional RAG answer (WXBOT_RAG=1); None: rules only
         # The owner's own WeChat, reached through the MonashGuide account ("pc:<wxid>"). When set, it gets
         # the 待答 notes and can use the admin commands there; ClawBot is then only the alert channel.
         self.owner_pc = f"pc:{config.OWNER_WXID}" if config.OWNER_WXID else ""
@@ -210,8 +221,36 @@ class Brain:
             lines.append(f"{i}. {row['title']}\n{row['url']}")
         return "\n".join(lines)
 
-    async def answer(self, question: str) -> tuple[str | None, str, str]:
-        """(reply or None, route, detail). route is qa | hub | article | mixed | miss."""
+    async def answer(self, question: str, budget_s: float | None = None) -> tuple[str | None, str, str]:
+        """(reply or None, route, detail). route is qa | hub | article | mixed | rag | miss.
+
+        The rules go first. Only when they found nothing or only a weak match, and the question names no
+        unit or degree (those are the Handbook's), the RAG mode is asked, if it is on. budget_s: how long a
+        question the rules did answer may take in all (a 公众号 reply); one with no answer waits up to
+        WXBOT_LLM_TIMEOUT either way."""
+        start = time.monotonic()
+        reply, route, detail, sure = await self._rules(question)
+        if sure or self.rag is None or codes_in(question):
+            return reply, route, detail
+        has_answer = route not in ("miss", "hub_down")
+        timeout = config.LLM_TIMEOUT
+        if has_answer and budget_s is not None:
+            timeout = min(timeout, budget_s - (time.monotonic() - start))
+        if has_answer and timeout < 0.5:
+            return reply, route, f"{detail} | rag skipped: no time".strip()
+        got = await self.rag.answer(question, timeout)
+        if got.text:
+            return self._with_hub(got.text, question), "rag", got.detail
+        if got.unsure:
+            # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
+            # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the
+            # question goes to the owner instead. A slow or failing model still falls back to the rules.
+            return None, "miss", f"{detail} | rag {got.detail}".strip()
+        return reply, route, f"{detail} | rag {got.detail}".strip()
+
+    async def _rules(self, question: str) -> tuple[str | None, str, str, bool]:
+        """The model-free answer: (reply or None, route, detail, sure). sure: a strong taught answer or
+        a strong Monash Hub answer, which nothing else is asked to improve on."""
         hub.guides.refresh_soon(self.http)
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
@@ -222,14 +261,14 @@ class Brain:
             top = None
         if top and top.score >= config.QA_STRONG:
             self.kb.hit(top.id)
-            return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}"
+            return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}", True
 
         h = await hub.ask(self.http, question)
         hub_down = isinstance(h, hub.HubError)
         if hub_down:
             h = None
         if h and h.strength == "strong":
-            return self._with_hub(h.text, question), "hub", h.answer_type
+            return self._with_hub(h.text, question), "hub", h.answer_type, True
 
         arts = [m for m in self.kb.match_articles(question, limit=2) if m.score >= config.ARTICLE_MIN]
         arts = [m for m in arts if m.score >= 0.8 * arts[0].score]
@@ -238,7 +277,7 @@ class Brain:
             reply = self._fmt_qa(top, unsure=True)
             if arts:
                 reply += "\n\n" + self._fmt_articles(arts)
-            return self._with_hub(reply, question), "qa", f"qa#{top.id} {top.score:.2f} (weak)"
+            return self._with_hub(reply, question), "qa", f"qa#{top.id} {top.score:.2f} (weak)", False
 
         parts, route = [], []
         # A clearly matching 马莫百科 article is usually closer than Monash Hub's nearest FAQ,
@@ -261,12 +300,12 @@ class Brain:
             body = self._with_hub("\n\n".join(parts), question, sep="\n\n")
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
             return (body + "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。",
-                    "+".join(route), detail)
+                    "+".join(route), detail, False)
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
             # (alerts.py already tells him the Hub is down).
-            return HUB_DOWN, "hub_down", ""
-        return None, "miss", ""
+            return HUB_DOWN, "hub_down", "", False
+        return None, "miss", "", False
 
     # -- entry point ------------------------------------------------------------------------------
     def _as_answer(self, text: str, quoted: str) -> str | None:
@@ -316,7 +355,7 @@ class Brain:
                         if n else "这里没有你的记录。")]
 
         self.last_question[user_id] = (time.time(), text)
-        reply, route, detail = await self.answer(text)
+        reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None)
         self.kb.log(user_id, text, route, detail)
         if reply:
             return [Out(user_id, reply)]
