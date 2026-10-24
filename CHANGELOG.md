@@ -102,6 +102,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / 社区帖子作为来源（issue #14）：Monash Hub 的 `/ask` 本来就会返回相关的社区帖子，现在答案下面最多附两条，已解决的在前，固定标注"💬 社区里相关的讨论（学生经验，非官方）"并给帖子链接。官方内容都对不上但有社区帖子时，就回帖子（并提示可以回复「人工」），不再直接转给作者。
 
 ### Fixed / 修复
+- Thank-yous, goodbyes and closing lines ("好的谢谢学长", "看到了", "拜拜", "没事了我去问问", 👍, [抱拳]) were
+  answered as questions the bot could not answer and forwarded to the owner as 待答. They now get "不客气", "拜拜" or
+  "好的" with "还有问题随时问我", are logged as `chat`, and are never forwarded. A message with anything else in it
+  ("好的，学费怎么交") or a question mark is still a question.
+  / 道谢、道别和结束语（“好的谢谢学长”“看到了”“拜拜”“没事了我去问问”、👍、[抱拳]）以前被当成答不上来的问题，转给作者当待答。现在回“不客气”“拜拜”或“好的”，加一句“还有问题随时问我”，日志记成 `chat`，不再转给作者。带了别的内容（“好的，学费怎么交”）或带问号的，仍然当问题处理。
 - `python -m wxbot ask` never showed the "📘 Monash Hub 中文全文" line: the guide index loaded in the background and the
   command closed its connection first ("Session is closed"). It now loads the index before answering, so `ask` shows
   what users get.
