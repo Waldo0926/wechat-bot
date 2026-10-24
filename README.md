@@ -66,7 +66,8 @@ never for a unit or degree code:
 1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.
 2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages, and is told
    to answer only from them, cite each claim as [1][2], and say "这个我不确定" otherwise.
-3. A reply that cites nothing is thrown away. A good one is sent with the cited pages and their links listed under it,
+3. Only the sentences that cite a passage are sent: a step the model adds on its own ("老师会替你申请特殊考虑") comes
+   without a number. A reply that cites nothing is thrown away. A good one is sent with the cited pages and their links listed under it,
    and a line saying a model wrote it from them. When the model says the passages do not answer the question, a weak
    rule match is not sent either: the question goes to the owner (the owner's choice, 2026-10-24).
 4. On the 公众号 a question the rules did answer waits only for what is left of the 4 s budget; a timeout or an error

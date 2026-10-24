@@ -28,7 +28,7 @@ def test_ground_lists_the_cited_passages_renumbered():
     text, why = ground("先在 EMGS 交申请[3]，再等邮件[1][3]。还有[9]。", hits)
     assert why == "ok"
     body, sources = text.split("\n\n参考：\n")
-    assert body == "先在 EMGS 交申请[1]，再等邮件[2][1]。还有。"
+    assert body == "先在 EMGS 交申请[1]，再等邮件[2][1]。"        # "还有[9]。" names no passage given
     assert sources.splitlines()[:4] == ["[1] 马莫百科：t", "https://mp.weixin.qq.com/s/x", "[2] 官方 FAQ：t", "https://a"]
     assert sources.endswith(NOTE)
     assert ground("学生问答里写了[2]", hits)[0].startswith("学生问答里写了[1]\n\n参考：\n[1] 问答 #2：宿舍怎么申请")
@@ -41,6 +41,15 @@ def test_ground_lists_two_chunks_of_one_page_once_and_puts_citations_before_the_
     body, sources = text.split("\n\n参考：\n")
     assert why == "ok" and body == "最早提前约3个月提交[1]。一学期 18-24 学分[2]。"
     assert sources.splitlines()[:4] == ["[1] 马莫百科：续签指南", url, "[2] 官方 FAQ：t", "https://b"]
+
+
+def test_ground_sends_only_the_sentences_that_name_a_passage():
+    hits = [hit(1, url="https://a"), hit(2, url="https://b")]
+    text, why = ground("先在 Moodle 上传作业[1]。再交医生证明[2]。老师收到证明后会替你申请特殊考虑。\n"
+                       "这样就有记录了。这个我不确定。", hits)
+    assert why == "ok" and text.split("\n\n参考：")[0] == "先在 Moodle 上传作业[1]。再交医生证明[2]。"
+    assert ground("签证可以网上续签。记得早点办。", hits) == (None, "uncited")
+    assert ground("1. 登录 SORS[1]\n2. 交材料\n3. 等 EMGS 批准[2]", hits)[0].startswith("1. 登录 SORS[1]\n3. 等 EMGS 批准[2]\n")
 
 
 def test_ground_drops_a_reply_with_nothing_cited_or_no_answer():
