@@ -78,6 +78,8 @@ def test_every_link_is_a_source(kb):
     ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
     ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
     ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"),
+    ("转专业是符合转的要求就可以还是择优录取啊", "internal-course-transfer"), ("马莫怎么转专业", "Internal Course Transfer"),
+    ("换专业", "Internal Course Transfer"), ("转专业会影响签证吗", "Student Pass"), ("怎么换课", "my.monash.edu/wes"),
     ("AskMira用不了", "MoVA"), ("MoVA是什么", "MoVA"), ("面对面咨询服务", "Building 3"),
     ("Monash Connect在哪", "Building 3"), ("Allocate显示Full", "MoVA"), ("签到码漏填了", "MoVA"),
     ("期末考试那天有事能推迟考吗", "deferred-and-rescheduled-assessments"), ("期末考试挂了怎么办", "45 到 49"),
