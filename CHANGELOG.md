@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **Taught answer for deferring a final exam.** The Hub FAQ the RAG answer quoted said deferring a final exam has no
+  form of its own; the official defer page links a separate one (forms.monash.edu/deferred-and-rescheduled-assessments).
+  The new Q&A is written from that page, its form and the Monash Malaysia exams FAQ. Its phrasings avoid "期末考试",
+  which would have pulled in every question about exams. The extension answer now points to it.
+  / 新增“期末考试缓考”的问答：RAG 摘到的 Hub FAQ 说期末缓考没有单独的表格，官网缓考页其实链接到单独的表格。答案按官网缓考页、申请表和马莫考试 FAQ 写。问法里没有用“期末考试”，否则会把所有问考试的问题都吸过来。延期那条答案改为指向它，线上要用 `import-qa --replace` 重新导入。
 - **Taught answers for being ill with work due, and more ways to ask about resits.** A new Q&A in
   `qa/mamo-topics.json` covers short extensions and special consideration from the official extensions page, its
   documents page and the application form (one form for both; apply by 11.55pm on the due date). The resit Q&A gets
