@@ -6,6 +6,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **A unit's teach-out notice is the Malaysia campus one.** The Hub's notice has one entry per faculty page, each
+  marked `applies_to`. The bot showed the first one, so FIT2004 got the Australian IT page's entry and link ("BCS, BSE")
+  instead of the Malaysia page's ("BCS, BCS in DS, BCS in AI, BSE"). It now shows the entries for `WXBOT_HUB_CAMPUS`
+  with their own link; a change only the Australian page lists (FIT1049) is shown and labelled as such.
+  / 课程的停开通知改用马来西亚校区的：Hub 的通知按学院页面分条，每条标了 `applies_to`。机器人之前只拿第一条，所以 FIT2004 显示的是澳洲 IT 学院页面的内容和链接（BCS, BSE），不是马来西亚页面的（BCS, BCS in DS, BCS in AI, BSE）。现在只显示 `WXBOT_HUB_CAMPUS` 校区的条目和对应链接；只有澳洲页面写了的变动（如 FIT1049）照样显示，但会注明。
 - **Monash Hub ranks Malaysia pages first.** Every `/ask` call now sends `"campus": "malaysia"` (Monash Hub #209), so a
   Malaysia page beats an Australian one on the same topic ("转专业" found the Australian internal-transfer page).
   `WXBOT_HUB_CAMPUS` changes it; empty sends nothing. Deploy after the Hub's #209 is live.
