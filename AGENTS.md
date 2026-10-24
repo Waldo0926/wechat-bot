@@ -25,8 +25,9 @@ The main answering path has **no language model** and spends no tokens, matching
 
 On 2026-10-24 the owner decided to add an **optional RAG answer** (`wxbot/rag.py`, off unless `WXBOT_RAG=1`). It is
 asked only when the rules found nothing or only a weak match, never for a unit or degree code, and it must cite the
-chunks it was given (`wxbot/chunks.py`, `retrieve.py`); an uncited reply is dropped and the question goes to the owner as
-before. Keep it that way: free models only (Zhipu glm-4-flash, Groq's free tier), no paid service, tests never call a
+chunks it was given (`wxbot/chunks.py`, `retrieve.py`); an uncited reply is dropped. When the model says the passages do
+not answer the question, the weak rule answer is withheld too and the question goes to the owner (owner's choice: a
+"你问的是不是…" guess about something else is worse than "已转给作者"). A timeout or an error still falls back to the rules. Keep it that way: free models only (Zhipu glm-4-flash, Groq's free tier), no paid service, tests never call a
 real model or download one, and the rules stay the fallback when the model is slow or down.
 
 ## Architecture in one screen
@@ -39,7 +40,8 @@ One process (`python -m wxbot run`, `wxbot/bot.py:run`) hosts:
 - Shared `brain.Brain` (`handle(user, text, quoted="")` → list of `Out(to, text)`), `kb.KB` (SQLite), `hub` (Monash Hub client).
 
 `Brain.answer` order: taught Q&A (≥ 0.6 direct; 0.42–0.6 "你问的是不是…") → Monash Hub (strong answers return at once) →
-articles → medium/weak hub answers → (RAG, when on and the rules were not sure) → miss (creates a `pending` row, tells
+articles → medium/weak hub answers → (RAG, when on and the rules were not sure; its "不确定" turns a weak answer into a
+miss) → miss (creates a `pending` row, tells
 the asker, notifies admins). A unit-code question ignores a taught Q&A that does not mention that unit.
 
 ## Things that will bite you (each cost real time)

@@ -241,6 +241,11 @@ class Brain:
         got = await self.rag.answer(question, timeout)
         if got.text:
             return self._with_hub(got.text, question), "rag", got.detail
+        if got.unsure:
+            # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
+            # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the
+            # question goes to the owner instead. A slow or failing model still falls back to the rules.
+            return None, "miss", f"{detail} | rag {got.detail}".strip()
         return reply, route, f"{detail} | rag {got.detail}".strip()
 
     async def _rules(self, question: str) -> tuple[str | None, str, str, bool]:
