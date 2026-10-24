@@ -150,7 +150,7 @@ def test_month_and_year_are_not_unit_codes(b):
 
 
 def test_greetings_alone_get_the_introduction(b):
-    for q in ["你好在吗", "您好！在吗？", "老师您好，请问", "你好呀"]:
+    for q in ["你好在吗", "您好！在吗？", "老师您好，请问", "你好呀", "学长你好"]:
         out = say(b, USER, q)
         assert len(out) == 1 and "Monash 问答小助手" in out[0].text, q
     assert not b.kb.open_pending()
@@ -161,7 +161,11 @@ def test_thanks_and_goodbyes_get_a_short_reply_and_never_reach_the_owner(b):
     cases = {"好的谢谢学长": "不客气", "谢谢！": "不客气", "好的，谢谢": "不客气", "明白了，谢谢老师": "不客气",
              "Thank you so much": "不客气", "辛苦学长了[抱拳]": "不客气", "拜拜": "拜拜", "晚安": "拜拜",
              "看到了": "好的", "好的": "好的", "收到🙏": "好的", "嗯嗯": "好的", "没事了": "好的", "好的我去试试": "好的",
-             "那我等你回复": "好的", "👍": "好的", "[强]": "好的", "我去看看再说": "好的"}
+             "那我等你回复": "好的", "👍": "好的", "[强]": "好的", "我去看看再说": "好的",
+             # Forwarded to the owner before this change (2026-10-24).
+             "OK, OK, 谢谢": "不客气", "行吧 谢谢学长": "不客气", "谢谢呀ww！": "不客气", "哇谢谢！": "不客气",
+             "[社会社会]感激不尽": "不客气", "进去了，我看到了谢谢": "不客气", "谢谢☺️": "不客气", "欧克欧克": "好的",
+             "真的啊": "好的", "一样的诶": "好的", "不重要啊": "好的"}
     for q, start in cases.items():
         b.recent.clear()                         # not the rate limit's business here
         out = say(b, USER, q)
