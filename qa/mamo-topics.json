@@ -388,7 +388,19 @@
    "孩子挂科了怎么办",
    "没及格怎么办",
    "挂了怎么办",
-   "期末挂了"
+   "期末挂了",
+   "挂了一门有补考吗",
+   "挂了一门课有补考吗",
+   "挂了一门能补考吗",
+   "挂科有补考吗",
+   "挂科能补考吗",
+   "挂科可以补考吗",
+   "挂了能补考吗",
+   "挂了还能补考吗",
+   "不及格有补考吗",
+   "不及格能补考吗",
+   "考试没过有补考吗",
+   "孩子挂科有补考吗"
   ],
   "answer": "挂科后有没有补考（supplementary assessment），主要看总分：\n· 总分 45 到 49 分（成绩 N 或 NH）：出成绩那天显示 NS，就是自动给了补考。不用申请，也不能申请。\n· 不到 45 分：没有补考，只能重修。\n· 这些情况也没有补考：缓考（deferred）后才是 45 到 49 分；成绩是 NGO 或 NSR；competency hurdle 没过（改用补做）；占 20% 以上的考核因学术不端记零分；这门课本身不设补考（实习、项目类课，看 Handbook）。\n补考怎么考：\n· 在出成绩后 90 天内，只有一次机会。考试时间地点看 Allocate+；其他形式的，学院至少提前 5 个工作日发邮件。\n· 考过了这门课记 50 分（P），不会更高；没过还是原来的成绩。\n· 可以不考，不考就按原成绩。想拿更高分可以重修，对 WAM 更好。\n· 这门课是下学期某门课的先修课的话，补考没过，那门课的选课会被取消。\n马莫国际学生的学生签证要求在标准学制内读完，延签很难，能补考尽量补。\nHurdle 没过的规则不一样，可以问“hurdle没过怎么办”。",
   "url": "https://www.monash.edu/students/admin/assessments/supplementary"
@@ -410,5 +422,37 @@
   ],
   "answer": "GPA 和 WAM 是两种平均成绩，算法不一样：\nGPA（4.0 制）：每门课按等级换算，再按学分加权平均。HD 4.0、D 3.0、C 2.0、P 1.0、NP（Near pass）0.7、N 和 NH 都是 0.3、WN（Withdrawn fail）0。PGO、SFR、WI 这类不算进去。\nGPA = Σ(等级分 × 学分) ÷ Σ学分。另有 CGPA，也是 4.0 制，但换算不同：HD 4.0、D 3.67、C 2.85、P 2.15、NP 1.7、N 和 NH 1.15。\nWAM（百分制）：按每门课的实际分数（比如 78、63、48）和课程的年级加权平均，挂科和重修的课一般也算进去。NH 按 45 分算，WDN 不算。申请交换、荣誉学位一般看 WAM。\n通识课 MPU 不算进 GPA 和 WAM。\nWAM 怎么算和计算器：https://www.monash.edu/students/admin/assessments/results/wam/calculator",
   "url": "https://www.monash.edu/students/admin/assessments/results/gpa"
+ },
+ {
+  "phrases": [
+   "生病了作业交不了怎么办",
+   "生病交不了作业",
+   "生病了作业怎么办",
+   "生病了交不了作业",
+   "作业来不及交怎么办",
+   "作业交不了怎么办",
+   "作业赶不上截止怎么办",
+   "作业能延期吗",
+   "作业可以延期吗",
+   "怎么申请延期交作业",
+   "作业延期怎么申请",
+   "作业延期",
+   "short extension",
+   "short extension怎么申请",
+   "短期延期",
+   "特殊考虑怎么申请",
+   "special consideration怎么申请",
+   "special consideration",
+   "spec con",
+   "特殊考虑要什么材料",
+   "病假证明交到哪",
+   "医疗证明怎么交",
+   "medical certificate",
+   "孩子生病了作业交不了",
+   "发烧了作业交不了",
+   "生病了能晚交作业吗"
+  ],
+  "answer": "生病赶不上作业截止，有两种办法，都用同一个表格申请：https://forms.monash.edu/special-consideration\n· Short extension（短期延期）：延 2 天。大多数作业、论文、项目都能申请；小组作业、课堂测验和 presentation、实验和实践类考核、期中测验、期末考试不行。已经交过（或用完提交次数）的也不行。这门课第一次申请不用写理由，也不用交证明；同一门课再申请别的作业，要选理由，但不用交证明。一个学校工作日内邮件通知结果。\n· Special consideration（特殊考虑）：一般延 2 天以上，要交证明。生病就交 medical certificate（医疗证明），要写明你在截止日前不适合完成作业、影响多久，用诊所或医生的信笺纸，签名、盖章、写日期。在马来西亚看病，要找当地正式注册的医生开，英文的或者附认证翻译。申请表里还要写一段情况说明（impact statement）。证明还没拿到也要按时先交申请，写上哪天补交。\n· 两种都要在作业截止当天 23:55 前申请，不能直接找老师要延期。短期延期错过截止就不收了，只能改申请特殊考虑。期末考试不适用这两种延期。\n详情：https://www.monash.edu/students/admin/assessments/extensions-special-consideration\n证明材料要求：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/documents",
+  "url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration"
  }
 ]
