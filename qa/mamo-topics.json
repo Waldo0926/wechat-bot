@@ -392,5 +392,23 @@
   ],
   "answer": "挂科后有没有补考（supplementary assessment），主要看总分：\n· 总分 45 到 49 分（成绩 N 或 NH）：出成绩那天显示 NS，就是自动给了补考。不用申请，也不能申请。\n· 不到 45 分：没有补考，只能重修。\n· 这些情况也没有补考：缓考（deferred）后才是 45 到 49 分；成绩是 NGO 或 NSR；competency hurdle 没过（改用补做）；占 20% 以上的考核因学术不端记零分；这门课本身不设补考（实习、项目类课，看 Handbook）。\n补考怎么考：\n· 在出成绩后 90 天内，只有一次机会。考试时间地点看 Allocate+；其他形式的，学院至少提前 5 个工作日发邮件。\n· 考过了这门课记 50 分（P），不会更高；没过还是原来的成绩。\n· 可以不考，不考就按原成绩。想拿更高分可以重修，对 WAM 更好。\n· 这门课是下学期某门课的先修课的话，补考没过，那门课的选课会被取消。\n马莫国际学生的学生签证要求在标准学制内读完，延签很难，能补考尽量补。\nHurdle 没过的规则不一样，可以问“hurdle没过怎么办”。",
   "url": "https://www.monash.edu/students/admin/assessments/supplementary"
+ },
+ {
+  "phrases": [
+   "GPA怎么算",
+   "WAM怎么算",
+   "绩点怎么算",
+   "平均分怎么算",
+   "GPA是什么",
+   "WAM是什么",
+   "GPA和WAM有什么区别",
+   "怎么算WAM",
+   "CGPA是什么",
+   "WAM计算器",
+   "挂科影响WAM吗",
+   "孩子的GPA怎么看"
+  ],
+  "answer": "GPA 和 WAM 是两种平均成绩，算法不一样：\nGPA（4.0 制）：每门课按等级换算，再按学分加权平均。HD 4.0、D 3.0、C 2.0、P 1.0、NP（Near pass）0.7、N 和 NH 都是 0.3、WN（Withdrawn fail）0。PGO、SFR、WI 这类不算进去。\nGPA = Σ(等级分 × 学分) ÷ Σ学分。另有 CGPA，也是 4.0 制，但换算不同：HD 4.0、D 3.67、C 2.85、P 2.15、NP 1.7、N 和 NH 1.15。\nWAM（百分制）：按每门课的实际分数（比如 78、63、48）和课程的年级加权平均，挂科和重修的课一般也算进去。NH 按 45 分算，WDN 不算。申请交换、荣誉学位一般看 WAM。\n通识课 MPU 不算进 GPA 和 WAM。\nWAM 怎么算和计算器：https://www.monash.edu/students/admin/assessments/results/wam/calculator",
+  "url": "https://www.monash.edu/students/admin/assessments/results/gpa"
  }
 ]

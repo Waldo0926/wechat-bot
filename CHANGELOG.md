@@ -6,6 +6,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Added / 新增
+- **GPA and WAM answer.** "GPA怎么算", "WAM怎么算", "绩点" and similar had only weak matches (one landed on the MPU
+  answer). The new pair gives the GPA and CGPA grade values from the official GPA page, what WAM counts (NH as 45,
+  WDN left out), and links the official WAM calculator.
+  / 新增 GPA 和 WAM 问答：“GPA怎么算”“WAM怎么算”“绩点”之前只有弱匹配，有一个还对到了通识课。现在按官网写了 GPA 和 CGPA 的等级换算、WAM 算哪些（NH 按 45 分，WDN 不算），并附官网 WAM 计算器。
 - **Manage admins from WeChat** (issue #4, the last part). `管理员 配对` gives a one-time six-digit code (10 minutes,
   void after five wrong tries); whoever sends `配对 <code>` privately to MonashGuide or the 公众号 becomes an admin and the
   owner is told. `管理员` lists the admins with numbers and `管理员 删 <number>` removes one added this way. Admins on the
@@ -58,6 +62,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   with the post link. When nothing official matches but the Hub has such posts, they are the reply (with "回复「人工」"),
   instead of a forward to the owner.
   / 社区帖子作为来源（issue #14）：Monash Hub 的 `/ask` 本来就会返回相关的社区帖子，现在答案下面最多附两条，已解决的在前，固定标注"💬 社区里相关的讨论（学生经验，非官方）"并给帖子链接。官方内容都对不上但有社区帖子时，就回帖子（并提示可以回复「人工」），不再直接转给作者。
+
+### Fixed / 修复
+- `python -m wxbot ask` never showed the "📘 Monash Hub 中文全文" line: the guide index loaded in the background and the
+  command closed its connection first ("Session is closed"). It now loads the index before answering, so `ask` shows
+  what users get.
+  / `python -m wxbot ask` 一直不显示“📘 Monash Hub 中文全文”这一行：指南索引在后台加载，命令先关了连接（报 Session is closed）。现在先加载索引再回答，`ask` 看到的和用户收到的一样。
 
 ## 2026-10-23
 

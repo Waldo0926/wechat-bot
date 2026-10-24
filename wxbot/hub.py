@@ -763,6 +763,12 @@ class GuideIndex:
             return
         self._task = asyncio.ensure_future(self._load(session))
 
+    async def load_now(self, session: aiohttp.ClientSession) -> None:
+        """For one-off commands like ask, which close the session before a background load could finish."""
+        self.refresh_soon(session)
+        if self._task:
+            await self._task
+
     async def _load(self, session: aiohttp.ClientSession) -> None:
         by_url: dict[str, str] = {}
         offset = 0
