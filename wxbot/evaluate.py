@@ -24,6 +24,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import asyncio
+
 import aiohttp
 
 from . import config, embed, hub, llm
@@ -99,7 +101,7 @@ async def judge(http: aiohttp.ClientSession, q: dict, reply: str) -> int | None:
 
 
 async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use_rag: bool,
-              model: str | None = None, with_judge: bool = False) -> list[Row]:
+              model: str | None = None, with_judge: bool = False, gap: float = 0.0) -> list[Row]:
     retriever = Retriever(kb, embed.load())
     rag = Rag(kb, http, retriever, model, cache=False) if use_rag else None
     brain = Brain(kb, http, set(), rag)
@@ -117,6 +119,10 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
         if with_judge and q["answerable"]:
             row.correct = await judge(http, q, reply) if reply else 0
         rows.append(row)
+        if gap and row.rag not in ("-", "skipped", "cached", "no chunks"):
+            # A free tier's tokens-per-minute limit would otherwise turn most of a run into 429 errors,
+            # which measures the limit, not the model.
+            await asyncio.sleep(gap)
     return rows
 
 
@@ -201,14 +207,14 @@ def report(results: dict[str, dict], n_questions: int) -> str:
 
 
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
-               questions_path: Path = QUESTIONS) -> dict[str, Any]:
+               questions_path: Path = QUESTIONS, gap: float = 0.0) -> dict[str, Any]:
     kb = KB(config.DB_FILE)
     questions = load_questions(questions_path)
     store = config.DATA / "eval" / "results.json"
     results = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
-        rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge)
+        rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge, gap=gap)
     results[name] = {
         "mode": "rag" if use_rag else "rule", "model": (model or config.LLM_MODEL) if use_rag else None,
         "embedder": config.EMBED_MODEL if embed.load() else None, "judge": JUDGE_MODEL if with_judge else None,

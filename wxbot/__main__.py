@@ -136,6 +136,8 @@ def main() -> None:
     ev.add_argument("--model", help="chat model for --mode rag (default WXBOT_LLM_MODEL)")
     ev.add_argument("--name", help="name of this run in the report (default: mode and model)")
     ev.add_argument("--judge", action="store_true", help="mark answers 0/1 with the judge model (WXBOT_JUDGE_*)")
+    ev.add_argument("--gap", type=float, default=0.0,
+                    help="seconds to wait after each model call (free tiers limit tokens per minute; Groq: 15)")
     ev.add_argument("--questions", default=None, help="question file (default eval/questions.jsonl)")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
                     help="report file; copy it to docs/EVAL.md in the repository")
@@ -179,7 +181,7 @@ def main() -> None:
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
-        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs))
+        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 

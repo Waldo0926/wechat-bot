@@ -3,6 +3,7 @@ Q&A in qa/mamo-topics.json, indexed by word overlap. The RAG run and the judge u
 import asyncio
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
@@ -83,14 +84,21 @@ def test_rag_run_with_the_judge_and_the_human_labels(kb, tmp_path, monkeypatch):
             monkeypatch.setattr(config, "LLM_KEY", "k")
             monkeypatch.setattr(evaluate, "JUDGE_BASE", base)
             monkeypatch.setattr(evaluate, "JUDGE_KEY", "k")
-            await evaluate.main("rule", False, None, True, out)
-            return await evaluate.main("rag glm-4-flash", True, "glm-4-flash", True, out)
+            await evaluate.main("rule", False, None, True, out, gap=5)
+            return await evaluate.main("rag glm-4-flash", True, "glm-4-flash", True, out, gap=5)
+    waits = []
+
+    async def wait(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(evaluate, "asyncio", SimpleNamespace(sleep=wait))
     s = asyncio.run(go())
     assert s["correct"] != "未评" and s["timeout"].startswith("0%")
     results = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))
     assert set(results) == {"rule", "rag glm-4-flash"}
     rag_rows = results["rag glm-4-flash"]["rows"]
     assert any(r["route"] == "rag" for r in rag_rows)
+    # --gap waits only after the questions that called the model, never in the rule run.
+    assert waits and set(waits) == {5} and len(waits) == sum(r["rag"] not in ("-", "skipped", "cached", "no chunks") for r in rag_rows)
     text = out.read_text(encoding="utf-8")
     assert "| rule | " in text and "| rag glm-4-flash | " in text
 
