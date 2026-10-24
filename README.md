@@ -73,7 +73,9 @@ never for a unit or degree code:
    falls back to the rules' answer. A call that ran late still finishes and is cached (7 days), so asking again is instant.
 
 Turning it on sends the question text (no user id) to the model's provider. How well it does against the rules is
-measured in [docs/EVAL.md](docs/EVAL.md).
+measured in [docs/EVAL.md](docs/EVAL.md): `python -m wxbot eval --mode rule|rag [--judge]` runs the 50 questions in
+`eval/questions.jsonl` and reports retrieval hit@5, replies with the right link, correctness marked by a fixed judge
+model, unanswerable questions left alone, uncited replies dropped, timeouts and P50/P95 time, one row per run.
 
 ## Features
 
@@ -143,7 +145,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
 ```
 
-CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search}`.
+CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`.
 
 For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub files
 `frontend/i18n/index.ts` and `frontend/i18n/handbook-terms.ts` in `$WXBOT_HOME/data/hub-i18n/`
@@ -201,6 +203,8 @@ wxbot/
   retrieve.py   hybrid search over the chunks (word overlap + vectors, RRF)
   llm.py        OpenAI-compatible chat client (plain aiohttp)
   rag.py        the RAG answer: prompt, citation check, cache, timeout
+  evaluate.py   `eval`: rules against the RAG answer on eval/questions.jsonl, writes the report
+eval/           the evaluation questions (and optional human labels)
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)
   tasks.py      spawn(): background tasks that are kept alive until they finish
 deploy/         systemd units, nginx site, install/push scripts

@@ -116,11 +116,13 @@ def ground(reply: str, hits: list[Hit]) -> tuple[str | None, str]:
 
 
 class Rag:
-    def __init__(self, kb: KB, http: aiohttp.ClientSession, retriever: Retriever, model: str | None = None):
+    def __init__(self, kb: KB, http: aiohttp.ClientSession, retriever: Retriever, model: str | None = None,
+                 cache: bool = True):
         self.kb = kb
         self.http = http
         self.retriever = retriever
         self.model = model or config.LLM_MODEL
+        self.cache = cache          # off for eval, which must call the model every time
         kb.db.executescript(SCHEMA)
 
     async def warm(self) -> None:
@@ -155,7 +157,8 @@ class Rag:
         detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
         if why == "uncited":
             log.info("rag: %s cited nothing: %r", self.model, reply.text[:160])
-        self._store(key, text, detail)
+        if self.cache:
+            self._store(key, text, detail)
         return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens, unsure=why == "unsure")
 
     async def answer(self, question: str, timeout: float) -> Result:
@@ -164,7 +167,7 @@ class Rag:
         if not hits:
             return Result(None, "no chunks")
         key = self._key(question, hits)
-        found, text, detail = self._cached(key)
+        found, text, detail = self._cached(key) if self.cache else (False, None, "")
         if found:
             return Result(text, f"{detail} cached", hits, seconds=time.monotonic() - start,
                           unsure=text is None and " unsure " in detail)

@@ -1,5 +1,5 @@
 """python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,
-index,search}"""
+index,search,eval}"""
 from __future__ import annotations
 
 import argparse
@@ -131,6 +131,14 @@ def main() -> None:
     se = sub.add_parser("search", help="show the top chunks the RAG mode would read for a question")
     se.add_argument("question")
     se.add_argument("--limit", type=int, default=5)
+    ev = sub.add_parser("eval", help="score the rules or the RAG answer on eval/questions.jsonl")
+    ev.add_argument("--mode", choices=["rule", "rag"], default="rule")
+    ev.add_argument("--model", help="chat model for --mode rag (default WXBOT_LLM_MODEL)")
+    ev.add_argument("--name", help="name of this run in the report (default: mode and model)")
+    ev.add_argument("--judge", action="store_true", help="mark answers 0/1 with the judge model (WXBOT_JUDGE_*)")
+    ev.add_argument("--questions", default=None, help="question file (default eval/questions.jsonl)")
+    ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
+                    help="report file; copy it to docs/EVAL.md in the repository")
     args = p.parse_args()
 
     if args.cmd == "login":
@@ -164,6 +172,15 @@ def main() -> None:
         asyncio.run(_index(args.full, not args.no_hub))
     elif args.cmd == "search":
         _search(args.question, args.limit)
+    elif args.cmd == "eval":
+        from . import evaluate
+        model = args.model or (config.LLM_MODEL if args.mode == "rag" else None)
+        name = args.name or (f"rag {model}" if args.mode == "rag" else "rule")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
+        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs))
+        print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 
 if __name__ == "__main__":
