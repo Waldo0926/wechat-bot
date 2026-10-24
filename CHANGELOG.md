@@ -8,13 +8,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ### Changed / 修改
 - **Taught answers for questions the bot could not answer, and no direct answer when two are as close.** From the
   live log: a WES submission where only some units went through, a make-up class that clashes, public holidays, minor
-  and elective, printing, Monash Connect in person, MDAC, opening a bank account, the 2027 Handbook, when final exams
-  are and an expired student pass, all with Waldo's answers. Moodle and the campus map get more phrasings (作业会发到哪里,
+  and elective, printing, Monash Connect in person, MDAC, opening a bank account, the 2027 Handbook, when and where final
+  exams are and an expired student pass, all with Waldo's answers. Moodle and the campus map get more phrasings (作业会发到哪里,
   plenary 在哪). "期末考试" is rare, so "期末考试在哪考" scored 0.80 against "期末考试什么时候" and 0.79 against the
   defer answer. A strong match now answers directly only when the next taught answer is at least `WXBOT_QA_MARGIN`
   (0.03) behind; otherwise it is "你问的是不是…" and the RAG answer is asked. No phrasing in the file and no question
   in `eval/questions.jsonl` changes. An answer Waldo gave from his own experience can have no link.
-  / 按线上记录补教没答上的问题，两个答案一样接近时不直接回答：WES 提交后只选上一部分、补课撞课、公共假期、minor 和 elective、打印、Monash Connect 面对面咨询、MDAC、银行开户、2027 Handbook、期末考试时间、学生签证过期，答案都是 Waldo 给的。Moodle 和校园地图加了问法（作业会发到哪里、plenary 在哪）。“期末考试”这个词很少见，“期末考试在哪考”对“期末考试什么时候”得 0.80，对缓考那条得 0.79。现在强匹配要比第二接近的问答高出 `WXBOT_QA_MARGIN`（0.03）才直接回答，否则按“你问的是不是…”处理，并且会问 RAG。问答文件里的问法和 `eval/questions.jsonl` 的问题结果都没变。Waldo 凭经验给的答案可以不带链接。线上要重新导入 `qa/mamo-topics.json`。
+  / 按线上记录补教没答上的问题，两个答案一样接近时不直接回答：WES 提交后只选上一部分、补课撞课、公共假期、minor 和 elective、打印、Monash Connect 面对面咨询、MDAC、银行开户、2027 Handbook、期末考试时间和地点、学生签证过期，答案都是 Waldo 给的。Moodle 和校园地图加了问法（作业会发到哪里、plenary 在哪）。“期末考试”这个词很少见，“期末考试在哪考”对“期末考试什么时候”得 0.80，对缓考那条得 0.79。现在强匹配要比第二接近的问答高出 `WXBOT_QA_MARGIN`（0.03）才直接回答，否则按“你问的是不是…”处理，并且会问 RAG。问答文件里的问法和 `eval/questions.jsonl` 的问题结果都没变。Waldo 凭经验给的答案可以不带链接。线上要重新导入 `qa/mamo-topics.json`。
 - **The RAG answer no longer quotes table rows or past years.** Asked "期末考试什么时候" on 2026-10-24, it sent
   "10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日 | …": verbatim, but one intake's row from last year with no header.
   A quote with " | " or a year before this one is now left out like other quotes that need their context.

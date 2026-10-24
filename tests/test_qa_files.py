@@ -69,7 +69,7 @@ def test_every_link_is_a_source(kb):
     ("学校打印机怎么用", "图书馆一楼"), ("面对面咨询服务", "取号"), ("作业会发到哪里", "learning.monash.edu"),
     ("问问学生mdac那个离开时间怎么填呀", "自行上网查找"), ("maybank开户", "International Student Letter"), ("银行卡怎么办", "International Student Letter"),
     ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
-    ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"),
+    ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
     ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"),
     ("期末考试那天有事能推迟考吗", "deferred-and-rescheduled-assessments"), ("期末考试挂了怎么办", "45 到 49"),
 ])
@@ -80,7 +80,7 @@ def test_topics_get_their_answer(kb, question, expected):
 @pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
                                       "FIT2004考试难吗", "怎么申请奖学金", "银行卡丢了怎么办",
                                       # 期末考试 decides these scores, so no single answer is sure.
-                                      "期末考试在哪考", "期末考试要带什么", "期末考试考什么",
+                                      "期末考试要带什么", "期末考试考什么",
                                       "多少分及格",
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
