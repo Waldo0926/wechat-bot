@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-24
 
 ### Changed / 修改
+- **Taught answer for changing course at Monash Malaysia.** Asked "转专业是符合转的要求就可以还是择优录取啊", the
+  RAG answer quoted the Australian internal-transfer page: the Malaysia page is in the index but its Chinese text says
+  "转学位课程", never "转专业". The new Q&A is written from the Malaysia Internal Course Transfer page (eligibility,
+  the form, the February 2027 dates, accepting the offer, the new Student Pass) and the IT school's note that selection
+  is competitive. The dates are for the February 2027 intake and need updating after it.
+  / 新增马莫转专业问答：问“转专业是符合转的要求就可以还是择优录取啊”时，RAG 摘了澳洲校区的转专业页面。马来西亚的页面在索引里，但中文写的是“转学位课程”，没有“转专业”。新问答按马来西亚 Internal Course Transfer 页面（条件、申请表、2027 年 2 月入学的日期、接受 offer、重新办签证）和信息技术学院“转学位是竞争性选拔”的说明写。日期是 2027 年 2 月入学的，过了要更新。线上要重新导入 `qa/mamo-topics.json`。
 - **Ask Mira is gone: answers point to MoVA and Monash Connect.** Monash switched Ask Mira off in October 2026. Online
   help is now MoVA (https://www.monash.edu.my/student-services/connect?chatbot=open), and the Student Hub became
   Monash Connect (Building 3, Level 1; Mon–Thu 9am–5pm, Fri 9am–1pm, from Monash's email). The enrolment, timetable,
