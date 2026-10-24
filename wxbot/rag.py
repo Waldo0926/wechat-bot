@@ -58,6 +58,7 @@ class Result:
     detail: str                  # for the log: chunk ids, tokens, time, or why there is no reply
     hits: list[Hit] = field(default_factory=list)
     timed_out: bool = False
+    unsure: bool = False         # the model read the passages and said they do not answer the question
     seconds: float = 0.0
     tokens: int = 0
 
@@ -155,7 +156,7 @@ class Rag:
         if why == "uncited":
             log.info("rag: %s cited nothing: %r", self.model, reply.text[:160])
         self._store(key, text, detail)
-        return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens)
+        return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens, unsure=why == "unsure")
 
     async def answer(self, question: str, timeout: float) -> Result:
         start = time.monotonic()
@@ -165,7 +166,8 @@ class Rag:
         key = self._key(question, hits)
         found, text, detail = self._cached(key)
         if found:
-            return Result(text, f"{detail} cached", hits, seconds=time.monotonic() - start)
+            return Result(text, f"{detail} cached", hits, seconds=time.monotonic() - start,
+                          unsure=text is None and " unsure " in detail)
         task = spawn(self._generate(key, question, hits))
         left = timeout - (time.monotonic() - start)
         try:

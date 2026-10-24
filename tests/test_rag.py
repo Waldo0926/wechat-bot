@@ -194,6 +194,25 @@ def test_a_weak_rule_answer_on_the_public_account_only_waits_for_the_reply_budge
     assert route == "rag"                   # elsewhere it may wait for the model (and the cache has it now)
 
 
+def test_a_weak_rule_answer_is_withheld_when_the_model_finds_no_answer_in_the_passages(kb, monkeypatch):
+    kb.add_qa("签证续签要等多久才能拿到新签证", "大约两到四周。")
+    fake = FakeLLM()
+    fake.reply = "这个我不确定。"
+
+    async def steps(b):
+        outs = await b.handle(USER, "签证续签")
+        again = await b.answer("签证续签")          # from the cache: still withheld
+        fake.status = 500
+        failing = await b.answer("签证续签 要多久")    # a failing model still falls back to the rules
+        return outs, again, failing
+    outs, again, failing = run(kb, fake, steps, monkeypatch)
+    assert {o.to for o in outs} == {USER, ADMIN} and "答不上来" in outs[0].text   # the usual 待答 forward
+    route, detail = kb.db.execute("SELECT route, detail FROM log").fetchone()
+    assert route == "miss" and "(weak)" in detail and "unsure" in detail
+    assert again[0] is None and again[2].endswith("cached")
+    assert failing[1] == "qa" and "你问的是不是" in failing[0] and "error" in failing[2]
+
+
 def test_llm_chat_strips_thinking_and_sends_extra_fields(monkeypatch):
     fake = FakeLLM()
     fake.reply = "<think>let me see</think>\n答案[1]"
