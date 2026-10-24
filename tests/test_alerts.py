@@ -126,7 +126,8 @@ def test_one_slow_hub_call_is_not_an_alert(monkeypatch, caplog):
         async with TestServer(app) as server, aiohttp.ClientSession() as http:
             monkeypatch.setattr(config, "HUB_API", f"http://127.0.0.1:{server.port}/api/v1")
             for path in ["/slow", "/slow", "/fast", "/slow", "/slow", "/slow"]:
-                await hub._call(http, "GET", path, 0.3)
+                # The answer in between gets plenty of time: on a busy CI runner 0.3 s timed it out too.
+                await hub._call(http, "GET", path, 5.0 if path == "/fast" else 0.3)
     asyncio.run(go())
     lines = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "wxbot.hub"]
     assert [lvl for lvl, _ in lines] == [logging.INFO] * 4 + [logging.WARNING]

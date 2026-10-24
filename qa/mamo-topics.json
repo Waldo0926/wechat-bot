@@ -452,7 +452,36 @@
    "发烧了作业交不了",
    "生病了能晚交作业吗"
   ],
-  "answer": "生病赶不上作业截止，有两种办法，都用同一个表格申请：https://forms.monash.edu/special-consideration\n· Short extension（短期延期）：延 2 天。大多数作业、论文、项目都能申请；小组作业、课堂测验和 presentation、实验和实践类考核、期中测验、期末考试不行。已经交过（或用完提交次数）的也不行。这门课第一次申请不用写理由，也不用交证明；同一门课再申请别的作业，要选理由，但不用交证明。一个学校工作日内邮件通知结果。\n· Special consideration（特殊考虑）：一般延 2 天以上，要交证明。生病就交 medical certificate（医疗证明），要写明你在截止日前不适合完成作业、影响多久，用诊所或医生的信笺纸，签名、盖章、写日期。在马来西亚看病，要找当地正式注册的医生开，英文的或者附认证翻译。申请表里还要写一段情况说明（impact statement）。证明还没拿到也要按时先交申请，写上哪天补交。\n· 两种都要在作业截止当天 23:55 前申请，不能直接找老师要延期。短期延期错过截止就不收了，只能改申请特殊考虑。期末考试不适用这两种延期。\n详情：https://www.monash.edu/students/admin/assessments/extensions-special-consideration\n证明材料要求：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/documents",
+  "answer": "生病赶不上作业截止，有两种办法，都用同一个表格申请：https://forms.monash.edu/special-consideration\n· Short extension（短期延期）：延 2 天。大多数作业、论文、项目都能申请；小组作业、课堂测验和 presentation、实验和实践类考核、期中测验、期末考试不行。已经交过（或用完提交次数）的也不行。这门课第一次申请不用写理由，也不用交证明；同一门课再申请别的作业，要选理由，但不用交证明。一个学校工作日内邮件通知结果。\n· Special consideration（特殊考虑）：一般延 2 天以上，要交证明。生病就交 medical certificate（医疗证明），要写明你在截止日前不适合完成作业、影响多久，用诊所或医生的信笺纸，签名、盖章、写日期。在马来西亚看病，要找当地正式注册的医生开，英文的或者附认证翻译。申请表里还要写一段情况说明（impact statement）。证明还没拿到也要按时先交申请，写上哪天补交。\n· 两种都要在作业截止当天 23:55 前申请，不能直接找老师要延期。短期延期错过截止就不收了，只能改申请特殊考虑。期末考试不适用这两种延期，要申请缓考，可以问“期末考试延期”。\n详情：https://www.monash.edu/students/admin/assessments/extensions-special-consideration\n证明材料要求：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/documents",
   "url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration"
+ },
+ {
+  "phrases": [
+   "考试那天有事能推迟吗",
+   "考试能推迟吗",
+   "考试能延期吗",
+   "考试生病了怎么办",
+   "考试那天生病了",
+   "考试那天发烧了",
+   "缓考怎么申请",
+   "缓考",
+   "缓考什么时候考",
+   "考试延期",
+   "考试请假",
+   "错过考试怎么办",
+   "没去考试怎么办",
+   "考试中途不舒服",
+   "考试时身体不舒服",
+   "defer exam",
+   "deferred exam",
+   "deferred assessment",
+   "DEF是什么意思",
+   "考试能改时间吗",
+   "孩子考试那天生病了",
+   "考不了试怎么办",
+   "exam延期"
+  ],
+  "answer": "期末考试（Allocate+ 上排了时间的 final assessment）那天因为生病等特殊情况考不了，要申请缓考（defer），用单独的表格：https://forms.monash.edu/deferred-and-rescheduled-assessments\n· 能申请的情况：因为自己控制不了的特殊情况没法在那天考，比如生病（包括 COVID-19）、心理健康问题、亲人去世。记错考试日期、时间或地点，代表社团做志愿者，本来可以避免的技术问题，都不行。去旅游、出门也不算，期末考试周别订行程。\n· 截止：知道考不了就尽快申请，最晚考试当天 23:55。要附证明，生病就要马上找医生开 medical certificate。证明还没拿到也要先按时提交，之后补交。\n· 考试中途不舒服：一般看过题目或开始作答后，就不能申请缓考了，能坚持尽量考完。在学校考 eExam 时，工作人员会陪你去 Health & Wellness centre，由注册护士看；放弃考试再申请的话，要交能证明病情严重的材料。\n· 结果：材料齐全的话，两个学校工作日内邮件通知。批准后成绩先显示 DEF，在缓考期（deferred assessment period）考，马莫一般是期末考试周之后大约六周，时间地点会发邮件。批准了又去考原来那场，缓考就作废。考了缓考的，就不能再有补考。\n详情：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/defer\n证明材料要求：https://www.monash.edu/students/admin/assessments/extensions-special-consideration/documents\n缓考时间表：https://www.monash.edu/students/admin/assessments/dates-timetables/finals#assessment-dates",
+  "url": "https://www.monash.edu/students/admin/assessments/extensions-special-consideration/defer"
  }
 ]
