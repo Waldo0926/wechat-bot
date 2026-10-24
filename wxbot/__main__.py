@@ -1,4 +1,5 @@
-"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa}"""
+"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,
+index,search}"""
 from __future__ import annotations
 
 import argparse
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import bot, config, hub, mamo
+from . import bot, chunks, config, embed, hub, mamo
 from .brain import Brain
 from .kb import KB
 
@@ -32,6 +33,9 @@ async def _mamo(args: argparse.Namespace) -> None:
                 print(f"fetched from {config.HUB_FILES_URL}: {', '.join(fetched) or 'no change'}")
             changed, total = await mamo.sync_from_hub(http, kb, config.MAMO_TS)
             print(f"mamo.ts lists {total} posts; {changed} new or changed")
+            if chunks.built(kb):
+                # The same 6-hour timer keeps the RAG index current: new posts, Hub pages, taught Q&A.
+                print(f"index: {await chunks.build(kb, http, embed.load())}")
         elif args.cmd == "mamo-sync-api":
             print(f"synced {await mamo.sync_official(http, kb)} articles")
         else:
@@ -41,6 +45,28 @@ async def _mamo(args: argparse.Namespace) -> None:
                     print(f"#{art_id} {title}")
                 except Exception as exc:
                     print(f"FAILED {url}: {exc}")
+
+
+async def _index(full: bool, hub_too: bool) -> None:
+    kb = KB(config.DB_FILE)
+    sources = chunks.SOURCES if hub_too else ("qa", "article")
+    async with aiohttp.ClientSession() as http:
+        report = await chunks.build(kb, http, embed.load(), sources=sources, full=full)
+    for k, v in report.items():
+        print(f"{k}: {v}")
+
+
+def _search(question: str, limit: int) -> None:
+    from .retrieve import Retriever
+    kb = KB(config.DB_FILE)
+    if not chunks.built(kb):
+        print("the index is empty: run `python -m wxbot index` first")
+        return
+    for i, h in enumerate(Retriever(kb, embed.load()).search(question, limit=limit), 1):
+        lex = f"{h.lex:.2f}" if h.lex is not None else "-"
+        cos = f"{h.cos:.2f}" if h.cos is not None else "-"
+        print(f"{i}. [{h.source} {h.ref_id}] rrf {h.score:.4f} lex {lex} cos {cos}  {h.title}\n   {h.url or ''}\n"
+              f"   {h.text[:120].replace(chr(10), ' ')}")
 
 
 def _status() -> None:
@@ -94,6 +120,12 @@ def main() -> None:
     im = sub.add_parser("import-qa")
     im.add_argument("file")
     im.add_argument("--replace", action="store_true", help="give pairs with the same first phrasing the file's answer")
+    ix = sub.add_parser("index", help="build or update the chunk index for the RAG mode")
+    ix.add_argument("--full", action="store_true", help="fetch every Monash Hub page again, not only changed ones")
+    ix.add_argument("--no-hub", action="store_true", help="only taught Q&A and articles")
+    se = sub.add_parser("search", help="show the top chunks the RAG mode would read for a question")
+    se.add_argument("question")
+    se.add_argument("--limit", type=int, default=5)
     args = p.parse_args()
 
     if args.cmd == "login":
@@ -117,9 +149,16 @@ def main() -> None:
         print(json.dumps(KB(config.DB_FILE).export_qa(), ensure_ascii=False, indent=1))
     elif args.cmd == "import-qa":
         items = json.loads(Path(args.file).read_text(encoding="utf-8"))
-        added, phrases, replaced = KB(config.DB_FILE).import_qa(items, replace=args.replace)
+        kb = KB(config.DB_FILE)
+        added, phrases, replaced = kb.import_qa(items, replace=args.replace)
         print(f"added {added} of {len(items)}, {phrases} new phrasings for pairs already there"
               + (f", {replaced} answers replaced" if args.replace else ""))
+        if chunks.built(kb):
+            print(f"index: {asyncio.run(chunks.build(kb, None, embed.load(), sources=('qa',)))['qa']}")
+    elif args.cmd == "index":
+        asyncio.run(_index(args.full, not args.no_hub))
+    elif args.cmd == "search":
+        _search(args.question, args.limit)
 
 
 if __name__ == "__main__":

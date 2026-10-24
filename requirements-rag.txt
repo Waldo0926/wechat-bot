@@ -1,0 +1,4 @@
+# Optional: local sentence vectors for the chunk index (python -m wxbot index). Without these the
+# index and search are lexical only. install.sh installs them once .env has a WXBOT_RAG line.
+fastembed>=0.7
+numpy>=1.26

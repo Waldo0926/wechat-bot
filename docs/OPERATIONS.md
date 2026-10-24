@@ -251,3 +251,28 @@ copies from the checkout as it does now.
 5. Move or re-login MonashGuide (§5b) and check `docker logs` and a group @.
 6. Watch `/health` and the alerts for a day, then shut the old host down. The off-site backup pull (§8) must point at the
    new host.
+
+## 10. Chunk index for the RAG mode (optional)
+
+The index is what the optional RAG mode will read: taught Q&A, 马莫百科 articles, and Monash Hub's Chinese guide pages
+and FAQ, cut into passages of up to 500 characters (`chunk` table in `kb.sqlite`). Nothing answers from it yet, and
+without these steps the bot behaves exactly as before.
+
+1. Add `WXBOT_RAG=0` to `/opt/wechat-bot/.env`. Any `WXBOT_RAG` line makes `deploy/install.sh` install
+   `requirements-rag.txt` (fastembed and numpy, CPU only), so deploy once more with `./deploy/push.sh`.
+2. Build it once (the first run downloads the vector model, about 90 MB, into `data/models/`, and fetches every Chinese
+   guide page from the Hub; a few minutes):
+   ```bash
+   cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot index
+   ```
+3. Check what a question finds: `... -m wxbot search "学生签证怎么续签"` prints the top 5 with the word score (`lex`),
+   the cosine (`cos`) and the fused score.
+
+After the first build it stays current on its own: `mamo-sync` (every 6 hours) and `import-qa` update it, and only
+changed passages are embedded again. Hub pages are fetched again only when their `last_changed` moved;
+`index --full` fetches them all. Q&A taught from WeChat (`教`, `改`) are picked up by the next sync. Without fastembed,
+or with `WXBOT_EMBED_MODEL=off`, the index works on word overlap alone. Hub pages with no Chinese, and English lines
+inside a page, are left out, for the same reason the bot never pastes English Handbook prose.
+
+The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
+out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).

@@ -63,3 +63,9 @@ PCWX_LISTEN = os.environ.get("WXBOT_PCWX_LISTEN", "172.17.0.1:8112")
 PCWX_SECRET = os.environ.get("WXBOT_PCWX_SECRET", "")
 # The account's display names; "@<name>" typed by hand (no real mention) also addresses the bot.
 PCWX_NAMES = [n.strip() for n in os.environ.get("WXBOT_PCWX_NAMES", "马莫百科,MonashGuide").split(",") if n.strip()]
+
+# Chunk index for the optional RAG mode (wxbot/chunks.py, docs/OPERATIONS.md §10). The vector model runs
+# locally on the CPU through fastembed (requirements-rag.txt) and downloads once into MODELS_DIR. "off", or
+# fastembed not installed, leaves the index lexical only: the same jieba + bigram matching as the Q&A.
+EMBED_MODEL = os.environ.get("WXBOT_EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
+MODELS_DIR = Path(os.environ.get("WXBOT_MODELS_DIR", str(DATA / "models")))
