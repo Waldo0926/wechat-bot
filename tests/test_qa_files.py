@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from wxbot import config
-from wxbot.kb import KB
+from wxbot.kb import KB, clear_lead
 
 QA_DIR = Path(__file__).resolve().parent.parent / "qa"
 
@@ -19,12 +19,16 @@ def kb(tmp_path):
 
 def _answer(kb, q):
     m = kb.match_qa(q)
-    return kb.get_qa(m[0].id)["answer"] if m and m[0].score >= config.QA_STRONG else None
+    sure = m and m[0].score >= config.QA_STRONG and clear_lead(m, config.QA_MARGIN)
+    return kb.get_qa(m[0].id)["answer"] if sure else None
 
 
-def test_every_pair_links_an_article(kb):
+def test_every_link_is_a_source(kb):
+    # An answer Waldo gave from his own experience (where the printers are) can have no link.
     for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
-        assert item["url"].startswith(("https://mp.weixin.qq.com/s/", "https://www.monash.edu.my/", "https://www.monash.edu/")), item["phrases"][0]
+        assert item.get("url", "https://www.monash.edu/").startswith((
+            "https://mp.weixin.qq.com/s/", "https://www.monash.edu.my/", "https://www.monash.edu/",
+            "https://sors.monash.edu.my", "https://monashhub.secureview.tech/")), item["phrases"][0]
 
 
 @pytest.mark.parametrize("question, expected", [
@@ -58,13 +62,25 @@ def test_every_pair_links_an_article(kb):
     # How parents ask: polite openers and "孩子" do not get in the way.
     ("您好，请问孩子怎么交学费", "fee-payment-methods"), ("我家孩子刚到马来西亚，需要怎么报到", "Lepak Place"),
     ("老师好，孩子想申请交换", "WAM 至少 60%"), ("孩子要修通识课吗", "MPU3172"),
+    # Taught 2026-10-24 from questions the bot could not answer.
+    ("提交之后只显示一门成功", "Monash Connect"), ("课满了怎么办", "Monash Connect"),
+    ("补课课撞了咋办", "同一门课其他时间"), ("下周一放假吗", "雪兰莪州"), ("公共假期要上课吗", "雪兰莪州"),
+    ("minor和elective有什么区别", "Free Elective"), ("可供elective的课有哪些", "Free Elective"),
+    ("学校打印机怎么用", "图书馆一楼"), ("面对面咨询服务", "取号"), ("作业会发到哪里", "learning.monash.edu"),
+    ("问问学生mdac那个离开时间怎么填呀", "自行上网查找"), ("maybank开户", "International Student Letter"), ("银行卡怎么办", "International Student Letter"),
+    ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
+    ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
+    ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"),
+    ("期末考试那天有事能推迟考吗", "deferred-and-rescheduled-assessments"), ("期末考试挂了怎么办", "45 到 49"),
 ])
 def test_topics_get_their_answer(kb, question, expected):
     assert expected in (_answer(kb, question) or ""), question
 
 
 @pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
-                                      "FIT2004考试难吗", "怎么申请奖学金", "银行卡怎么办", "期末考试什么时候",
+                                      "FIT2004考试难吗", "怎么申请奖学金", "银行卡丢了怎么办",
+                                      # 期末考试 decides these scores, so no single answer is sure.
+                                      "期末考试要带什么", "期末考试考什么",
                                       "多少分及格",
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):

@@ -170,6 +170,13 @@ class Match:
     phrase: str        # the stored phrasing (or article title) that matched
 
 
+def clear_lead(matches: list[Match], margin: float) -> bool:
+    """True unless another pair scores within margin of the best one. 期末考试在哪考 is about as close
+    to 期末考试什么时候 as to 期末考试能推迟吗: the shared rare words decide both scores, so neither
+    answer is a sure one."""
+    return len(matches) < 2 or matches[0].score - matches[1].score >= margin
+
+
 def synonym_rewriter(groups: list[list[str]]) -> Callable[[str], str] | None:
     """A function that writes every word of a synonym group as the group's first word, in the text
     itself (签证=visa=emgs: "visa怎么续签" becomes "签证怎么续签"), so the question and the stored

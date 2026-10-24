@@ -173,6 +173,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_HUB_FILES_URL` | none | raw-file root of the Hub's repository; set it when the Hub is not on this machine and `mamo-sync` downloads those files |
 | `WXBOT_QA_STRONG` / `WXBOT_QA_WEAK` | `0.6` / `0.42` | taught-answer thresholds (direct / "你问的是不是…") |
 | `WXBOT_QA_NEAR` | `0.3` | from this score a miss counts as "almost hit" in `未命中` |
+| `WXBOT_QA_MARGIN` | `0.03` | a strong match answers directly only when the next taught answer scores at least this much lower |
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | article match thresholds |
 | `WXBOT_OUTBOX_DAYS` | `30` | queued 公众号 replies older than this are not shown; delivered ones are deleted after it |
 | `WXBOT_LOG_DAYS` | `90` | students' questions, closed 待答 questions and undelivered replies are deleted after this |
