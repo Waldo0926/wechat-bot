@@ -84,6 +84,12 @@ def test_every_link_is_a_source(kb):
     ("AskMira用不了", "MoVA"), ("MoVA是什么", "MoVA"), ("面对面咨询服务", "Building 3"),
     ("Monash Connect在哪", "Building 3"), ("Allocate显示Full", "MoVA"), ("签到码漏填了", "MoVA"),
     ("期末考试那天有事能推迟考吗", "deferred-and-rescheduled-assessments"), ("期末考试挂了怎么办", "45 到 49"),
+    ("国际生有没有保险", "Generali"), ("看病保险怎么报销", "MiCare"), ("这学期什么时候放假", "Principal Dates"),
+    ("什么时候放假", "Principal Dates"), ("不想上这门课了怎么退", "census date"), ("census date之后还能退课吗", "WD-LATE"),
+    ("考试能带什么进考场", "M-Pass"), ("eExam要带什么", "HB/2B"), ("学费交晚了成绩会被扣住吗", "encumbrance"),
+    ("学费没交会怎么样", "encumbrance"), ("学校有校车吗", "Sunway Shuttle Bus"), ("shuttle bus", "Sunway Shuttle Bus"),
+    ("PTPTN是什么", "马来西亚公民"), ("作业交完要注意什么", "确认提交"), ("student pass什么时候可以续", "Student Pass Renewal"),
+    ("学校在哪里", "Jalan Lagoon Selatan"), ("公共假期要上课吗", "雪兰莪州"),
 ])
 def test_topics_get_their_answer(kb, question, expected):
     assert expected in (_answer(kb, question) or ""), question
@@ -95,7 +101,7 @@ def test_topics_get_their_answer(kb, question, expected):
                                       "期末考试要带什么", "期末考试考什么",
                                       "多少分及格",
                                       # Not about an expired visa, though 学生签证 is in both.
-                                      "休学会影响学生签证吗", "student pass什么时候可以续",
+                                      "休学会影响学生签证吗",
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None

@@ -5,7 +5,6 @@
    "WES怎么选课",
    "WES怎么用",
    "怎么加课",
-   "怎么退课",
    "怎么换课",
    "选课系统在哪",
    "WES进不去",
@@ -87,7 +86,8 @@
    "assignment怎么提交",
    "作业上传了算交了吗",
    "作业交了没提交成功",
-   "作业提交"
+   "作业提交",
+   "作业交完要注意什么"
   ],
   "answer": "作业在 Moodle 交：https://learning.monash.edu/my/ ，进对应课程找到 assignment 上传。\n上传后一定要点确认提交（Submit）！只上传不提交，老师那边可能看不到。交完回去看一眼状态是不是已提交。\n线上考试用 eAssessment：https://eassessment.monash.edu/\n具体要求以每门课 Moodle 页面上的说明为准，有问题问任课老师或在 Ed 上提问。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
@@ -115,7 +115,9 @@
    "续签要多久",
    "Special Pass是什么",
    "续签",
-   "签证快到期了怎么办"
+   "签证快到期了怎么办",
+   "student pass什么时候可以续",
+   "Student Pass什么时候续签"
   ],
   "answer": "最早可以在 Student Pass 到期前大约 3 个月提交，太早可能被驳回。\n条件（本科和授课型硕士）：WAM 至少 50；整个学习期间出勤率至少 80%。\n材料：MonPlan / CPP（商学院、传媒学院用 Course Map）、护照页、签证页、最近一次入境章（走 e-Gate 的附英文机票行程单），全部放进一个小于 2000 KB 的 PDF。\n申请：SORS（https://sors.monash.edu.my）→ International Students → Student Pass Renewal，上传付款凭证后提交，进度在 My Requests 看，补材料在 Communication Logs。\nEMGS 到 20% 左右留意补材料，50% 左右开始交护照。护照最晚在到期前 3 周交，处理一般留 4 到 6 周。拖太晚会走 Special Pass，可能要 2 个多月才拿回护照，近期要出境的一定提前算好时间。",
   "url": "https://mp.weixin.qq.com/s/L_eLXcW_0MSQcpWlUCesTg"
@@ -257,9 +259,6 @@
    "怎么去学校",
    "学校附近交通",
    "BRT怎么坐",
-   "校车",
-   "shuttle bus",
-   "穿梭巴士",
    "怎么去Sunway Pyramid",
    "从学校去吉隆坡怎么走",
    "学校停车",
@@ -711,5 +710,99 @@
   ],
   "answer": "马莫转专业叫 Internal Course Transfer：只能在同一级别之间转（比如本科转本科），并且现在的课还没读完。\n· 条件：是在读学生（保持注册）；满足新专业的先修要求；现在专业的成绩达到相应水平；已经修完至少 12 学分。\n· 是不是择优：官网说实际要求由学院定，可能比上面更高（包括要修完多少学分）。有的学院写明是竞争性的，比如信息技术学院：看每个专业的空位，结合你整个成绩记录来选。所以满足最低条件不保证能转，申请前先找学院 EMO（Education Management Office）确认具体要求（最低 WAM、先修课、要交的材料等）。\n· 申请：网上填 Internal Course Transfer 表格：https://sors.monash.edu.my/sites/student-online-forms/course/internal-course-transfer\n· 2027 年 2 月（第 1 学期）入学的截止：国际生 2026 年 12 月 4 日前申请，签证材料 12 月 18 日前；本地生 2027 年 2 月 1 日前；3 月 1 日开学。\n· 结果会发邮件。成功的话会收到 offer（可能附学分减免信），在 offer 写的期限前把 Acceptance Form 和首付款收据交到 Finance Helpdesk（https://finhelpdesk.monash.edu.my/open.php）或 2 号楼 1 层财务柜台。首付款 RM2,000 加 RM100 杂费，国际生另加签证和保险费。\n· 国际生注意：转专业要重新办学生签证（Student Pass），有的情况要先注销签证、出境再申请，大约要 8 周。整个学习期间因为转专业重新申请签证最多两次，批不批由马来西亚移民局决定。详情：https://www.monash.edu.my/student-services/international-students/student-pass/progressingchanging-course-within-monash\n· 想转到澳洲校区是另一个流程：https://www.monash.edu.my/study/transfer",
   "url": "https://www.monash.edu.my/study/apply/internal-course-transfer"
+ },
+ {
+  "phrases": [
+   "国际生有没有保险",
+   "国际生医疗保险",
+   "学校有医疗保险吗",
+   "留学生保险要自己买吗",
+   "看病保险怎么报销",
+   "保险怎么理赔",
+   "MiCare怎么用",
+   "medical insurance"
+  ],
+  "answer": "马莫的国际生都有学校指定的医疗保险，保险公司是 Generali（原 AXA），持有效 Student Pass 的国际生都在保。保险费包含在续签 Student Pass / i-Kad 的费用里。想多一层保障，可以自己另外买个人保险。\n· 保单详情、电子医疗卡、理赔、找最近的合作诊所（panel clinic），都在 MiCare 的 app 和网站里。\n· 去合作诊所看普通门诊（GP）：出示护照和 MyMed app 里的电子医疗卡，诊所扫码后就能看医生，不用先付钱。保单不包的药，或者额度用完了，要自己付。\n· 去非合作诊所：先自己付钱，30 天内在 MiCare app 或网站提交理赔，由保险公司审核。官网建议只在急诊、最近的合作诊所关门或 5 公里内没有合作诊所时去。\n· MiCare 24 小时客服：1-300-88-9979，callcenter@micaresvc.com",
+  "url": "https://www.monash.edu.my/student-services/international-students/medical-insurance"
+ },
+ {
+  "phrases": [
+   "这学期什么时候放假",
+   "什么时候放假",
+   "期中假什么时候",
+   "mid-semester break什么时候",
+   "学期什么时候结束",
+   "swot vac什么时候",
+   "校历在哪看",
+   "principal dates在哪看",
+   "什么时候开学"
+  ],
+  "answer": "每学期的开学、期中假（mid-semester break）、复习周（swot vac）、期末考核结束、出成绩这些日期，都在马莫官网的 Principal Dates 页面，按学期分开列。学校因为公共假期关门的日子也在这一页，写作 University closed。",
+  "url": "https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia"
+ },
+ {
+  "phrases": [
+   "不想上这门课了怎么退",
+   "怎么退课",
+   "退课",
+   "怎么退选一门课",
+   "withdraw unit",
+   "census date之后还能退课吗",
+   "退课会有记录吗",
+   "退课还要交学费吗",
+   "WES退不了课"
+  ],
+  "answer": "在 WES 退课：https://my.monash.edu/wes/student_services ，只有选课变更开放的时候才能改。\n· census date 之前退：这门课不收学费，成绩单上也不会显示。\n· census date 之后退：学费照付，记录上会显示 WD-LATE 或 WD-FAIL。\n· 每学期的 census date 和退课截止日期以 Principal Dates 页面为准：https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia\n· WES 里退不了（比如过了 census date、不在可以改的时间），到 SORS 填 Enrolment Amendment Form，在 SORS 的 communication log 里写清楚退课原因，等审核。\n退之前确认不影响学位的选课要求，可能要补选一门课。持学生签证的同学，课业量降到全日制以下可能影响签证，退之前先咨询确认。",
+  "url": "https://www.monash.edu.my/business/current/frequently-asked-questions/faq-unit-withdrawal"
+ },
+ {
+  "phrases": [
+   "考试能带什么进考场",
+   "考场能带什么",
+   "eExam要带什么",
+   "考试要带什么东西",
+   "考试能带手机吗",
+   "考试能带计算器吗",
+   "考试能带水吗"
+  ],
+  "answer": "马莫校内 eExam 要带：\n· 充满电的笔记本电脑和充电线，可以带充电宝\n· M-Pass（学生证），或者政府签发的带照片证件（比如护照）\n· 本场考试允许带的材料，比如计算器。能不能带、什么型号，问任课老师\n· 要手写作答的话，带蓝色或黑色的笔，或 HB/2B 铅笔。答题纸考场里有\n· 手机，用来拍照上传手写答案\n进场后：电脑和手机连 Monash-Malaysia Wi-Fi；学生证正面朝上放桌上；手机和智能手表调静音，正面朝下放桌上；包放桌子底下；没允许的东西收起来。\n手机只能用来登录考试做多因素认证，和最后上传手写答案。每场考试的具体要求以考试说明为准。",
+  "url": "https://www.monash.edu/students/admin/assessments/exams/on-campus-malaysia"
+ },
+ {
+  "phrases": [
+   "学费交晚了成绩会被扣住吗",
+   "学费没交会怎么样",
+   "欠费会怎么样",
+   "encumbrance是什么",
+   "账户被封了",
+   "学费逾期",
+   "学费晚交了"
+  ],
+  "answer": "学费或罚款没交，学校会在你的账户上加 encumbrance（封锁）：不能参加 eExam、不能申请成绩单、不能毕业，也看不了成绩，用不了 Moodle、图书馆和选课服务。Student Pass 没按时续签或注销、超过 14 天不回复学校联系等，也会被封。\n被封后学校会发邮件到你的 Monash 邮箱，说明怎么解除。问题解决后（比如交清费用），两个工作日内恢复。付款到账也要时间：本地转账大约两个工作日，从马来西亚以外电汇大约五个工作日。超时还没恢复，联系 Finance Helpdesk。\n一直欠费又没有跟学校商量付款安排，注册会被取消。",
+  "url": "https://www.monash.edu.my/finance/encumbrance"
+ },
+ {
+  "phrases": [
+   "学校有校车吗",
+   "校车",
+   "shuttle bus",
+   "穿梭巴士",
+   "校车时刻表",
+   "Sunway shuttle"
+  ],
+  "answer": "官网交通页面写的是 Sunway 免费穿梭巴士（Sunway Shuttle Bus）：每天 7:00 到 22:15，大约 45 分钟一班（看路况），经过 Monash University Malaysia、Sun-U Residence、Sunway GEO Avenue、Sunway Lagoon BRT 站、Sun-U Monash BRT 站、Sunway Medical Centre 等。\n时刻表：https://sunwayuniversity.edu.my/sites/default/files/documents/2024-10/busschedule.pdf\n可以下载 Sunway Shuttle Bus Tracker app 看车到哪了。",
+  "url": "https://www.monash.edu.my/about/maps-and-transport"
+ },
+ {
+  "phrases": [
+   "PTPTN是什么",
+   "PTPTN",
+   "国际生能申请PTPTN吗",
+   "怎么申请PTPTN",
+   "学生贷款",
+   "马来西亚助学贷款"
+  ],
+  "answer": "PTPTN 是马来西亚国家高等教育基金（Perbadanan Tabung Pendidikan Tinggi Nasional）的教育贷款，给本地高校学生贷款交学费。申请条件第一条是马来西亚公民，所以国际生申请不了。\n本地生的其他条件包括：不超过 45 岁、拿到马莫可以贷款的 diploma 或本科课程的正式 offer、有 Maybank 个人储蓄账户，另外还有家庭收入要求。只能在 PTPTN 官网在线申请，不收纸质申请。常见问题：https://www.monash.edu.my/student-services/financial-assistance/faqs/faqs-for-ptptn",
+  "url": "https://www.monash.edu.my/student-services/financial-assistance/study-loans"
  }
 ]
