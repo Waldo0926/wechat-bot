@@ -871,9 +871,27 @@
    "一学期能少修几门吗",
    "underload怎么申请",
    "可以只修三门课吗",
-   "课业量降到全日制以下"
+   "课业量降到全日制以下",
+   "underload在哪申请"
   ],
-  "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分（一年 48 学分）。减课（underload）每学期最少 18 学分，只限这几种情况：学术进度委员会（APC）要求减课；课程结构、先修规定或开课情况排不满 24 学分；医疗或特殊个人情况；最后一学期或一年不需要修满。申请要附证明材料。低于 18 学分要申请休学（问「休学会影响学生签证吗」）。\n最后一年能在全日制学制内读完、最后一学期只剩几门课、或者加上暑期/冬季课程每学期凑够 24 学分的，不用申请。\n【澳洲校区（学生签证 subclass 500）】国际生只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
+  "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分（一年 48 学分）。减课（underload）每学期最少 18 学分，只限这几种情况：学术进度委员会（APC）要求减课；课程结构、先修规定或开课情况排不满 24 学分；医疗或特殊个人情况；最后一学期或一年不需要修满。低于 18 学分要申请休学（问「休学会影响学生签证吗」）。\n申请：在 SORS 填 Underload Application：https://sors.monash.edu.my/sites/student-online-forms/enrol/underload-application\n· 提交前必须先发邮件给 International Student Pass Office（mum.student.visa@monash.edu），问清楚减课对 Student Pass 的影响。\n· 要在开学第 2 周的周五前交给学院，晚了会有经济处罚。\n· 拿 Monash 奖学金/助学金或外部资助、贷款的，先问 Scholarship and Study Loan Office 或资助方会不会受影响。\n· 退课对成绩记录和学费的影响，看 Principal Dates 或问 Finance Helpdesk。\n最后一年能在全日制学制内读完、最后一学期只剩几门课、或者加上暑期/冬季课程每学期凑够 24 学分的，不用申请。\n【澳洲校区（学生签证 subclass 500）】国际生只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
   "url": "https://www.monash.edu.my/student-services/international-students/during-your-studies"
+ },
+ {
+  "phrases": [
+   "怎么多修课",
+   "overload",
+   "overload怎么申请",
+   "一学期能修五门课吗",
+   "可以多选一门课吗",
+   "多修一门课",
+   "想多修几门课",
+   "超修怎么申请",
+   "overload条件",
+   "超修",
+   "overload要求"
+  ],
+  "answer": "马莫的多修课（overload）是一年里修超过标准数量的课（全日制标准是每学期 24 学分、一年 48 学分）。一般只限同时满足：\n· 在马莫连续两个学期修满 48 学分；\n· 上一年的平均分（credit average，挂科也算进去）在 60% 或以上。\n学院 FAQ 写的是最多在 24 学分上加 1 门（一学期共 5 门），要学院批准。成绩特别好、在获批项目里的学生可能有例外；有些课程因为专业认证或临床要求，不允许多修提前读完。具体问学院的 Course Management Office，或看 https://www.monash.edu/enrolments/study-load.html\n申请：在 SORS 填 Overload Semester Enrolment：https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment ，附上最新的、包含第 5 门课的 course map，截止是开学第 2 周的周五。\n· 如果批准的是晚加课，要交费用，收费表：https://www.monash.edu/fees/miscellaneous-fees.html\n· 拿 Monash 奖学金/助学金或外部资助、贷款的，先问 Scholarship and Study Loan Office 或资助方会不会受影响。",
+  "url": "https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment"
  }
 ]
