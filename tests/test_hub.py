@@ -275,6 +275,10 @@ def test_year_words_in_the_question():
     assert hub.split_year("明年 FIT2102 开吗") == ("FIT2102 开吗", this + 1)
     assert hub.split_year("今年FIT2102开吗") == ("FIT2102开吗", this)
     assert hub.split_year("1958年建校") == ("1958年建校", None)                   # not a Handbook year
+    # Degree codes too: B2026 and m2018 were read as the year 2026 and 2018 and the degree was lost (#36).
+    assert hub.split_year("B2026要学什么课") == ("B2026要学什么课", None)
+    assert hub.split_year("m2018属于哪个faculty") == ("m2018属于哪个faculty", None)
+    assert hub.split_year("S2020 2026年 要学什么") == ("S2020 要学什么", 2026)
 
 
 def test_year_asked_in_the_question_is_the_year_answered(monkeypatch):
@@ -429,6 +433,8 @@ def _fake_hub2(down: bool = False):
 
     async def course(request):
         code = request.match_info["code"]
+        if code == "B2026":             # a degree code whose digits look like a year
+            return web.json_response(dict(COURSE_C2001, course_code="B2026", title="商业与贸易学士"))
         if code != "C2001":
             return web.json_response({}, status=404)
         return web.json_response(COURSE_C2001)
@@ -473,6 +479,8 @@ def test_degree_by_code_and_by_name(monkeypatch):
     by_name = _run2(monkeypatch, "计算机科学学士要修多少学分")          # found in the year before the default
     assert by_name.answer_type == "course_overview" and "144 学分" in by_name.text
     assert _run2(monkeypatch, "C9999 是什么").answer_type == "course_not_found"
+    b2026 = _run2(monkeypatch, "B2026要学什么课")
+    assert b2026.answer_type == "course_overview" and "B2026 · 商业与贸易学士" in b2026.text
 
 
 def test_hub_down_is_an_error_not_a_miss(monkeypatch):
