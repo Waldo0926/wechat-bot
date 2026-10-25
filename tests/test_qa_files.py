@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,14 @@ def _answer(kb, q):
     m = kb.match_qa(q)
     sure = m and m[0].score >= config.QA_STRONG and clear_lead(m, config.QA_MARGIN)
     return kb.get_qa(m[0].id)["answer"] if sure else None
+
+
+def test_a_rule_for_australia_is_labelled_as_such():
+    # The owner (2026-10-25): visa, insurance and the like differ by country, so an answer that gives the
+    # Australian rule says so, next to the Malaysia one.
+    for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
+        if re.search(r"(?<![A-Za-z])(?:CoE|OSHC|ESOS|subclass 500|Allianz)(?![A-Za-z])", item["answer"]):
+            assert "【澳洲校区" in item["answer"] and "马来西亚校区" in item["answer"], item["phrases"][0]
 
 
 def test_no_answer_sends_students_to_ask_mira(kb):
@@ -87,7 +96,10 @@ def test_every_link_is_a_source(kb):
     ("国际生有没有保险", "Generali"), ("看病保险怎么报销", "MiCare"), ("这学期什么时候放假", "Principal Dates"),
     ("什么时候放假", "Principal Dates"), ("不想上这门课了怎么退", "census date"), ("census date之后还能退课吗", "WD-LATE"),
     ("考试能带什么进考场", "M-Pass"), ("期末考试要带什么", "M-Pass"),
-    ("休学会影响学生签证吗", "注销 Student Pass"), ("休学要回国吗", "eVAL"), ("学生签证过期了", "ISP 柜台"), ("eExam要带什么", "HB/2B"), ("学费交晚了成绩会被扣住吗", "encumbrance"),
+    ("休学会影响学生签证吗", "注销 Student Pass"), ("休学会影响学生签证吗", "compassionate or compelling"),
+    ("能打工吗", "每周不超过 20 小时"), ("一周能打工多少小时", "48 小时"), ("转学去别的大学", "release"),
+    ("转去其他大学", "注销 Student Pass"), ("签证怎么续签", "subclass 500"), ("国际生有没有保险", "OSHC"),
+    ("不想上这门课了怎么退", "18 学分"), ("学生签证过期了怎么办", "【澳洲校区】"), ("休学要回国吗", "eVAL"), ("学生签证过期了", "ISP 柜台"), ("eExam要带什么", "HB/2B"), ("学费交晚了成绩会被扣住吗", "encumbrance"),
     ("学费没交会怎么样", "encumbrance"), ("学校有校车吗", "Sunway Shuttle Bus"), ("shuttle bus", "Sunway Shuttle Bus"),
     ("PTPTN是什么", "马来西亚公民"), ("作业交完要注意什么", "确认提交"), ("student pass什么时候可以续", "Student Pass Renewal"),
     ("学校在哪里", "Jalan Lagoon Selatan"), ("公共假期要上课吗", "雪兰莪州"),

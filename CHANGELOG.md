@@ -6,13 +6,25 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-25
 
 ### Added / 新增
-- **Intermission and the Student Pass, from the Malaysia page.** "休学会影响学生签证吗" was answered with the Hub FAQ's
-  "休学会改变你的 CoE". CoE is part of the Australian student visa; a Malaysia student holds a Student Pass. The new Q&A
-  follows the Malaysia "During Your Studies" page: at most two semesters or one year, medical intermission can stay in
-  Malaysia with a valid Student Pass, any other intermission must cancel the Student Pass and leave, and coming back
-  needs a new eVAL through the ISP office. RAG no longer sends a sentence with an Australia-only term (CoE, OSHC, ESOS,
-  Centrelink, HECS-HELP, FEE-HELP, OS-HELP). "期末考试要带什么" and "考试要带什么" now reach the exam items Q&A.
-  / 休学和 Student Pass 按马莫官网写：“休学会影响学生签证吗”之前引用的是 Hub FAQ 的“休学会改变你的 CoE”，CoE 是澳洲学生签证的东西，马莫学生拿的是 Student Pass。新问答按马莫 During Your Studies 页面写：最多两个学期或一年；医疗原因休学可以留在马来西亚，但 Student Pass 要有效；其他原因休学要注销 Student Pass 离境；回来要通过 ISP 重新申请 eVAL。RAG 不再摘带澳洲专用词（CoE、OSHC、ESOS、Centrelink、HECS-HELP、FEE-HELP、OS-HELP）的句子。“期末考试要带什么”“考试要带什么”现在会答考场带什么的问答。
+- **Rules that differ by country are given for each campus, labelled.** The owner (2026-10-25): the student visa,
+  medical insurance and the like are not the same in Malaysia and Australia, so an answer must say which is which.
+  - "休学会影响学生签证吗" was answered with the Hub FAQ's "休学会改变你的 CoE"; CoE is part of the Australian student
+    visa. A new Q&A follows the Malaysia "During Your Studies" page (at most two semesters or one year; medical
+    intermission can stay with a valid Student Pass, any other must cancel it and leave; coming back needs a new eVAL
+    through ISP) and adds the Australian rule (only in compassionate or compelling circumstances; it affects the CoE).
+  - Renewal, an expired visa, insurance and withdrawing a unit now give 【马来西亚校区】 and 【澳洲校区】 separately: the
+    Australian visa (subclass 500) is applied for again, not renewed; Australia uses OSHC (Allianz), not Generali; an
+    underload in Malaysia is at least 18 credit points with approval. Attendance and visa lines that are Malaysia
+    rules now say 马莫.
+  - New Q&As for part-time work (Malaysia: breaks over 7 days, 20 hours a week, listed jobs, approval through ISP;
+    Australia: 48 hours a fortnight) and transferring to another university (Malaysia: cancel the Student Pass;
+    Australia: a release unless 12 months studied).
+  - RAG no longer leaves out what is about Australia. A sentence from an Australian campus page or with an
+    Australia-only term (CoE, OSHC, ESOS, Centrelink, HECS-HELP, FEE-HELP, OS-HELP, "在澳") goes last, under
+    "澳洲校区（澳大利亚的规定，马来西亚校区不一定一样）：", after the Malaysia and every-campus ones. A Malaysia page is
+    kept next to the Hub's FAQ (only a taught answer stands alone). Up to 4 quotes instead of 3.
+  - "期末考试要带什么" and "考试要带什么" now reach the exam items Q&A.
+  / 按国家不同的规定分校区写清楚（用户 10-25：学生签证、医疗保险等马莫和澳洲不一样，回答要分开写明）：“休学会影响学生签证吗”之前引用 Hub FAQ 的“休学会改变你的 CoE”，CoE 是澳洲签证的东西。新问答按马莫官网写（最多两个学期或一年；医疗原因休学可留在马来西亚但 Student Pass 要有效，其他原因要注销离境；回来要通过 ISP 重新申请 eVAL），并附澳洲规定。续签、签证过期、保险、退课改成【马来西亚校区】【澳洲校区】分开写；出勤和签证相关的马莫规定写明“马莫”。新增打工和转学两条问答，两个校区分开写。RAG 不再删澳洲的内容，而是放在最后，标“澳洲校区”；Hub FAQ 旁边保留马来西亚官网的句子；最多摘 4 句。“期末考试要带什么”会答考场带什么。
 
 - **Seven Q&As for questions the eighth evaluation round missed**, written from the official Monash Malaysia pages:
   international student medical insurance (Generali, MiCare, how to claim), where to find semester breaks (Principal

@@ -58,12 +58,12 @@ def test_a_quote_that_is_not_in_its_passage_is_never_sent():
     assert ground("[1] 上传", hits) == (None, "unsupported")       # too short to say anything
 
 
-def test_ground_reads_the_formats_models_write_and_keeps_three_quotes():
-    hits = [hit(1, text="满分是 4.0，按学分加权平均。第二句话在这里。第三句话在这里。第四句话在这里。")]
+def test_ground_reads_the_formats_models_write_and_keeps_four_quotes():
+    hits = [hit(1, text="满分是 4.0，按学分加权平均。第二句话在这里。第三句话在这里。第四句话在这里。第五句话在这里。")]
     assert ground("【1†L9-L12】 满分是 4.0", hits)[1] == "ok"
     assert ground("- [1]：“满分是 4.0”[1]", hits)[0].startswith("资料原文：\n「满分是 4.0，按学分加权平均。」[1]\n")
-    text, why = ground("[1] 满分是 4.0\n[1] 第二句话在这里\n[1] 第三句话在这里\n[1] 第四句话在这里\n[1] 满分是 4.0", hits)
-    assert why == "ok cut 1" and text.count("「") == 3 and "第四" not in text
+    text, why = ground("[1] 满分是 4.0\n[1] 第二句话在这里\n[1] 第三句话在这里\n[1] 第四句话在这里\n[1] 第五句话在这里\n[1] 满分是 4.0", hits)
+    assert why == "ok cut 1" and text.count("「") == 4 and "第五" not in text
 
 
 def test_a_sentence_that_needs_what_is_around_it_is_not_sent():
@@ -97,6 +97,18 @@ def test_taught_answers_and_the_faq_are_not_mixed_with_guide_pages():
     text, why = ground("[1] 45 到 49 分自动有补考，不用申请也不能申请\n[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])
     assert why == "ok cut 1" and "必须选择" not in text
     assert ground("[2] 如果你符合补考的资格要求，你必须选择参加考核", [qa, old])[1] == "ok"
+
+
+def test_a_malaysia_page_is_kept_next_to_the_hub_faq_but_not_next_to_a_taught_answer():
+    my = hit(1, "hub_guide", "https://www.monash.edu.my/student-services/international-students/during-your-studies", "During Your Studies",
+             "During Your Studies\n非医疗原因休学的，休学期间必须注销 Student Pass 并离开马来西亚。")
+    faq = hit(2, "hub_faq", "https://www.monash.edu/students/admin/enrolments/change/intermission", "可以休学一个学期吗？",
+              "可以休学一个学期吗？\n答：可以，这叫 intermission（休学）。")
+    qa = hit(3, "qa", None, "休学会影响学生签证吗", "问：休学会影响学生签证吗\n答：先联系 ISP Helpdesk 再申请休学。")
+    text, why = ground("[2] 可以，这叫 intermission（休学）\n[1] 非医疗原因休学的，休学期间必须注销 Student Pass 并离开马来西亚", [my, faq])
+    assert why == "ok" and "注销 Student Pass" in text
+    text, why = ground("[3] 先联系 ISP Helpdesk 再申请休学\n[1] 非医疗原因休学的，休学期间必须注销 Student Pass 并离开马来西亚", [my, faq, qa])
+    assert why == "ok cut 1" and "注销" not in text
 
 
 def test_a_table_row_or_a_past_year_is_not_sent(monkeypatch):
@@ -135,33 +147,44 @@ def test_an_article_sentence_broken_over_lines_is_sent_whole():
     assert ground("[1] 多数项目按一学期", [art])[0].startswith("资料原文：\n「多数项目按一学期算。」[1]\n")
 
 
-def test_an_australian_campus_page_is_marked_and_used_only_when_nothing_else_answers():
+def test_what_is_about_australia_comes_last_under_its_own_heading():
     au = hit(1, "hub_guide", url="https://www.monash.edu/students/admin/change-documents", title="医疗证明",
              text="医疗证明\n如果你在校园内，你可以在大学健康服务处预约医疗证明。")
     oshc = hit(2, "hub_guide", url="https://www.monash.edu/oshc", title="保险", text="保险\n对于不持学生签证的海外访客，我们强烈建议自行购买在澳期间的个人医疗保险。")
     my = hit(3, "hub_guide", url="https://www.monash.edu.my/health", title="健康", text="健康\n校内诊所可以开具医疗证明。")
     policy = hit(4, "hub_guide", url="https://www.monash.edu/policy-bank/x", title="政策", text="政策\n特殊考虑要在截止后两个工作日内申请。")
     assert rag.australian(au) and not rag.australian(my) and not rag.australian(policy)
+    au_heading = rag.HEADINGS["au"]
+    # Only Australia: the heading says so, and so does the source line.
     text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明", [au, oshc, my, policy])
-    assert why == "ok" and "（澳洲校区页面，马来西亚校区可能不同）" in text
-    text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明\n[3] 校内诊所可以开具医疗证明", [au, oshc, my])
-    assert why == "ok cut 1" and "大学健康服务处" not in text and "澳洲" not in text
-    assert ground("[2] 我们强烈建议自行购买在澳期间的个人医疗保险", [au, oshc, my]) == (None, "fragment")
+    assert why == "ok" and text.startswith(f"资料原文：\n{au_heading}\n「如果你在校园内") and "（澳洲校区页面，马来西亚校区可能不同）" in text
+    # Both: Malaysia first, then Australia under its heading, whatever order the model wrote them in.
+    text, why = ground("[1] 如果你在校园内，你可以在大学健康服务处预约医疗证明\n[3] 校内诊所可以开具医疗证明\n[4] 特殊考虑要在截止后两个工作日内申请",
+                       [au, oshc, my, policy])
+    assert why == "ok"
+    assert text.index(rag.HEADINGS["my"]) < text.index("校内诊所") < text.index(rag.HEADINGS["all"]) < text.index("特殊考虑") \
+        < text.index(au_heading) < text.index("大学健康服务处")
+    # A sentence about Australia on any page goes under the Australian heading.
+    text, why = ground("[2] 我们强烈建议自行购买在澳期间的个人医疗保险", [au, oshc, my])
+    assert why == "ok" and au_heading in text
     assert "澳洲校区" in rag.messages("q", [au, my])[1]["content"]
-    assert ground("[4] 特殊考虑要在截止后两个工作日内申请", [au, oshc, my, policy])[1] == "ok"
+    # No heading when nothing is about Australia.
+    text, why = ground("[4] 特殊考虑要在截止后两个工作日内申请", [au, oshc, my, policy])
+    assert why == "ok" and "：\n「" in text and not any(h in text for h in rag.HEADINGS.values())
     # "在澳洲以外的校区" is about this campus.
     abroad = hit(5, "hub_guide", url="https://www.monash.edu.my/hurdles", title="Hurdle",
                  text="Hurdle\n在澳洲以外的校区（比如马来西亚），hurdle 规则相同。\nStudents outside Australia follow the same rule.")
-    assert ground("[1] 在澳洲以外的校区（比如马来西亚），hurdle 规则相同", [abroad])[1] == "ok"
-    assert ground("[1] Students outside Australia follow the same rule", [abroad])[1] == "ok"
-    # Words only the Australian campuses use count as Australian too, even in the Hub's FAQ.
+    for quote in ("在澳洲以外的校区（比如马来西亚），hurdle 规则相同", "Students outside Australia follow the same rule"):
+        text, why = ground(f"[1] {quote}", [abroad])
+        assert why == "ok" and au_heading not in text
+    # Words only the Australian campuses use count as Australian, even in the Hub's FAQ.
     faq = hit(6, "hub_faq", url="https://www.monash.edu/students/admin/enrolments/change/intermission", title="可以休学一个学期吗？",
               text="可以休学一个学期吗？\n答：可以，这叫 intermission（休学）。\n持学生签证的国际学生要在申请前先确认对签证的影响，因为休学会改变你的 CoE。\n"
                    "OSHC 要一直有效。\nCOE 和 coe 不是这个词。")
-    assert ground("[1] 持学生签证的国际学生要在申请前先确认对签证的影响，因为休学会改变你的 CoE", [faq]) == (None, "fragment")
-    assert ground("[1] OSHC 要一直有效", [faq]) == (None, "fragment")
-    assert ground("[1] 可以，这叫 intermission（休学）", [faq])[1] == "ok"
-
+    text, why = ground("[1] 可以，这叫 intermission（休学）\n[1] 持学生签证的国际学生要在申请前先确认对签证的影响，因为休学会改变你的 CoE", [faq])
+    assert why == "ok" and text.index("intermission") < text.index(au_heading) < text.index("CoE")
+    assert au_heading in ground("[1] OSHC 要一直有效", [faq])[0]
+    assert au_heading not in ground("[1] COE 和 coe 不是这个词", [faq])[0]
 
 def test_ground_drops_a_reply_with_no_quote_or_no_answer():
     hits = [hit(1)]

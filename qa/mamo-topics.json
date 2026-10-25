@@ -102,7 +102,7 @@
    "出勤率",
    "怎么签到"
   ],
-  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n国际学生出勤率要到 80% 才能续签，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
+  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n马莫的国际生出勤率要到 80% 才能续签 Student Pass，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -119,7 +119,7 @@
    "student pass什么时候可以续",
    "Student Pass什么时候续签"
   ],
-  "answer": "最早可以在 Student Pass 到期前大约 3 个月提交，太早可能被驳回。\n条件（本科和授课型硕士）：WAM 至少 50；整个学习期间出勤率至少 80%。\n材料：MonPlan / CPP（商学院、传媒学院用 Course Map）、护照页、签证页、最近一次入境章（走 e-Gate 的附英文机票行程单），全部放进一个小于 2000 KB 的 PDF。\n申请：SORS（https://sors.monash.edu.my）→ International Students → Student Pass Renewal，上传付款凭证后提交，进度在 My Requests 看，补材料在 Communication Logs。\nEMGS 到 20% 左右留意补材料，50% 左右开始交护照。护照最晚在到期前 3 周交，处理一般留 4 到 6 周。拖太晚会走 Special Pass，可能要 2 个多月才拿回护照，近期要出境的一定提前算好时间。",
+  "answer": "【马来西亚校区（Student Pass）】\n最早可以在 Student Pass 到期前大约 3 个月提交，太早可能被驳回。\n条件（本科和授课型硕士）：WAM 至少 50；整个学习期间出勤率至少 80%。\n材料：MonPlan / CPP（商学院、传媒学院用 Course Map）、护照页、签证页、最近一次入境章（走 e-Gate 的附英文机票行程单），全部放进一个小于 2000 KB 的 PDF。\n申请：SORS（https://sors.monash.edu.my）→ International Students → Student Pass Renewal，上传付款凭证后提交，进度在 My Requests 看，补材料在 Communication Logs。\nEMGS 到 20% 左右留意补材料，50% 左右开始交护照。护照最晚在到期前 3 周交，处理一般留 4 到 6 周。拖太晚会走 Special Pass，可能要 2 个多月才拿回护照，近期要出境的一定提前算好时间。\n【澳洲校区】澳洲的学生签证（subclass 500）不能续签，读不完要在现有签证到期前至少 8 周重新申请一个新的学生签证，申请前要先有当前有效的 CoE。详见 https://www.monash.edu/students/support/international/visa/extend",
   "url": "https://mp.weixin.qq.com/s/L_eLXcW_0MSQcpWlUCesTg"
  },
  {
@@ -148,7 +148,7 @@
    "交换生",
    "交换有什么要求"
   ],
-  "answer": "国际交换是去 Monash 的海外合作院校读 1 到 2 个学期，期间还是 Monash Malaysia 学生，学费照常交给 MUM。官网：https://www.monash.edu.my/study-abroad/outbound/exchange-program\n条件：WAM 至少 60%（只是基本线，还看名额和合作院校要求）。非工程本科生申请时要修完 18 学分、出发前 36 学分；工程本科生要 48 个 ENG 学分并分好专业方向。国际学生出勤率还要保持 80% 以上。\n时间：一般提前一年（两个学期）申请。2026 年的两轮（去 27S1 和 27S2）都已截止，下一轮看官网。\n注意：Monash 合作的中国大陆院校不接收中国公民的学期交换。IT 和工程有 FYP，要连续两个学期在同一校区做，交换学期要提前规划。GIP 是去澳洲校区读一学期，可以和国际交换同时申请。",
+  "answer": "国际交换是去 Monash 的海外合作院校读 1 到 2 个学期，期间还是 Monash Malaysia 学生，学费照常交给 MUM。官网：https://www.monash.edu.my/study-abroad/outbound/exchange-program\n条件：WAM 至少 60%（只是基本线，还看名额和合作院校要求）。非工程本科生申请时要修完 18 学分、出发前 36 学分；工程本科生要 48 个 ENG 学分并分好专业方向。马莫的国际生出勤率还要保持 80% 以上。\n时间：一般提前一年（两个学期）申请。2026 年的两轮（去 27S1 和 27S2）都已截止，下一轮看官网。\n注意：Monash 合作的中国大陆院校不接收中国公民的学期交换。IT 和工程有 FYP，要连续两个学期在同一校区做，交换学期要提前规划。GIP 是去澳洲校区读一学期，可以和国际交换同时申请。",
   "url": "https://mp.weixin.qq.com/s/gj3m9RCLm2GGcRa5a1lszQ"
  },
  {
@@ -159,7 +159,7 @@
    "毕业典礼怎么报名",
    "毕业后签证怎么注销"
   ],
-  "answer": "Monash 宣布 2026 年 12 月起不用再申请毕业：学院确认你完成课程后，学校按月自动授予学位，之后再邀请你参加毕业典礼（不再有 in absentia）。\n截至 2026 年 10 月 17 日，马来西亚校区的 FAQ 还是旧流程，已经申请了 2026 年毕业的同学先按收到的邮件和截止日期办，12 月细则出来后再看。\n国际学生毕业后还要另外注销学生签证：SORS → Course → Course Completion / Discontinuation Form，要传护照页、签证页和回国机票。机票日期要在交护照当天起 3 周以后。",
+  "answer": "Monash 宣布 2026 年 12 月起不用再申请毕业：学院确认你完成课程后，学校按月自动授予学位，之后再邀请你参加毕业典礼（不再有 in absentia）。\n截至 2026 年 10 月 17 日，马来西亚校区的 FAQ 还是旧流程，已经申请了 2026 年毕业的同学先按收到的邮件和截止日期办，12 月细则出来后再看。\n马莫的国际生毕业后还要另外注销 Student Pass：SORS → Course → Course Completion / Discontinuation Form，要传护照页、签证页和回国机票。机票日期要在交护照当天起 3 周以后。",
   "url": "https://mp.weixin.qq.com/s/DXwDRcdt0dtNzjMVlY0sgQ"
  },
  {
@@ -666,7 +666,7 @@
    "签证过期了还能待吗",
    "孩子签证过期了"
   ],
-  "answer": "学生签证过期涉及个人情况，case by case，请直接到 ISP 柜台咨询确认。"
+  "answer": "【马来西亚校区（Student Pass）】学生签证过期涉及个人情况，case by case，请直接到 ISP 柜台咨询确认。\n【澳洲校区】澳洲的学生签证不能续签，读不完要在到期前至少 8 周重新申请新的学生签证。详见 https://www.monash.edu/students/support/international/visa/extend"
  },
  {
   "phrases": [
@@ -722,7 +722,7 @@
    "MiCare怎么用",
    "medical insurance"
   ],
-  "answer": "马莫的国际生都有学校指定的医疗保险，保险公司是 Generali（原 AXA），持有效 Student Pass 的国际生都在保。保险费包含在续签 Student Pass / i-Kad 的费用里。想多一层保障，可以自己另外买个人保险。\n· 保单详情、电子医疗卡、理赔、找最近的合作诊所（panel clinic），都在 MiCare 的 app 和网站里。\n· 去合作诊所看普通门诊（GP）：出示护照和 MyMed app 里的电子医疗卡，诊所扫码后就能看医生，不用先付钱。保单不包的药，或者额度用完了，要自己付。\n· 去非合作诊所：先自己付钱，30 天内在 MiCare app 或网站提交理赔，由保险公司审核。官网建议只在急诊、最近的合作诊所关门或 5 公里内没有合作诊所时去。\n· MiCare 24 小时客服：1-300-88-9979，callcenter@micaresvc.com",
+  "answer": "【马来西亚校区】马莫的国际生都有学校指定的医疗保险，保险公司是 Generali（原 AXA），持有效 Student Pass 的国际生都在保。保险费包含在续签 Student Pass / i-Kad 的费用里。想多一层保障，可以自己另外买个人保险。\n· 保单详情、电子医疗卡、理赔、找最近的合作诊所（panel clinic），都在 MiCare 的 app 和网站里。\n· 去合作诊所看普通门诊（GP）：出示护照和 MyMed app 里的电子医疗卡，诊所扫码后就能看医生，不用先付钱。保单不包的药，或者额度用完了，要自己付。\n· 去非合作诊所：先自己付钱，30 天内在 MiCare app 或网站提交理赔，由保险公司审核。官网建议只在急诊、最近的合作诊所关门或 5 公里内没有合作诊所时去。\n· MiCare 24 小时客服：1-300-88-9979，callcenter@micaresvc.com\n【澳洲校区】不一样：持学生签证在澳洲读书，整个签证期间都要有 OSHC（海外学生医疗保险）。Monash 推荐的保险公司是 Allianz Care Australia，可以自己买，也可以让 Monash 代办。Allianz 的 OSHC 不包牙科、眼科和理疗，需要可以另买附加险。详见 https://www.monash.edu/students/admin/fees/other-costs/overseas-health-cover",
   "url": "https://www.monash.edu.my/student-services/international-students/medical-insurance"
  },
  {
@@ -752,7 +752,7 @@
    "退课还要交学费吗",
    "WES退不了课"
   ],
-  "answer": "在 WES 退课：https://my.monash.edu/wes/student_services ，只有选课变更开放的时候才能改。\n· census date 之前退：这门课不收学费，成绩单上也不会显示。\n· census date 之后退：学费照付，记录上会显示 WD-LATE 或 WD-FAIL。\n· 每学期的 census date 和退课截止日期以 Principal Dates 页面为准：https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia\n· WES 里退不了（比如过了 census date、不在可以改的时间），到 SORS 填 Enrolment Amendment Form，在 SORS 的 communication log 里写清楚退课原因，等审核。\n退之前确认不影响学位的选课要求，可能要补选一门课。持学生签证的同学，课业量降到全日制以下可能影响签证，退之前先咨询确认。",
+  "answer": "在 WES 退课：https://my.monash.edu/wes/student_services ，只有选课变更开放的时候才能改。\n· census date 之前退：这门课不收学费，成绩单上也不会显示。\n· census date 之后退：学费照付，记录上会显示 WD-LATE 或 WD-FAIL。\n· 每学期的 census date 和退课截止日期以 Principal Dates 页面为准：https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia\n· WES 里退不了（比如过了 census date、不在可以改的时间），到 SORS 填 Enrolment Amendment Form，在 SORS 的 communication log 里写清楚退课原因，等审核。\n退之前确认不影响学位的选课要求，可能要补选一门课。国际生减课会影响签证，两个校区规定不同：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分。减课（underload）每学期最少 18 学分，只限几种情况（学术进度委员会要求、课程安排排不满、医疗或特殊个人情况、最后一学期或一年不需要满学分），要附证明申请；低于 18 学分要申请休学。详见 https://www.monash.edu.my/student-services/international-students/during-your-studies\n【澳洲校区（学生签证 subclass 500）】只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
   "url": "https://www.monash.edu.my/business/current/frequently-asked-questions/faq-unit-withdrawal"
  },
  {
@@ -821,7 +821,35 @@
    "最多能休学多久",
    "休学了还能续签吗"
   ],
-  "answer": "马莫国际生休学（intermission）会影响 Student Pass，申请前先通过 ISP Helpdesk 联系 International Student Pass Office：https://isphelpdesk.monash.edu.my/\n· 整个课程期间最多休学两个学期或一年，可以连着休，也可以分开休。课程要在全日制学制内读完，超出学制的续签由马来西亚移民局决定。\n· 因为医疗原因获批休学：可以留在马来西亚，但要保证休学期间 Student Pass 一直有效。申请时要附注册医生开的医疗证明。\n· 其他原因休学：休学期间必须注销 Student Pass，离开马来西亚。\n· 注销过 Student Pass 的，回马来西亚之前要重新申请 eVAL（eVisa Approval Letter），最早开学前 4 个月、最晚开学前 2 个月申请，只能通过 International Student Pass office 提交。\n休学申请要附证明材料。",
+  "answer": "【马来西亚校区（Student Pass）】马莫国际生休学（intermission）会影响 Student Pass，申请前先通过 ISP Helpdesk 联系 International Student Pass Office：https://isphelpdesk.monash.edu.my/\n· 整个课程期间最多休学两个学期或一年，可以连着休，也可以分开休。课程要在全日制学制内读完，超出学制的续签由马来西亚移民局决定。\n· 因为医疗原因获批休学：可以留在马来西亚，但要保证休学期间 Student Pass 一直有效。申请时要附注册医生开的医疗证明。\n· 其他原因休学：休学期间必须注销 Student Pass，离开马来西亚。\n· 注销过 Student Pass 的，回马来西亚之前要重新申请 eVAL（eVisa Approval Letter），最早开学前 4 个月、最晚开学前 2 个月申请，只能通过 International Student Pass office 提交。\n休学申请要附证明材料。\n【澳洲校区】不一样：国际生只有在 compassionate or compelling circumstances（特殊情况）下才能申请休学或减课，休学会影响 CoE，Monash 要向澳洲内政部报告。详见 https://www.monash.edu/students/support/international/visa",
   "url": "https://www.monash.edu.my/student-services/international-students/during-your-studies"
+ },
+ {
+  "phrases": [
+   "国际生可以打工吗",
+   "留学生能打工吗",
+   "学生签证能打工吗",
+   "国际生能兼职吗",
+   "可以做兼职吗",
+   "part time可以做吗",
+   "打工",
+   "兼职",
+   "Student Pass能打工吗",
+   "一周能打工多少小时"
+  ],
+  "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】移民局规定很严：只能在超过 7 天的学期假期或公共假期打工，每周不超过 20 小时，只能在餐厅、加油站便利店、迷你市场、酒店工作，不能做收银员、歌手、按摩师、乐手、GRO 等。所有工作都要通过 ISP 向移民局申请批准，提交时本人要到场。官网建议不要靠打工维持生活。\n【澳洲校区（学生签证 subclass 500）】开课后每两周最多工作 48 小时（教学和考试期间），开课前不能工作；期末考核结束后、学期假期和毕业后不限时。详见 https://www.monash.edu/students/support/international/visa/working",
+  "url": "https://www.monash.edu.my/student-services/international-students/student-pass2"
+ },
+ {
+  "phrases": [
+   "转学去别的大学",
+   "转去其他大学",
+   "转学要注意什么",
+   "转学到马来西亚其他学校",
+   "转学签证怎么办",
+   "去别的学校读"
+  ],
+  "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】离开 Monash 前要注销 Student Pass，转去马来西亚其他院校也一样，不然学校会通知警方、高教部、使馆和移民局。转去马来西亚其他院校的，还要给 ISP 新学校的 offer letter 和已经提交 Student Pass 申请的证明。具体先问 ISP Helpdesk：https://isphelpdesk.monash.edu.my/\n【澳洲校区（学生签证 subclass 500）】转去别的院校要先拿到 Monash 的 release（放行）批准，批准前不能接受新学校的 offer；在 Monash 读满 12 个月后再转就不需要 release。详见 https://www.monash.edu/students/support/international/visa/changes\n在马莫内部换专业问「怎么转专业」。",
+  "url": "https://www.monash.edu.my/student-services/international-students/after-your-studies"
  }
 ]
