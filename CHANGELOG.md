@@ -5,6 +5,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-25
 
+### Added / 新增
+- **Seven Q&As for questions the eighth evaluation round missed**, written from the official Monash Malaysia pages:
+  international student medical insurance (Generali, MiCare, how to claim), where to find semester breaks (Principal
+  Dates), withdrawing from a unit (census date, WD-LATE / WD-FAIL, the SORS form), what to bring into an on-campus
+  eExam, unpaid fees and encumbrance, the free Sunway shuttle bus, and PTPTN (Malaysian citizens only). "怎么退课" moves
+  from the enrolment Q&A to the new one; "校车", "shuttle bus" and "穿梭巴士" move from the transport Q&A to the
+  shuttle one. "作业交完要注意什么" and "student pass什么时候可以续" are new phrasings of the submission and renewal Q&As.
+  / 第八轮评测没答上的问题加了 7 条问答，都按马莫官网原文写：国际生医疗保险（Generali、MiCare、怎么理赔）、放假时间在哪查（Principal Dates）、退课（census date、WD-LATE / WD-FAIL、SORS 表格）、校内 eExam 要带什么、欠费和 encumbrance、Sunway 免费穿梭巴士、PTPTN（只有马来西亚公民能申请）。“怎么退课”从选课问答移到新的退课问答，“校车”“shuttle bus”“穿梭巴士”从交通问答移到校车问答。“作业交完要注意什么”和“student pass什么时候可以续”加成交作业和续签问答的问法。
+
 ### Fixed / 修复
 - **RAG kept dropping right sentences.** Found in the eighth evaluation round:
   - A sentence naming a past year was dropped even when the rule still runs ("2025 年 3 月 1 日起…过渡期到 2026 年
