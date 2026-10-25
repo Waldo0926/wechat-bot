@@ -3,6 +3,18 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-25
+
+### Fixed / 修复
+- **RAG kept dropping right sentences.** Found in the eighth evaluation round:
+  - A sentence naming a past year was dropped even when the rule still runs ("2025 年 3 月 1 日起…过渡期到 2026 年
+    12 月 31 日" for the hurdle question). Now it is dropped only when all of its years are past.
+  - "在澳洲以外的校区（比如马来西亚）" was dropped as an Australia sentence. "澳洲以外" and "outside Australia" no
+    longer count.
+  - The expired-visa Q&A answered "休学会影响学生签证吗" because of its short phrasing "学生签证过期了". That phrasing
+    is gone and "Student Pass过期了" is now "Student Pass过期了怎么办".
+  / RAG 误删了对的句子（第八轮评测发现）：写了往年年份的句子即使规则还在生效也被删（hurdle 问题里的“2025 年 3 月 1 日起…过渡期到 2026 年 12 月 31 日”），现在只有句子里的年份全是往年才删；“在澳洲以外的校区（比如马来西亚）”被当成澳洲的句子删了，现在“澳洲以外”和“outside Australia”不算。签证过期的问答因为短问法“学生签证过期了”把“休学会影响学生签证吗”也答成了签证过期，去掉了这个问法，“Student Pass过期了”改成“Student Pass过期了怎么办”。
+
 ## 2026-10-24
 
 ### Changed / 修改

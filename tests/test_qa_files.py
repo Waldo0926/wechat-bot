@@ -77,7 +77,8 @@ def test_every_link_is_a_source(kb):
     ("问问学生mdac那个离开时间怎么填呀", "自行上网查找"), ("maybank开户", "International Student Letter"), ("银行卡怎么办", "International Student Letter"),
     ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
     ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
-    ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"),
+    ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"), ("学生签证过期了", "ISP 柜台"),
+    ("Student Pass过期了", "ISP 柜台"),
     ("转专业是符合转的要求就可以还是择优录取啊", "internal-course-transfer"), ("马莫怎么转专业", "Internal Course Transfer"),
     ("换专业", "Internal Course Transfer"), ("转专业会影响签证吗", "Student Pass"), ("怎么换课", "my.monash.edu/wes"),
     ("AskMira用不了", "MoVA"), ("MoVA是什么", "MoVA"), ("面对面咨询服务", "Building 3"),
@@ -93,6 +94,8 @@ def test_topics_get_their_answer(kb, question, expected):
                                       # 期末考试 decides these scores, so no single answer is sure.
                                       "期末考试要带什么", "期末考试考什么",
                                       "多少分及格",
+                                      # Not about an expired visa, though 学生签证 is in both.
+                                      "休学会影响学生签证吗", "student pass什么时候可以续",
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None
