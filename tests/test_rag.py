@@ -102,12 +102,15 @@ def test_taught_answers_and_the_faq_are_not_mixed_with_guide_pages():
 def test_a_table_row_or_a_past_year_is_not_sent(monkeypatch):
     finals = hit(1, "hub_guide", "https://www.monash.edu/students/admin/assessments/dates-timetables/finals", "期末考核日期",
                  "期末考核日期\n10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日 | 2025年2月3日至14日\n"
-                 "期末考核期一般在每学期末。\n自 2022 年起改为线上考试。\n2027 年起考试周提前一周。")
+                 "期末考核期一般在每学期末。\n自 2022 年起改为线上考试。\n2027 年起考试周提前一周。\n"
+                 "2025 年 3 月 1 日起实行新规，过渡期到 2026 年 12 月 31 日。")
     monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 10, 24, 0, 0, 0, 5, 297, 0)))
     assert ground("[1] 10 月入学（马来西亚） | OCT-MY-01 | 2025年1月6日", [finals]) == (None, "fragment")
     assert ground("[1] 自 2022 年起改为线上考试", [finals]) == (None, "fragment")
     assert ground("[1] 2027 年起考试周提前一周", [finals])[1] == "ok"
     assert ground("[1] 期末考核期一般在每学期末", [finals])[1] == "ok"
+    # A rule that started in a past year and still runs is kept.
+    assert ground("[1] 2025 年 3 月 1 日起实行新规，过渡期到 2026 年 12 月 31 日", [finals])[1] == "ok"
 
 
 def test_a_sentence_sending_students_to_ask_mira_is_not_sent():
@@ -146,6 +149,11 @@ def test_an_australian_campus_page_is_marked_and_used_only_when_nothing_else_ans
     assert ground("[2] 我们强烈建议自行购买在澳期间的个人医疗保险", [au, oshc, my]) == (None, "fragment")
     assert "澳洲校区" in rag.messages("q", [au, my])[1]["content"]
     assert ground("[4] 特殊考虑要在截止后两个工作日内申请", [au, oshc, my, policy])[1] == "ok"
+    # "在澳洲以外的校区" is about this campus.
+    abroad = hit(5, "hub_guide", url="https://www.monash.edu.my/hurdles", title="Hurdle",
+                 text="Hurdle\n在澳洲以外的校区（比如马来西亚），hurdle 规则相同。\nStudents outside Australia follow the same rule.")
+    assert ground("[1] 在澳洲以外的校区（比如马来西亚），hurdle 规则相同", [abroad])[1] == "ok"
+    assert ground("[1] Students outside Australia follow the same rule", [abroad])[1] == "ok"
 
 
 def test_ground_drops_a_reply_with_no_quote_or_no_answer():
