@@ -58,6 +58,11 @@ OUTBOX_DATED_DAYS = 3
 # Students' questions are kept this long (issue #10): enough for 未命中 and the weekly digest, which look back
 # a week, and for spotting what keeps coming up over a semester. Delivered replies go after OUTBOX_DAYS.
 LOG_DAYS = float(os.environ.get("WXBOT_LOG_DAYS", "90"))
+# People often send one question as several short messages. Questions the bot cannot answer are sent to
+# Waldo once nothing has been added for PENDING_QUIET_S seconds, all in one note; a miss within
+# PENDING_MERGE_S of the last one, while it is still open, is added to the same question.
+PENDING_QUIET_S = float(os.environ.get("WXBOT_PENDING_QUIET_S", "90"))
+PENDING_MERGE_S = float(os.environ.get("WXBOT_PENDING_MERGE_S", "1800"))
 
 # The MonashGuide personal account through jwping/wxbot (container wxbot-wechat). Empty API = off.
 # The callback listens on the docker bridge so only the container (and the host) can reach it; the

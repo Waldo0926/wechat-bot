@@ -418,10 +418,20 @@ class Brain:
         if not last or time.time() - last[0] > 3600:
             return [Out(user_id, "把你的问题再发一遍吧，我转给 " + config.OWNER_NAME + "。")] if explicit else []
         question = last[1]
-        dup = next((p for p in self.kb.open_pending(200) if p["user_id"] == user_id and p["question"] == question), None)
+        dup = next((p for p in self.kb.open_pending(200)
+                    if p["user_id"] == user_id and question in p["question"].split("\n")), None)
         if dup:
             return [Out(user_id, f"已经转给 {config.OWNER_NAME} 了，他看到会回复你 🙏")]
-        pid = self.kb.add_pending(user_id, question)
+        if not _in_group(user_id):
+            # One question sent as several messages reaches Waldo as one note (due_notes), and the asker
+            # is told it was passed on once.
+            open_ = self.kb.recent_pending(user_id, config.PENDING_MERGE_S)
+            if open_:
+                self.kb.append_pending(open_["id"], question)
+                if open_["noted"] == 0:
+                    return [Out(user_id, f"好的，会和你前面的问题一起转给 {config.OWNER_NAME} 🙏")] if explicit else []
+                return [Out(user_id, f"收到，已经补充给 {config.OWNER_NAME} 🙏")]
+        pid = self.kb.add_pending(user_id, question, noted=_in_group(user_id) and bool(self.owner_pc))
         if _in_group(user_id) and self.owner_pc:
             # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
             # cooldown), and his reply @-ing the asker is learned as the answer (pcwx.owner_reply).
@@ -433,14 +443,28 @@ class Brain:
         outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
                               f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。\n"
                               f"等的时候可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n{MAMO_ARCHIVE}"))]
-        note = self._note(pid, user_id, question)
-        outs.extend(Out(a, note) for a in self.note_targets())
+        return outs
+
+    def due_notes(self, now: float | None = None) -> list[Out]:
+        """The notes to Waldo for questions nothing has been added to for PENDING_QUIET_S seconds: each
+        one has every line the person sent that the bot could not answer, and what else they said then."""
+        now = now or time.time()
+        outs = []
+        for p in self.kb.due_pending(config.PENDING_QUIET_S, now):
+            self.kb.mark_noted(p["id"], p["parts"])
+            lines = p["question"].split("\n")
+            around = [q for q in self.kb.said_between(p["user_id"], p["created_at"] - 300, now) if q not in lines]
+            note = self._note(p["id"], p["user_id"], p["question"], around[-5:], again=p["noted"] > 0)
+            outs.extend(Out(a, note) for a in self.note_targets())
         return outs
 
     @staticmethod
-    def _note(pid: int, user_id: str, question: str) -> str:
-        return (f"❓ 待答 #{pid}（来自 {_short(user_id)}）\n{question}\n\n"
-                f"回复「答 {pid} 你的答案」会发给对方并记住这组问答；「忽略 {pid}」跳过。")
+    def _note(pid: int, user_id: str, question: str, around: list[str] = (), again: bool = False) -> str:
+        n = question.count("\n") + 1
+        head = f"❓ 待答 #{pid}（来自 {_short(user_id)}" + ("，有补充" if again else "") + (f"，{n} 句" if n > 1 else "") + "）"
+        said = ("\n\n同一时间还说了（机器人答过）：\n" + "\n".join(f"· {q}" for q in around)) if around else ""
+        keep = "会发给对方（几句合起来的不记成问答）" if n > 1 else "会发给对方并记住这组问答"
+        return f"{head}\n{question}{said}\n\n回复「答 {pid} 你的答案」{keep}；「忽略 {pid}」跳过。"
 
     def note_targets(self) -> list[str]:
         # An admin on the 公众号 can use the commands but cannot be pushed to; a note queued for them
@@ -603,14 +627,24 @@ class Brain:
                 answer, url = _split_answer(body)
                 if not answer:
                     return "格式：答 编号 答案 [| 链接]"
-                if p["status"] == "answered" and p["qa_id"] and kb.update_qa(p["qa_id"], answer, url):
+                merged = "\n" in p["question"]
+                if merged:
+                    # Several messages are not one phrasing a later question would match.
+                    qa_id = None
+                    kb.close_pending(n, "answered")
+                elif p["status"] == "answered" and p["qa_id"] and kb.update_qa(p["qa_id"], answer, url):
                     # Answering the same question again corrects the answer instead of adding a second Q&A.
                     qa_id = p["qa_id"]
                 else:
                     qa_id = kb.add_qa(p["question"], answer, url)
                     kb.close_pending(n, "answered", qa_id)
-                reply = f"关于你问的「{p['question']}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
-                self._deferred.append(Out(p["user_id"], self._with_hub(reply, p["question"])))
+                asked = p["question"].replace("\n", " / ")
+                reply = f"关于你问的「{asked}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
+                self._deferred.append(Out(p["user_id"], self._with_hub(reply, asked.replace(" / ", " "))))
+                if merged:
+                    return ("✅ 已回复提问人。这条是几句合起来的，没有记成问答；想让机器人以后会答，用「教 问题 | 答案」。"
+                            if _can_push(p["user_id"]) else
+                            "✅ 已记下回复。对方是公众号用户，没法主动推送，他下次发消息时会看到。这条是几句合起来的，没有记成问答。")
                 if _can_push(p["user_id"]):
                     return f"✅ 已回复提问人，并记为问答 #{qa_id}"
                 return f"✅ 已记为问答 #{qa_id}。对方是公众号用户，没法主动推送，他下次发消息时会看到你的回复。"
@@ -635,7 +669,7 @@ class Brain:
             rows = kb.open_pending()
             if not rows:
                 return "没有待答问题 👍"
-            return "\n".join(f"#{r['id']}（{_short(r['user_id'])}，{_waited(r['created_at'])}）{r['question']}"
+            return "\n".join(f"#{r['id']}（{_short(r['user_id'])}，{_waited(r['created_at'])}）{r['question'].replace(chr(10), ' / ')}"
                              for r in rows)
 
         if cmd == "列表":

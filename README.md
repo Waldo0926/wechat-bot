@@ -34,7 +34,11 @@ For each message the bot tries, in order:
 If nothing matches, the student is told the question has been forwarded; the owner gets a "待答 #N" note in
 their own WeChat chat and replies `答 N <answer>`. The answer is sent to the asker (see *Constraints*) and stored
 as a new Q&A, so the same question is answered automatically next time. The reply also links the list of all
-马莫百科 posts by topic on Monash Hub (`/mamo`).
+马莫百科 posts by topic on Monash Hub (`/mamo`). People often split one question into several short messages, so
+the note waits until the asker has sent nothing new for `WXBOT_PENDING_QUIET_S` (90 s): every line the bot could not
+answer goes in one note, with what else they asked then, and the asker is told "forwarded" once. A line added
+later, while the question is still open, joins it and is sent as a supplement. An answer to several lines is not
+stored as a Q&A.
 
 ```
 Student ──► 马莫百科 公众号 ──► https://wxbot.secureview.tech/mp (nginx) ──► wxbot (aiohttp, 127.0.0.1:8102)
@@ -179,6 +183,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | article match thresholds |
 | `WXBOT_OUTBOX_DAYS` | `30` | queued 公众号 replies older than this are not shown; delivered ones are deleted after it |
 | `WXBOT_LOG_DAYS` | `90` | students' questions, closed 待答 questions and undelivered replies are deleted after this |
+| `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | a 待答 note waits until the asker has been quiet this long; a miss this soon after their last one joins the same open question |
 | `WXBOT_PCWX_API`, `WXBOT_PCWX_SECRET` | none | MonashGuide (jwping/wxbot) API and callback secret; both empty = off |
 | `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | where the MonashGuide callback listens (the docker bridge) |
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | names that count as a typed @-mention |

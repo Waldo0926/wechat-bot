@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import time
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -105,7 +106,7 @@ def test_miss_then_answer_arrives_on_next_message(env):
     async def go(c):
         r1 = await c.post("/mp", params=sign(), data=msg("o1", "食堂哪家好吃", msgid="1"))
         first = content_of(await r1.text())
-        await asyncio.sleep(0.05)                    # let the admin notification go out
+        forwarded.extend(brain.due_notes(time.time() + 3600))      # the held 待答 note
         pid = kb.open_pending()[0]["id"]
         admin_reply = await brain.handle(ADMIN, f"答 {pid} 推荐 Campus Centre")
         for o in admin_reply:
