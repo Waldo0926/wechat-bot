@@ -64,6 +64,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   / 第八轮评测没答上的问题加了 7 条问答，都按马莫官网原文写：国际生医疗保险（Generali、MiCare、怎么理赔）、放假时间在哪查（Principal Dates）、退课（census date、WD-LATE / WD-FAIL、SORS 表格）、校内 eExam 要带什么、欠费和 encumbrance、Sunway 免费穿梭巴士、PTPTN（只有马来西亚公民能申请）。“怎么退课”从选课问答移到新的退课问答，“校车”“shuttle bus”“穿梭巴士”从交通问答移到校车问答。“作业交完要注意什么”和“student pass什么时候可以续”加成交作业和续签问答的问法。
 
 ### Fixed / 修复
+- **Degrees ignored the Handbook year.** "C2001 2026年要学什么" got the 2027 Handbook card, and so did every degree
+  while `WXBOT_HUB_YEAR` pins 2026 for units. Degrees now use the same year as units; a year that does not list the
+  degree falls back to the Hub's default year and says which year was asked for. / 专业不看 Handbook 年份：「C2001 2026年要学什么」回的是 2027 版，`WXBOT_HUB_YEAR` 设成 2026 时课程按 2026 答，专业却一律是 2027 版。现在专业和课程用同一个年份；那一年没有这个专业时，改用 Hub 默认年份，并说明问的那年没有。
 - **Degree codes that look like a year.** Since the Handbook year could be typed in the question (#36, 2026-10-24),
   the digits of B2026 or M2018 were read as the year 2026 or 2018, the degree was lost, and "B2026要学什么课" and
   "m2018属于哪个faculty" went to the owner (they were answered on 2026-10-07 and 2026-10-23). Degree codes are now kept
