@@ -763,7 +763,9 @@
    "考试要带什么东西",
    "考试能带手机吗",
    "考试能带计算器吗",
-   "考试能带水吗"
+   "考试能带水吗",
+   "期末考试要带什么",
+   "考试要带什么"
   ],
   "answer": "马莫校内 eExam 要带：\n· 充满电的笔记本电脑和充电线，可以带充电宝\n· M-Pass（学生证），或者政府签发的带照片证件（比如护照）\n· 本场考试允许带的材料，比如计算器。能不能带、什么型号，问任课老师\n· 要手写作答的话，带蓝色或黑色的笔，或 HB/2B 铅笔。答题纸考场里有\n· 手机，用来拍照上传手写答案\n进场后：电脑和手机连 Monash-Malaysia Wi-Fi；学生证正面朝上放桌上；手机和智能手表调静音，正面朝下放桌上；包放桌子底下；没允许的东西收起来。\n手机只能用来登录考试做多因素认证，和最后上传手写答案。每场考试的具体要求以考试说明为准。",
   "url": "https://www.monash.edu/students/admin/assessments/exams/on-campus-malaysia"
@@ -804,5 +806,22 @@
   ],
   "answer": "PTPTN 是马来西亚国家高等教育基金（Perbadanan Tabung Pendidikan Tinggi Nasional）的教育贷款，给本地高校学生贷款交学费。申请条件第一条是马来西亚公民，所以国际生申请不了。\n本地生的其他条件包括：不超过 45 岁、拿到马莫可以贷款的 diploma 或本科课程的正式 offer、有 Maybank 个人储蓄账户，另外还有家庭收入要求。只能在 PTPTN 官网在线申请，不收纸质申请。常见问题：https://www.monash.edu.my/student-services/financial-assistance/faqs/faqs-for-ptptn",
   "url": "https://www.monash.edu.my/student-services/financial-assistance/study-loans"
+ },
+ {
+  "phrases": [
+   "休学会影响学生签证吗",
+   "休学签证怎么办",
+   "休学要回国吗",
+   "休学期间能留在马来西亚吗",
+   "国际生休学",
+   "intermission签证",
+   "休学回来要重新办签证吗",
+   "休学要注销Student Pass吗",
+   "休学要多久",
+   "最多能休学多久",
+   "休学了还能续签吗"
+  ],
+  "answer": "马莫国际生休学（intermission）会影响 Student Pass，申请前先通过 ISP Helpdesk 联系 International Student Pass Office：https://isphelpdesk.monash.edu.my/\n· 整个课程期间最多休学两个学期或一年，可以连着休，也可以分开休。课程要在全日制学制内读完，超出学制的续签由马来西亚移民局决定。\n· 因为医疗原因获批休学：可以留在马来西亚，但要保证休学期间 Student Pass 一直有效。申请时要附注册医生开的医疗证明。\n· 其他原因休学：休学期间必须注销 Student Pass，离开马来西亚。\n· 注销过 Student Pass 的，回马来西亚之前要重新申请 eVAL（eVisa Approval Letter），最早开学前 4 个月、最晚开学前 2 个月申请，只能通过 International Student Pass office 提交。\n休学申请要附证明材料。",
+  "url": "https://www.monash.edu.my/student-services/international-students/during-your-studies"
  }
 ]

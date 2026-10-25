@@ -79,6 +79,10 @@ _LEANS_ON = re.compile(r"(?:[:：，,、；;]|并且|而且|或者|以及|或|�
 _AUSTRALIA = re.compile(r"澳洲|澳大利亚|在澳|australia", re.I)
 # "在澳洲以外的校区（比如马来西亚）" is about this campus.
 _OUTSIDE_AUSTRALIA = re.compile(r"(?:澳洲|澳大利亚)以外|outside\s+(?:of\s+)?australia", re.I)
+# Words only the Australian campuses use: "休学会改变你的 CoE" was sent to a Malaysia student, whose visa is a
+# Student Pass with no CoE.
+_AUSTRALIAN_TERMS = re.compile(
+    r"(?<![A-Za-z])(?:CoE|OSHC|ESOS|Centrelink|HECS-HELP|FEE-HELP|OS-HELP|Confirmation of Enrolment)(?![A-Za-z])")
 _YEAR = re.compile(r"(?<!\d)(20\d\d)(?!\d)")
 # Services Monash has switched off: Ask Mira became MoVA and Monash Connect in October 2026, but old
 # articles and some official pages still send students there.
@@ -207,7 +211,7 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
         return whole, "a question"
     if header is not None and header.endswith((":", "：")):
         return whole, "list item"
-    if _AUSTRALIA.search(_OUTSIDE_AUSTRALIA.sub("", bare)):
+    if _AUSTRALIA.search(_OUTSIDE_AUSTRALIA.sub("", bare)) or _AUSTRALIAN_TERMS.search(bare):
         return whole, "australia"
     # A table row without its header row ("10 月入学 | OCT-MY-01 | 2025年1月6日 | …") cannot be read right.
     if " | " in bare:

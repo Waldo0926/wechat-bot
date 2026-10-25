@@ -6,6 +6,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-25
 
 ### Added / 新增
+- **Intermission and the Student Pass, from the Malaysia page.** "休学会影响学生签证吗" was answered with the Hub FAQ's
+  "休学会改变你的 CoE". CoE is part of the Australian student visa; a Malaysia student holds a Student Pass. The new Q&A
+  follows the Malaysia "During Your Studies" page: at most two semesters or one year, medical intermission can stay in
+  Malaysia with a valid Student Pass, any other intermission must cancel the Student Pass and leave, and coming back
+  needs a new eVAL through the ISP office. RAG no longer sends a sentence with an Australia-only term (CoE, OSHC, ESOS,
+  Centrelink, HECS-HELP, FEE-HELP, OS-HELP). "期末考试要带什么" and "考试要带什么" now reach the exam items Q&A.
+  / 休学和 Student Pass 按马莫官网写：“休学会影响学生签证吗”之前引用的是 Hub FAQ 的“休学会改变你的 CoE”，CoE 是澳洲学生签证的东西，马莫学生拿的是 Student Pass。新问答按马莫 During Your Studies 页面写：最多两个学期或一年；医疗原因休学可以留在马来西亚，但 Student Pass 要有效；其他原因休学要注销 Student Pass 离境；回来要通过 ISP 重新申请 eVAL。RAG 不再摘带澳洲专用词（CoE、OSHC、ESOS、Centrelink、HECS-HELP、FEE-HELP、OS-HELP）的句子。“期末考试要带什么”“考试要带什么”现在会答考场带什么的问答。
+
 - **Seven Q&As for questions the eighth evaluation round missed**, written from the official Monash Malaysia pages:
   international student medical insurance (Generali, MiCare, how to claim), where to find semester breaks (Principal
   Dates), withdrawing from a unit (census date, WD-LATE / WD-FAIL, the SORS form), what to bring into an on-campus

@@ -154,6 +154,13 @@ def test_an_australian_campus_page_is_marked_and_used_only_when_nothing_else_ans
                  text="Hurdle\n在澳洲以外的校区（比如马来西亚），hurdle 规则相同。\nStudents outside Australia follow the same rule.")
     assert ground("[1] 在澳洲以外的校区（比如马来西亚），hurdle 规则相同", [abroad])[1] == "ok"
     assert ground("[1] Students outside Australia follow the same rule", [abroad])[1] == "ok"
+    # Words only the Australian campuses use count as Australian too, even in the Hub's FAQ.
+    faq = hit(6, "hub_faq", url="https://www.monash.edu/students/admin/enrolments/change/intermission", title="可以休学一个学期吗？",
+              text="可以休学一个学期吗？\n答：可以，这叫 intermission（休学）。\n持学生签证的国际学生要在申请前先确认对签证的影响，因为休学会改变你的 CoE。\n"
+                   "OSHC 要一直有效。\nCOE 和 coe 不是这个词。")
+    assert ground("[1] 持学生签证的国际学生要在申请前先确认对签证的影响，因为休学会改变你的 CoE", [faq]) == (None, "fragment")
+    assert ground("[1] OSHC 要一直有效", [faq]) == (None, "fragment")
+    assert ground("[1] 可以，这叫 intermission（休学）", [faq])[1] == "ok"
 
 
 def test_ground_drops_a_reply_with_no_quote_or_no_answer():
