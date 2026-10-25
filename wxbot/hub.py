@@ -176,8 +176,9 @@ def year_notice(code: str, missing: int | None, year: int | None) -> str | None:
 
 
 # A Handbook year typed in the question: "FIT2102 2026", "2026版", "2026 年的 FIT2102", or 今年/明年/去年.
-# Unit codes are taken out first, so the 2004 in FIT2004 is not a year.
+# Unit and degree codes are taken out first, so the 2004 in FIT2004 and the 2026 in B2026 are not years.
 _UNIT_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]{3,4}\s?-?\s?[0-9]{4}(?![A-Za-z0-9])")
+_CODE_IN_TEXT = re.compile(_UNIT_IN_TEXT.pattern + r"|(?<![A-Za-z0-9])[ABCDEFLMPSabcdeflmps][0-9]{4}(?![A-Za-z0-9])")
 _YEAR_WORD = re.compile(r"(?<![0-9])(20[1-3][0-9])(?![0-9])\s*(?:年版|年的|年|版)?|今年|明年|去年")
 
 
@@ -195,7 +196,7 @@ def split_year(question: str) -> tuple[str, int | None]:
 
     kept: list[str] = []
     pos = 0
-    for code in _UNIT_IN_TEXT.finditer(question):
+    for code in _CODE_IN_TEXT.finditer(question):
         kept.append(_YEAR_WORD.sub(take, question[pos:code.start()]))
         kept.append(code.group(0))
         pos = code.end()
