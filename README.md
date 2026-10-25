@@ -5,14 +5,14 @@
 ![aiohttp](https://img.shields.io/badge/aiohttp-3.9%2B-2C5BB4?logo=aiohttp&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
-![LLM: optional](https://img.shields.io/badge/LLM-optional%2C%20off%20by%20default-lightgrey)
+![LLM: optional, quote-only](https://img.shields.io/badge/LLM-optional%2C%20quote--only-lightgrey)
 
 [中文](README.zh-CN.md) · English
 
 A WeChat question-answering bot for the **马莫百科** (MUMGuide) official account, which serves students of
 Monash University Malaysia. A student follows the account and asks a question; the bot answers in Chinese
 from three sources, **with no language model and no token cost**, and always attaches the official link so
-the student can check the English original. An optional RAG mode (off by default) lets a free chat model pick sentences
+the student can check the English original. An optional RAG mode (off by default in the code, on in production since 2026-10-24) lets a free chat model pick sentences
 from the same sources, checked word for word in code, when the rules find nothing. Anything it cannot answer is forwarded to the owner, whose reply
 is sent back and remembered.
 
@@ -64,7 +64,7 @@ Monash Hub is deliberately generative-AI-free, and so is this bot's main path: m
 bigrams with IDF-weighted overlap (`wxbot/kb.py`), and every answer can be traced to a Q&A row, a Handbook
 field, or an article link.
 
-The **RAG mode** (`WXBOT_RAG=1`, off by default) is asked only when those rules found nothing or only a weak match, and
+The **RAG mode** (`WXBOT_RAG=1`; off by default, on in production with Groq's free `qwen/qwen3.8-27b`) is asked only when those rules found nothing or only a weak match, and
 never for a unit or degree code:
 
 1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.

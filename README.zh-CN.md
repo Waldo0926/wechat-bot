@@ -5,11 +5,11 @@
 ![aiohttp](https://img.shields.io/badge/aiohttp-3.9%2B-2C5BB4?logo=aiohttp&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
-![大模型：可选](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E5%8F%AF%E9%80%89%EF%BC%8C%E9%BB%98%E8%AE%A4%E5%85%B3%E9%97%AD-lightgrey)
+![大模型：可选，只摘原文](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E5%8F%AF%E9%80%89%EF%BC%8C%E5%8F%AA%E6%91%98%E5%8E%9F%E6%96%87-lightgrey)
 
 中文 · [English](README.md)
 
-「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会转给作者，作者的回复会发回给提问人，并被机器人记住。另有一个可选的 RAG 模式（默认关闭）：规则答不上时，让免费的大模型从同样的资料里摘出能回答问题的原句，程序逐字核对后才发。
+「马莫百科」公众号（服务 Monash University Malaysia 的同学）的微信问答机器人。同学关注公众号后直接发问，机器人用中文回答，**不用大模型、不花 token**，并且总是附上官网链接，方便同学核对英文原文。答不上来的问题会转给作者，作者的回复会发回给提问人，并被机器人记住。另有一个可选的 RAG 模式（代码里默认关闭，线上从 2026-10-24 起打开）：规则答不上时，让免费的大模型从同样的资料里摘出能回答问题的原句，程序逐字核对后才发。
 
 > 学生个人项目，与 Monash University 无官方隶属关系。涉及选课、毕业、签证的决定请以学校官方页面为准。
 
@@ -45,7 +45,7 @@
 
 Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：匹配靠 jieba 分词 + 中文双字组 + IDF 加权重叠（`wxbot/kb.py`），每条回答都能追溯到一条问答、一个 Handbook 字段或一个文章链接。
 
-**RAG 模式**（`WXBOT_RAG=1`，默认关闭）只在规则没命中或只有弱命中时才用，带课程或学位代码的问题不用：
+**RAG 模式**（`WXBOT_RAG=1`，默认关闭；线上打开，用 Groq 免费的 `qwen/qwen3.8-27b`）只在规则没命中或只有弱命中时才用，带课程或学位代码的问题不用：
 
 1. 在片段索引上混合检索：词语重叠加本地 bge-small-zh 向量，用 RRF 合并，取前 5 段。
 2. 把问题和编号的片段发给免费的 OpenAI 兼容模型（默认智谱 `glm-4-flash`）。模型不自己写回答，只能从片段里原样摘最多 4 句，写成 `[编号] 原句`，没有能回答的句子就说“这个我不确定”。
