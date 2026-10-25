@@ -6,6 +6,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-25
 
 ### Added / 新增
+- **How many units a semester.** "一学期修几门课" fell through to the model, which quoted the underload Q&A with its
+  campus label in the middle of the quote. A new Q&A answers first (full time is usually 4 units, 24 credit points a
+  semester, 48 a year), then introduces overload and underload in a line each and names the questions that give the
+  details; Australia has the same standard load. / 新增“一学期修几门课”问答：之前走模型，摘的是减课问答里带校区标签的一句。新问答先答全日制一般每学期 4 门课、24 学分（一年 48 学分），再各用一行介绍多修（overload）和减课（underload），并告诉学生去问哪条看详细；澳洲校区标准一样。
 - **Underload and the visa, for each campus.** "国际学生减课会影响签证吗" reached only the Hub FAQ's vague "可能影响签证".
   The new Q&A gives Malaysia's rule (at least 18 credit points a semester, only in the listed cases, with evidence;
   below 18 is intermission; when no approval is needed) and Australia's (only in compassionate or compelling

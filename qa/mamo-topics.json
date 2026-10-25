@@ -893,5 +893,25 @@
   ],
   "answer": "马莫的多修课（overload）是一年里修超过标准数量的课（全日制标准是每学期 24 学分、一年 48 学分）。一般只限同时满足：\n· 在马莫连续两个学期修满 48 学分；\n· 上一年的平均分（credit average，挂科也算进去）在 60% 或以上。\n学院 FAQ 写的是最多在 24 学分上加 1 门（一学期共 5 门），要学院批准。成绩特别好、在获批项目里的学生可能有例外；有些课程因为专业认证或临床要求，不允许多修提前读完。具体问学院的 Course Management Office，或看 https://www.monash.edu/enrolments/study-load.html\n申请：在 SORS 填 Overload Semester Enrolment：https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment ，附上最新的、包含第 5 门课的 course map，截止是开学第 2 周的周五。\n· 如果批准的是晚加课，要交费用，收费表：https://www.monash.edu/fees/miscellaneous-fees.html\n· 拿 Monash 奖学金/助学金或外部资助、贷款的，先问 Scholarship and Study Loan Office 或资助方会不会受影响。",
   "url": "https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment"
+ },
+ {
+  "phrases": [
+   "一学期修几门课",
+   "一学期要修几门",
+   "正常一学期几门课",
+   "全日制要修多少学分",
+   "一学期多少学分",
+   "一学期修多少学分",
+   "每学期修几门课",
+   "一年修几门课",
+   "一年要修多少学分",
+   "一学期最多修几门",
+   "一学期最少修几门",
+   "要修几门课",
+   "选几门课",
+   "一学期选几门课"
+  ],
+  "answer": "全日制一般每学期修 4 门课、24 学分（一年 48 学分）。马莫国际生按 Student Pass 要求要保持全日制。\n· 想多修（overload）：一般要连续两个学期修满 48 学分、上一年平均分 60% 或以上，最多加 1 门（一学期 5 门），在 SORS 申请。详细问「overload怎么申请」。\n· 想少修（underload）：马莫国际生每学期最少 18 学分（3 门），只限特定情况，要先发邮件问 International Student Pass Office，再在 SORS 申请。详细问「underload怎么申请」。\n澳洲校区（澳大利亚）：标准也是每学期 24 学分，国际生只有在特殊情况（compassionate or compelling circumstances）下才能减课。",
+  "url": "https://www.monash.edu.my/student-services/international-students/during-your-studies"
  }
 ]
