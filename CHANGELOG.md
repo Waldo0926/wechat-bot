@@ -13,6 +13,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   模型出错时不再瞎猜：Groq 免费额度返回 429 时，RAG 出错，机器人就发规则的弱匹配，比如「马莫和诺丁汉哪个好」回「你问的是不是…」，「计算机专业毕业起薪多少」回一串不相关的官方页面。现在只要模型没给出核对过的答案（出错、超时、没摘到句子、或者没有够近的资料可问），弱匹配的问答和只有相关官方页面的答案都转给作者。公众号文章和 Hub FAQ 的答案照常发。
 
 ### Added / 新增
+- **Choosing units for a year, and the visa during exchange**, in the owner's words. "莫纳什的选课是一学期一学期的选吗"
+  got an Australian summer-semester sentence: WES usually needs the whole year (4 units in each semester) before it
+  submits, changes are possible until Friday of Week 2, and S1 comes first because class times are chosen before the
+  semester. "交换需要消签吗" went to the owner: students coming back to Malaysia should renew and keep the Student Pass,
+  and the destination's visa is separate. "毕业要销签吗" and "学生签证要注销吗" now reach the graduation Q&A, which says
+  how to cancel the Student Pass (the last one used to match the part-time work Q&A). / 按作者的话新增两条问答：「莫纳什的选课是一学期一学期的选吗」以前摘的是澳洲夏季学期的一句，现在答 WES 一般要先选满一整年（两个学期各 4 门）才能提交，第 2 周周五前能自己调整，先定 S1 的课，因为开学前要选上课时间。「交换需要消签吗」以前转给作者，现在答交换后还回马莫读的建议续签保留 Student Pass，目的地签证另外申请。「毕业要销签吗」「学生签证要注销吗」现在命中毕业问答里注销 Student Pass 的说明（后者以前会匹配到打工问答）。
 - **Several messages the bot cannot answer reach the owner as one note.** On 2026-10-24 a student's question in
   three short messages became three 待答 notes, and the owner had to piece them together. The note now waits until
   the asker has sent nothing for 90 seconds (`WXBOT_PENDING_QUIET_S`) and has every line the bot could not answer,
