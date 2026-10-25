@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-25
 
 ### Added / 新增
+- **Underload and the visa, for each campus.** "国际学生减课会影响签证吗" reached only the Hub FAQ's vague "可能影响签证".
+  The new Q&A gives Malaysia's rule (at least 18 credit points a semester, only in the listed cases, with evidence;
+  below 18 is intermission; when no approval is needed) and Australia's (only in compassionate or compelling
+  circumstances). / 减课和签证分校区写：“国际学生减课会影响签证吗”之前只摘到 Hub FAQ 一句“可能影响签证”。新问答写马莫规定（每学期最少 18 学分，只限几种情况，要附证明；低于 18 学分要休学；哪些情况不用申请）和澳洲规定（只有特殊情况才能减课）。
+
+### Added / 新增
 - **Rules that differ by country are given for each campus, labelled.** The owner (2026-10-25): the student visa,
   medical insurance and the like are not the same in Malaysia and Australia, so an answer must say which is which.
   - "休学会影响学生签证吗" was answered with the Hub FAQ's "休学会改变你的 CoE"; CoE is part of the Australian student

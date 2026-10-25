@@ -861,5 +861,19 @@
   ],
   "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】离开 Monash 前要注销 Student Pass，转去马来西亚其他院校也一样，不然学校会通知警方、高教部、使馆和移民局。转去马来西亚其他院校的，还要给 ISP 新学校的 offer letter 和已经提交 Student Pass 申请的证明。具体先问 ISP Helpdesk：https://isphelpdesk.monash.edu.my/\n【澳洲校区（学生签证 subclass 500）】转去别的院校要先拿到 Monash 的 release（放行）批准，批准前不能接受新学校的 offer；在 Monash 读满 12 个月后再转就不需要 release。详见 https://www.monash.edu/students/support/international/visa/changes\n在马莫内部换专业问「怎么转专业」。",
   "url": "https://www.monash.edu.my/student-services/international-students/after-your-studies"
+ },
+ {
+  "phrases": [
+   "减课会影响签证吗",
+   "国际学生减课会影响签证吗",
+   "underload签证",
+   "少修课影响签证吗",
+   "一学期能少修几门吗",
+   "underload怎么申请",
+   "可以只修三门课吗",
+   "课业量降到全日制以下"
+  ],
+  "answer": "两个校区的规定不一样：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分（一年 48 学分）。减课（underload）每学期最少 18 学分，只限这几种情况：学术进度委员会（APC）要求减课；课程结构、先修规定或开课情况排不满 24 学分；医疗或特殊个人情况；最后一学期或一年不需要修满。申请要附证明材料。低于 18 学分要申请休学（问「休学会影响学生签证吗」）。\n最后一年能在全日制学制内读完、最后一学期只剩几门课、或者加上暑期/冬季课程每学期凑够 24 学分的，不用申请。\n【澳洲校区（学生签证 subclass 500）】国际生只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
+  "url": "https://www.monash.edu.my/student-services/international-students/during-your-studies"
  }
 ]
