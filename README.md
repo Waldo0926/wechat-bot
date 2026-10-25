@@ -11,7 +11,7 @@
 
 A WeChat question-answering bot for the **马莫百科** (MUMGuide) official account, which serves students of
 Monash University Malaysia. A student follows the account and asks a question; the bot answers in Chinese
-from three sources, **with no language model and no token cost**, and always attaches the official link so
+from three sources by rules, **with no language model and no token cost**, and always attaches the official link so
 the student can check the English original. An optional RAG mode (off by default in the code, on in production since 2026-10-24) lets a free chat model pick sentences
 from the same sources, checked word for word in code, when the rules find nothing. Anything it cannot answer is forwarded to the owner, whose reply
 is sent back and remembered.
