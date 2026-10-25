@@ -5,6 +5,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-25
 
+### Changed / 修改
+- **No guess when the model fails.** When Groq's free tier answered 429, the RAG step errored and the bot sent the
+  rules' weak guess, such as "你问的是不是…" for "马莫和诺丁汉哪个好" and unrelated official pages for "计算机专业毕业起薪多少".
+  Now a weak Q&A match, or only the Hub's loosely related pages, goes to the owner whenever the model gives no checked
+  answer (error, timeout, no quote, or no passage close enough to ask it). An article or the Hub's FAQ is still sent. /
+  模型出错时不再瞎猜：Groq 免费额度返回 429 时，RAG 出错，机器人就发规则的弱匹配，比如「马莫和诺丁汉哪个好」回「你问的是不是…」，「计算机专业毕业起薪多少」回一串不相关的官方页面。现在只要模型没给出核对过的答案（出错、超时、没摘到句子、或者没有够近的资料可问），弱匹配的问答和只有相关官方页面的答案都转给作者。公众号文章和 Hub FAQ 的答案照常发。
+
 ### Added / 新增
 - **Several messages the bot cannot answer reach the owner as one note.** On 2026-10-24 a student's question in
   three short messages became three 待答 notes, and the owner had to piece them together. The note now waits until
@@ -402,7 +409,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-02 (4)
 
-### Changed / 变更
+### Changed / 修改
 - Article answers say "“马莫百科”公众号相关文章" (the group bot is itself called 马莫百科, so "马莫百科相关文章" read as its own).
   / 文章类回答改称「“马莫百科”公众号相关文章」，避免和机器人自己的昵称混淆。
 - **The owner is asked where the question was asked.** With `WXBOT_OWNER_WXID` set: a group question the bot cannot answer
@@ -453,7 +460,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-02
 
-### Changed / 变更
+### Changed / 修改
 - **"FIT2102学什么" now answers with the unit itself**: summary, learning outcomes, assessment, offerings, prerequisites,
   then the Handbook and Monash Hub links (≤ 1500 bytes), instead of only a link. Monash Hub's `/ask` returns a bare
   link block for a unit code with no intent keyword; the bot now fetches `/units/{code}?locale=zh`.
