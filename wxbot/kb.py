@@ -50,7 +50,11 @@ CREATE TABLE IF NOT EXISTS pending (
     question TEXT NOT NULL,
     created_at REAL NOT NULL,
     status TEXT NOT NULL DEFAULT 'open',   -- open | answered | ignored
-    qa_id INTEGER
+    qa_id INTEGER,
+    -- Misses a person sends close together are one question (several lines), sent to Waldo as one note.
+    updated_at REAL,                       -- when the last line was added
+    parts INTEGER NOT NULL DEFAULT 1,      -- lines in question
+    noted INTEGER NOT NULL DEFAULT 1       -- lines in the last note Waldo was sent; parts > noted: note due
 );
 CREATE TABLE IF NOT EXISTS contact (
     user_id TEXT PRIMARY KEY,
@@ -256,10 +260,19 @@ class KB:
         # free pages of the file and of every backup taken from it (issue #10).
         self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript(SCHEMA)
+        self._migrate()
         self._lock = threading.Lock()
         self._qa_index: _Index | None = None
         self._data_version = self._current_data_version()
         self._art_index: _Index | None = None
+
+    def _migrate(self) -> None:
+        """Columns added after a database was created. Rows already there were sent to Waldo (noted 1)."""
+        have = {r["name"] for r in self.db.execute("PRAGMA table_info(pending)")}
+        for name, kind in (("updated_at", "REAL"), ("parts", "INTEGER NOT NULL DEFAULT 1"),
+                           ("noted", "INTEGER NOT NULL DEFAULT 1")):
+            if name not in have:
+                self.db.execute(f"ALTER TABLE pending ADD COLUMN {name} {kind}")
 
     # -- indexes ---------------------------------------------------------------------------
     def _current_data_version(self) -> int:
@@ -449,10 +462,35 @@ class KB:
         return cur.rowcount > 0
 
     # -- pending ------------------------------------------------------------------------------
-    def add_pending(self, user_id: str, question: str) -> int:
-        cur = self.db.execute("INSERT INTO pending(user_id, question, created_at) VALUES (?,?,?)",
-                              (user_id, question, time.time()))
+    def add_pending(self, user_id: str, question: str, noted: bool = True) -> int:
+        """noted=False: the note to Waldo is sent later (due_pending), so lines that follow can join it."""
+        now = time.time()
+        cur = self.db.execute("INSERT INTO pending(user_id, question, created_at, updated_at, noted) VALUES (?,?,?,?,?)",
+                              (user_id, question, now, now, 1 if noted else 0))
         return cur.lastrowid
+
+    def recent_pending(self, user_id: str, within_s: float) -> sqlite3.Row | None:
+        """This person's open question that a line was added to in the last within_s seconds."""
+        return self.db.execute("SELECT * FROM pending WHERE status='open' AND user_id=? AND COALESCE(updated_at, created_at)>=?"
+                               " ORDER BY id DESC LIMIT 1", (user_id, time.time() - within_s)).fetchone()
+
+    def append_pending(self, pid: int, line: str) -> None:
+        self.db.execute("UPDATE pending SET question=question || char(10) || ?, parts=parts+1, updated_at=? WHERE id=?",
+                        (line, time.time(), pid))
+
+    def due_pending(self, quiet_s: float, now: float | None = None) -> list[sqlite3.Row]:
+        """Open questions with lines Waldo has not been sent, and nothing added for quiet_s seconds."""
+        return self.db.execute("SELECT * FROM pending WHERE status='open' AND parts>noted AND COALESCE(updated_at, created_at)<=?"
+                               " ORDER BY id", ((now or time.time()) - quiet_s,)).fetchall()
+
+    def mark_noted(self, pid: int, parts: int) -> None:
+        self.db.execute("UPDATE pending SET noted=? WHERE id=?", (parts, pid))
+
+    def said_between(self, user_id: str, start: float, end: float) -> list[str]:
+        """What a person asked between two times, oldest first (commands, thanks and goodbyes left out)."""
+        return [r[0] for r in self.db.execute("SELECT question FROM log WHERE user_id=? AND at>=? AND at<=?"
+                                              " AND route NOT IN ('command', 'chat')"
+                                              " ORDER BY at", (user_id, start, end))]
 
     def open_pending(self, limit: int = 20) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM pending WHERE status='open' ORDER BY id LIMIT ?", (limit,)).fetchall()

@@ -306,7 +306,7 @@ def test_a_slow_model_falls_back_to_the_rules_and_fills_the_cache_for_next_time(
         later = await b.answer("学生签证怎么续签")
         return outs, later
     outs, later = run(kb, fake, steps, monkeypatch)
-    assert {o.to for o in outs} == {USER, ADMIN}      # the usual 待答 forward
+    assert {o.to for o in outs} == {USER} and kb.open_pending()      # the usual 待答 forward
     assert "答不上来" in outs[0].text
     detail = kb.db.execute("SELECT detail FROM log WHERE route='miss'").fetchone()[0]
     assert "rag chunks" in detail and "timeout" in detail
@@ -373,7 +373,7 @@ def test_a_weak_rule_answer_is_withheld_when_the_model_finds_no_answer_in_the_pa
         failing = await b.answer("签证续签 要多久")    # a failing model still falls back to the rules
         return outs, again, failing
     outs, again, failing = run(kb, fake, steps, monkeypatch)
-    assert {o.to for o in outs} == {USER, ADMIN} and "答不上来" in outs[0].text   # the usual 待答 forward
+    assert {o.to for o in outs} == {USER} and kb.open_pending() and "答不上来" in outs[0].text   # the usual 待答
     route, detail = kb.db.execute("SELECT route, detail FROM log").fetchone()
     assert route == "miss" and "(weak)" in detail and "unsure" in detail
     assert again[0] is None and again[2].endswith("cached")
@@ -388,7 +388,7 @@ def test_a_reply_with_no_quote_from_the_passages_goes_to_the_owner(kb, monkeypat
     async def steps(b):
         return await b.handle(USER, "签证续签"), await b.answer("签证续签")
     outs, again = run(kb, fake, steps, monkeypatch)
-    assert {o.to for o in outs} == {USER, ADMIN}       # the weak rule answer is withheld too
+    assert {o.to for o in outs} == {USER} and kb.open_pending()       # the weak rule answer is withheld too
     assert again[0] is None and " unsupported 340t " in again[2] and again[2].endswith("cached")
 
 

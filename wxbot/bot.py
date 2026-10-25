@@ -27,6 +27,7 @@ DIGEST_WEEKDAY, DIGEST_HOUR = 0, 9          # Monday 09:00, server time (the bac
 DIGEST_CHECK_S = 1800
 NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
 NUDGE_CHECK_S = 3600
+NOTE_CHECK_S = 15                           # how often the held 待答 notes are looked at (Brain.due_notes)
 RETENTION_CHECK_S = 3600
 
 
@@ -157,7 +158,8 @@ def nudge_text(kb: KB, now: float | None = None) -> str | None:
     if not old:
         return None
     head = f"⏰ 有 {len(old)} 个问题等了超过一天还没回复："
-    rows = [f"#{p['id']}（{int((now - p['created_at']) // 86400)} 天）{p['question'][:40]}" for p in old[:5]]
+    rows = [f"#{p['id']}（{int((now - p['created_at']) // 86400)} 天）{p['question'].replace(chr(10), ' / ')[:40]}"
+            for p in old[:5]]
     if len(old) > 5:
         rows.append(f"…还有 {len(old) - 5} 个，发「待答」查看")
     return "\n".join([head, *rows, "回复「答 编号 答案」或「忽略 编号」。"])
@@ -180,6 +182,20 @@ async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
             raise
         except Exception as exc:
             log.warning("pending reminder failed: %s", exc)
+
+
+async def pending_notes(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """Send the 待答 notes held back so that several messages from one person go as one note."""
+    while True:
+        await asyncio.sleep(NOTE_CHECK_S)
+        try:
+            outs = brain.due_notes()
+            if outs:
+                await deliver(outs)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("sending 待答 notes failed: %s", exc)
 
 
 # -- retention (issue #10) ---------------------------------------------------------------------------
@@ -387,6 +403,7 @@ async def run() -> None:
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
         spawn(retention(kb))
+        spawn(pending_notes(brain, forward))
         if brain.note_targets():
             spawn(weekly_digest(brain, forward))
             spawn(pending_nudge(brain, forward))

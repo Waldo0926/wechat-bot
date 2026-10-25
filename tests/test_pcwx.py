@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import time
 
 import aiohttp
 import pytest
@@ -111,6 +112,7 @@ def test_group_question_is_answered_with_an_at_and_misses_reach_the_owner(tmp_pa
                 await c.post("/pcwx/s3cret", json={"data": [group_msg("@马莫百科 食堂哪家好吃", mid="3")]})
                 await c.post("/pcwx/s3cret", json={"data": [group_msg("@马莫百科 食堂哪家好吃", mid="3")]})  # retry
                 await asyncio.sleep(0.2)
+            await route(brain.due_notes(time.time() + 3600))
             pid = kb.open_pending()[0]["id"]
             await route(await brain.handle("admin@im.wechat", f"答 {pid} 去 Campus Centre"))
             return kb
@@ -214,7 +216,7 @@ def test_mp_miss_note_goes_to_the_owner_wechat(tmp_path, monkeypatch):
     monkeypatch.setattr(hub, "ask", no_hub)
     monkeypatch.setattr(config, "OWNER_WXID", OWNER)
     brain = Brain(KB(tmp_path / "kb.sqlite"), http=None, admins={"admin@im.wechat"})
-    outs = asyncio.run(brain.handle("mp:openid1", "食堂哪家好吃"))
+    outs = asyncio.run(brain.handle("mp:openid1", "食堂哪家好吃")) + brain.due_notes(time.time() + 3600)
     assert {o.to for o in outs} == {"mp:openid1", f"pc:{OWNER}"}
 
 

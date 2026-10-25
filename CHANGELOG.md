@@ -6,6 +6,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-25
 
 ### Added / 新增
+- **Several messages the bot cannot answer reach the owner as one note.** On 2026-10-24 a student's question in
+  three short messages became three 待答 notes, and the owner had to piece them together. The note now waits until
+  the asker has sent nothing for 90 seconds (`WXBOT_PENDING_QUIET_S`) and has every line the bot could not answer,
+  plus what else they asked then (a line the bot did answer, like "然后现在他要我交学费", is context). The asker is told
+  "已经转给 Waldo" once. A miss within 30 minutes (`WXBOT_PENDING_MERGE_S`) while the question is open joins it, and
+  the owner gets it as a supplement. `答 N` on several lines replies but does not store a Q&A, since the lines are not
+  one phrasing. Old databases get the new columns on start, and their open questions are not sent again. / 答不上来的几句合成一条转给作者：10-24 有同学把一个问题分三句发，作者收到三条待答，要自己拼起来。现在待答通知会等提问人 90 秒（`WXBOT_PENDING_QUIET_S`）没再发新的，再把机器人答不上来的几句合成一条发，附上同一时间问过、机器人答了的话（比如「然后现在他要我交学费」）当前后文。提问人只收到一次「已经转给 Waldo」。问题还没处理、30 分钟内（`WXBOT_PENDING_MERGE_S`）又答不上来的，追加到同一条，作为补充发给作者。几句合起来的用「答 N」回复后不存成问答。旧数据库启动时自动加新字段，已有的待答不会重发。
 - **How many units a semester.** "一学期修几门课" fell through to the model, which quoted the underload Q&A with its
   campus label in the middle of the quote. A new Q&A answers first (full time is usually 4 units, 24 credit points a
   semester, 48 a year), then introduces overload and underload in a line each and names the questions that give the

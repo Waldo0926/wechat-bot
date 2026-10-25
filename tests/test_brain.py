@@ -1,8 +1,9 @@
 import asyncio
+import time
 
 import pytest
 
-from wxbot import brain as brain_mod, hub
+from wxbot import brain as brain_mod, config, hub
 from wxbot.brain import Brain
 from wxbot.kb import KB
 
@@ -21,6 +22,11 @@ def say(b, who, text):
     return asyncio.run(b.handle(who, text))
 
 
+def notes(b):
+    """The 待答 notes, sent once nothing more has come from the asker for a while."""
+    return b.due_notes(time.time() + 3600)
+
+
 def test_teach_then_answer(b):
     out = say(b, ADMIN, "教 图书馆几点关门 | 晚上十点 | https://www.monash.edu/library")
     assert "#1" in out[0].text
@@ -36,7 +42,8 @@ def test_non_admin_cannot_teach(b):
 
 def test_miss_escalates_and_answer_flows_back(b):
     out = say(b, USER, "食堂哪家好吃")
-    assert {o.to for o in out} == {USER, ADMIN}
+    assert {o.to for o in out} == {USER}
+    assert [o.to for o in notes(b)] == [ADMIN]
     pid = b.kb.open_pending()[0]["id"]
     out = say(b, ADMIN, f"答 {pid} 推荐 Campus Centre 的越南粉")
     assert {o.to for o in out} == {ADMIN, USER}
@@ -189,7 +196,7 @@ def test_every_reply_points_to_monash_hub(b, monkeypatch):
     assert site in say(b, USER, "你好")[0].text
     b.kb.add_qa("图书馆几点关门", "晚上十点")
     assert f"晚上十点\n📘 Monash Hub 上查看更多：{site}/search?q=" in say(b, USER, "图书馆几点关门")[0].text
-    miss = say(b, "other@im.wechat", "食堂哪家好吃")
+    miss = say(b, "other@im.wechat", "食堂哪家好吃") + notes(b)
     assert f"{site}/search?q=" in miss[0].text and site not in miss[1].text      # not in the owner's note
 
     async def pages(http, q):
@@ -243,9 +250,64 @@ def test_articles_match_what_students_type(b):
 def test_miss_points_to_the_mamo_archive(b):
     out = say(b, USER, "食堂哪家好吃")
     assert "https://monashhub.secureview.tech/mamo" in out[0].text
-    assert "/mamo" not in next(o.text for o in out if o.to == ADMIN)
+    assert "/mamo" not in next(o.text for o in notes(b) if o.to == ADMIN)
 
 
 def test_bigrams_do_not_cross_a_stopword():
     from wxbot.kb import tokens
     assert "么申" not in tokens("怎么申请宿舍") and "申请" in tokens("怎么申请宿舍")
+
+
+def test_misses_sent_together_reach_the_owner_as_one_note(b):
+    """2026-10-24: a student's three short messages became three 待答 notes; the owner wants one."""
+    b.kb.add_qa("怎么交学费", "在 Finance 页面交")
+    first = say(b, USER, "学长，之前我本校和马来这边都一起申请了")
+    assert "答不上来" in first[0].text and [o.to for o in first] == [USER]
+    assert "在 Finance 页面交" in say(b, USER, "怎么交学费")[0].text            # answered as usual
+    assert say(b, USER, "澳大利亚那边的需要管吗？") == []                         # told once already
+    assert say(b, USER, "马来这边的我已经交了") == []
+    say(b, USER, "好的谢谢学长")                                                 # not context
+    assert b.due_notes() == []                                                  # still writing: wait
+    rows = b.kb.open_pending()
+    assert len(rows) == 1 and rows[0]["parts"] == 3
+    out = notes(b)
+    assert [o.to for o in out] == [ADMIN]
+    assert "3 句）\n学长，之前我本校和马来这边都一起申请了\n澳大利亚那边的需要管吗？\n马来这边的我已经交了\n" in out[0].text
+    assert "同一时间还说了（机器人答过）：\n· 怎么交学费\n\n" in out[0].text and "谢谢" not in out[0].text
+    assert notes(b) == []                                                       # sent once
+
+
+def test_a_line_added_after_the_note_is_sent_again_and_the_answer_is_not_learned(b):
+    say(b, USER, "澳大利亚那边的需要管吗？")
+    notes(b)
+    assert "已经补充给" in say(b, USER, "马来这边的我已经交了")[0].text
+    out = notes(b)
+    assert "有补充，2 句" in out[0].text and "几句合起来的不记成问答" in out[0].text
+    pid = b.kb.open_pending()[0]["id"]
+    out = say(b, ADMIN, f"答 {pid} 澳洲那边不用管")
+    assert any(o.to == USER and "澳大利亚那边的需要管吗？ / 马来这边的我已经交了" in o.text and "不用管" in o.text
+               for o in out)
+    assert "没有记成问答" in next(o.text for o in out if o.to == ADMIN)
+    assert b.kb.count("qa") == 0 and not b.kb.open_pending()
+
+
+def test_a_miss_long_after_the_last_one_is_a_new_question(b, monkeypatch):
+    monkeypatch.setattr(config, "PENDING_MERGE_S", 0)
+    say(b, USER, "食堂哪家好吃")
+    assert "答不上来" in say(b, USER, "健身房几点开")[0].text
+    assert len(b.kb.open_pending()) == 2 and len(notes(b)) == 2
+
+
+def test_an_old_database_gets_the_new_columns_and_is_not_sent_again(tmp_path):
+    import sqlite3
+    path = tmp_path / "kb.sqlite"
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE pending (id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, question TEXT NOT NULL,"
+                " created_at REAL NOT NULL, status TEXT NOT NULL DEFAULT 'open', qa_id INTEGER)")
+    old.execute("INSERT INTO pending(user_id, question, created_at) VALUES ('u', '食堂哪家好吃', 1)")
+    old.commit()
+    old.close()
+    kb = KB(path)
+    row = kb.open_pending()[0]
+    assert (row["parts"], row["noted"]) == (1, 1)
+    assert kb.due_pending(0) == []

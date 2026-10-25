@@ -21,7 +21,7 @@
 2. **[Monash Hub](https://monashhub.secureview.tech)**（姊妹项目，`POST /api/v1/ask?locale=zh`）：课程代码对应的 Handbook 信息（考核、先修、开课、工作量，以及课程简介和学习目标）、官方 FAQ 和官方页面。用网站自己的中文和术语表渲染。Hub 社区里相关的帖子会附在答案下面，注明是学生经验。
 3. **马莫百科文章**：对公众号文章的标题、摘要和正文做匹配，回复文章链接。同学常打的词会换成文章里的说法（Moodle → 学习平台、Allocate → 课表系统、学费 → 缴费）。
 
-都匹配不上时，机器人告诉提问人"已转给作者"，同时作者在自己的微信里收到一条"待答 #N"，回复 `答 N 你的答案` 即可。答案会发给提问人（见"限制"），并存成新的问答，下次同样的问题机器人自己就能答。这条回复还会附上 Monash Hub 上按主题整理的马莫百科往期文章（`/mamo`）。
+都匹配不上时，机器人告诉提问人"已转给作者"，同时作者在自己的微信里收到一条"待答 #N"，回复 `答 N 你的答案` 即可。答案会发给提问人（见"限制"），并存成新的问答，下次同样的问题机器人自己就能答。这条回复还会附上 Monash Hub 上按主题整理的马莫百科往期文章（`/mamo`）。很多人会把一个问题拆成好几句发，所以待答通知会等提问人 `WXBOT_PENDING_QUIET_S`（90）秒没再发新的，再把这段时间里机器人答不上来的几句合成一条发给作者，附上同一时间问过的其他问题；提问人也只收到一次"已转给作者"。问题还没处理时又补充的，追加到同一条，作为补充再发一次。几句合起来的回答不存成问答。
 
 ```
 同学 ──► 马莫百科 公众号 ──► https://wxbot.secureview.tech/mp（nginx）──► wxbot（aiohttp，127.0.0.1:8102）
@@ -129,6 +129,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | 文章匹配阈值 |
 | `WXBOT_OUTBOX_DAYS` | `30` | 超过这个天数的公众号待发回复不再显示；已送出的过了这个天数就删除 |
 | `WXBOT_LOG_DAYS` | `90` | 同学的提问、已处理的待答和没送出的回复，过了这个天数就删除 |
+| `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | 提问人这么久没再发，才发待答通知；离上一句答不上来的这么近，就追加到同一条待答 |
 | `WXBOT_PCWX_API`、`WXBOT_PCWX_SECRET` | 无 | MonashGuide（jwping/wxbot）的 API 地址和回调密钥；都为空则关闭 |
 | `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | MonashGuide 回调监听地址（docker 网桥） |
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | 手打的"@名字"也算 @ 了机器人 |
