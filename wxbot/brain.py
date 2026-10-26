@@ -233,14 +233,17 @@ class Brain:
 
     # -- answering ------------------------------------------------------------------------------
     @staticmethod
-    def _with_hub(reply: str, question: str, sep: str = "\n") -> str:
+    def _with_hub(reply: str, question: str, sep: str = "\n", room: int = config.REPLY_BYTES) -> str:
         """Every answer points to Monash Hub: each official link gets the same page on the Hub under it,
         and a reply with no Hub page at all (an article, a taught answer without a link) gets the Hub's
-        search for the question, which shows its answer and related pages."""
-        reply = hub.with_guides(reply)
+        search for the question, which shows its answer and related pages. Only as many Hub lines as fit
+        in one WeChat reply (room): 「怎么转专业」 with its two Hub lines came to 2020 bytes, and WeChat
+        cut the end of the answer instead."""
+        reply = hub.with_guides(reply, room)
         if config.HUB_SITE in reply:
             return reply
-        return reply + sep + "📘 Monash Hub 上查看更多：" + hub.search_link(question)
+        more = sep + "📘 Monash Hub 上查看更多：" + hub.search_link(question)
+        return reply + more if len((reply + more).encode()) <= room else reply
 
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:
         row = self.kb.get_qa(m.id)
@@ -279,7 +282,8 @@ class Brain:
         if got.text:
             # The Hub links go under the sources, never between the quotes (a quote may hold a link).
             quoted, sep, sources = got.text.partition("\n\n参考：\n")
-            return quoted + sep + self._with_hub(sources, question), "rag", got.detail
+            room = config.REPLY_BYTES - len((quoted + sep).encode())
+            return quoted + sep + self._with_hub(sources, question, room=room), "rag", got.detail
         if got.unsure:
             # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
             # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the
@@ -351,9 +355,11 @@ class Brain:
             parts.append(h.text)
             route.append("hub")
         if parts:
-            body = self._with_hub("\n\n".join(parts), question, sep="\n\n")
+            tail = "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。"
+            body = self._with_hub("\n\n".join(parts), question, sep="\n\n",
+                                  room=config.REPLY_BYTES - len(tail.encode()))
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
-            return (body + "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。",
+            return (body + tail,
                     "+".join(route), detail, "guess" if route == ["hub"] and h.strength == "weak" else "fair")
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo

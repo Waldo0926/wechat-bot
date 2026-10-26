@@ -808,19 +808,26 @@ class GuideIndex:
 guides = GuideIndex()
 
 
-def with_guides(text: str) -> str:
-    """Under every line with an official link, the same page on Monash Hub, unless the reply has it."""
+def with_guides(text: str, room: int | None = None) -> str:
+    """Under every line with an official link, the same page on Monash Hub, unless the reply has it.
+    room: the bytes the reply may grow to. A Hub line that would take it past them is left out: the
+    answer is what WeChat must not cut, and the official link above already gives the page."""
     # a link to a part of the page (#first-time-login) already gives the page
     seen = {u.split("#")[0] for u in _URL.findall(text)}
+    size = len(text.encode())
     out = []
     for line in text.split("\n"):
         out.append(line)
         for url in _URL.findall(line):
             link = None if url.startswith(config.HUB_SITE) else guides.link(url)
             if link and link.split("#")[0] not in seen:
-                seen.add(link.split("#")[0])
                 indent = line[: len(line) - len(line.lstrip())]
-                out.append(f"{indent}📘 Monash Hub 中文全文：{link}")
+                extra = f"{indent}📘 Monash Hub 中文全文：{link}"
+                if room is not None and size + len(extra.encode()) + 1 > room:
+                    continue
+                seen.add(link.split("#")[0])
+                size += len(extra.encode()) + 1
+                out.append(extra)
     return "\n".join(out)
 
 

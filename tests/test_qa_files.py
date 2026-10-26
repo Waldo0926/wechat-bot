@@ -50,21 +50,30 @@ def test_every_link_is_a_source(kb):
 
 def test_every_answer_fits_one_wechat_reply(monkeypatch):
     # WeChat cuts a reply at its byte cap, so the last steps of a long answer were lost (the new-student
-    # overview with its two Monash Hub lines came to 2143 bytes). Counted as sent at its longest: asked
-    # with a weak match (「你问的是不是…」), its link, and a Hub line with a long slug under every official link.
+    # overview with its two Monash Hub lines came to 2143 bytes, 「怎么转专业」 to 2020). Counted as sent at its
+    # longest: asked with a weak match (「你问的是不是…」), its link, and every official link on its own long Hub
+    # page. The answer and its link go out whole; Hub lines that do not fit are left out.
+    import hashlib
+
     from wxbot import hub
     from wxbot.brain import Brain
 
-    monkeypatch.setattr(hub.guides, "link", lambda url: f"{config.HUB_SITE}/guides/{'x' * 52}"
-                        if "monash.edu" in url else None)
+    def link(url):
+        if "monash.edu" not in url:
+            return None
+        return f"{config.HUB_SITE}/guides/" + hashlib.sha1(url.split("#")[0].encode()).hexdigest()[:52]
+    monkeypatch.setattr(hub.guides, "link", link)
     over = []
     for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
         longest = max(item["phrases"], key=len)
         text = f"你问的是不是「{longest}」？\n{item['answer']}" + (f"\n🔗 {item['url']}" if item.get("url") else "")
-        size = len(Brain._with_hub(text, longest).encode())
-        if size > config.REPLY_BYTES:
-            over.append((item["phrases"][0], size))
+        reply = Brain._with_hub(text, longest)
+        kept = "\n".join(line for line in reply.split("\n") if "📘 Monash Hub" not in line)
+        assert kept == text, item["phrases"][0]
+        if len(reply.encode()) > config.REPLY_BYTES:
+            over.append((item["phrases"][0], len(reply.encode())))
     assert over == []
+
 
 @pytest.mark.parametrize("question, expected", [
     ("怎么选课", "my.monash.edu/wes"), ("WES怎么提交", "my.monash.edu/wes"), ("怎么退课", "my.monash.edu/wes"),

@@ -592,6 +592,17 @@ def test_official_links_get_their_hub_page(monkeypatch):
     assert hub.with_guides(part) == part
 
 
+
+def test_hub_lines_that_would_not_fit_one_reply_are_left_out(monkeypatch):
+    monkeypatch.setattr(hub.guides, "by_url", {hub._url_key("https://www.monash.edu/a"): "page-a",
+                                               hub._url_key("https://www.monash.edu/b"): "page-b"})
+    text = "很长的回答" * 100 + "\n🔗 https://www.monash.edu/a\n🔗 https://www.monash.edu/b"
+    both = hub.with_guides(text)
+    assert "page-a" in both and "page-b" in both
+    one = hub.with_guides(text, room=len(text.encode()) + 80)
+    assert one.startswith(text.split("\n")[0]) and "page-a" in one and "page-b" not in one
+    assert hub.with_guides(text, room=len(text.encode())) == text
+
 def test_guide_index_reads_every_page(monkeypatch):
     pages = [{"slug": f"p{i}", "url": f"https://www.monash.edu/p{i}"} for i in range(3)]
 
