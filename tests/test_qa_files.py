@@ -132,3 +132,18 @@ def test_topics_get_their_answer(kb, question, expected):
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None
+
+
+def test_the_new_student_overview_fits_one_wechat_reply():
+    # Waldo (2026-10-26): the overview also links the account's own arrival guide. With the link line and the
+    # two Monash Hub lines the bot adds under the official links, it must stay under the reply cap, or WeChat
+    # shows it with the last steps cut off.
+    from wxbot.mp import MAX_REPLY_BYTES
+
+    item = next(i for i in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8"))
+                if i["phrases"][0] == "新生报到流程")
+    assert "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw" in item["answer"]
+    hub = "\n📘 Monash Hub 中文全文：" + config.HUB_SITE + "/guides/"
+    reply = (item["answer"] + hub + "enrolments-first-time" + f"\n🔗 {item['url']}"
+             + hub + "malaysia-new-to-monash-lets-begin")
+    assert len(reply.encode()) <= MAX_REPLY_BYTES

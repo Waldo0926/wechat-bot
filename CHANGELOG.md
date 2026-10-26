@@ -5,6 +5,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-26
 
+### Changed / 改动
+- **The new-student overview links the 马莫百科 guide.** Under step 5 the overview now points to the account's own
+  guide to arriving, checking in on campus and paying fees, next to the official Let's Begin page. To make room, the
+  inline Let's Begin link (it is already at the end) and a few words are gone: with the two Monash Hub lines the bot
+  adds, the reply was 2143 bytes and the end was cut off in WeChat; it is now about 1990. Import with `--replace`. /
+  新生总览加上马莫百科的新生入境报到指南：第 5 步下面附推文链接，和官网 Let's Begin 一起给。原来加上机器人自动附的两行 Monash Hub
+  链接，整条回复 2143 字节，超过微信上限，结尾会被截掉；去掉正文里重复的官网链接、精简几处措辞后约 1990 字节。线上用
+  `import-qa --replace` 换答案。
+
 ### Added / 新增
 - **New-student flow for Monash Malaysia.** Six taught Q&A pairs from the official Let's Begin pages: the whole
   order for an international student (accept the offer, student pass, eVAL and IT account, arriving, medical screening
