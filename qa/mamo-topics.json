@@ -31,9 +31,7 @@
  {
   "phrases": [
    "怎么报到",
-   "新生报到流程",
    "到学校先做什么",
-   "新生入学要做什么",
    "在哪交护照",
    "体检在哪集合",
    "入境要带什么材料",
@@ -972,5 +970,91 @@
    "不读了要销签吗"
   ],
   "answer": "要看是哪种情况：\n· 毕业：要注销 Student Pass，问「毕业怎么销签」。\n· 去交换：交换结束后还要回马莫读的，建议续签、保留 Student Pass，问「交换需要消签吗」。\n· 退学或转去别的学校：离开 Monash 前要注销 Student Pass，问「转学签证怎么办」。\n· 休学：会影响 Student Pass，申请前先联系 International Student Pass Office，问「休学会影响学生签证吗」。\n· 在马莫内部转专业：问「怎么转专业」。"
+ },
+ {
+  "phrases": [
+   "新生报到流程",
+   "新生入学要做什么",
+   "新生要做什么",
+   "新生流程",
+   "入学流程",
+   "拿到offer之后做什么",
+   "新生先干嘛",
+   "新生步骤",
+   "新生入学步骤",
+   "国际生入学流程"
+  ],
+  "answer": "这是马来西亚校区国际生的流程（官网 Let's Begin：https://www.monash.edu.my/student-services/new-to-monash/lets-begin），按顺序做：\n1. 接受 offer：在 offer 信写的截止日期前，签 Student Acceptance Form、交学费，两样一起从 Finance Helpdesk 提交。\n2. 申请学生签证：迎新前 4 到 2 个月之间提交。以前申请过马来西亚学生签证的，由学校代办（non-direct）；没申请过的，自己在 EMGS 申请（direct）。\n3. 签证批下来后：在 EMGS 下载 eVAL，看学校的入境指南；同时注册 Monash IT 账号（用 offer 信上的 Monash ID，开好 MFA），学生邮箱就能用了。\n4. 安排到达：最晚迎新周前的周五到马来西亚，晚了只能推到下学期。要免费接机的，登机前至少 5 天用学生邮箱填表。\n5. 到马来西亚 7 天内做入境体检，再把护照交到 ISP（国际学生签证办公室）。护照最晚在迎新周前的周五交到 ISP，才能选课。\n6. WES 选课：先填地址、紧急联系人、Enrolment Questionnaire，完成必修模块那一项，再按 course map 选课，点 SUBMIT ENROLMENT。\n7. 选完课：申请学生卡 M-Pass；去 Allocate+ 选上课时间。\n8. 迎新日拿 Network 账号的初始密码，激活后可以用机房电脑和打印。\n9. 开学后：第 3 周结束前做完两个必修模块；第 2 周结束前还能加课；census date 前退课不收学费、不留记录，但国际生退课要先问 EMO 和 ISP。\n每一步细节可以接着问，比如“签证怎么申请”“入境体检要带什么”“怎么选课”。本地生没有签证和交护照两步，其他一样。澳大利亚校区的新生流程不一样，看 https://www.monash.edu/students/admin/enrolments/first-time",
+  "url": "https://www.monash.edu.my/student-services/new-to-monash/lets-begin"
+ },
+ {
+  "phrases": [
+   "新生签证怎么申请",
+   "学生签证怎么申请",
+   "签证怎么申请",
+   "eVAL是什么",
+   "eVAL怎么下载",
+   "direct还是non-direct",
+   "EMGS怎么申请",
+   "什么时候申请签证",
+   "签证要提前多久申请"
+  ],
+  "answer": "【马来西亚校区，新生】接受 offer 之后申请学生签证（Student Pass）：\n· 时间：最早在迎新日前 4 个月提交，最晚前 2 个月。审批时间不固定，由马来西亚移民局决定。\n· 以前申请过马来西亚学生签证：选 NON-DIRECT，由学校替你申请，填这个表开始：https://docs.google.com/forms/d/e/1FAIpQLSeoyTsyXNlp8ROumnT5PP_OZoV6nEzBu02bFnrTZi5zCwz7zQ/viewform\n· 没申请过：选 DIRECT，自己在 EMGS 申请：https://visa.educationmalaysia.gov.my/customer/account/login/\n选错类型会导致明显延误或被拒。\n· 批下来后在 EMGS 下载 eVAL（电子签证批准信）：https://visa.educationmalaysia.gov.my/emgs/application/searchForm ，看学校的入境指南（Entry Guidelines 2026）。\n· 国际生最晚迎新周前的周五到马来西亚，没到要推迟到下学期入学。\n有问题找 ISP Helpdesk：https://isphelpdesk.monash.edu.my/",
+  "url": "https://www.monash.edu.my/lets-begin/accept-your-offer/visa-application"
+ },
+ {
+  "phrases": [
+   "入境体检要带什么",
+   "新生体检",
+   "体检要带什么材料",
+   "入境后体检",
+   "交护照要多久",
+   "护照什么时候拿回来",
+   "交了护照能坐飞机吗",
+   "护照被收了怎么出行",
+   "post-arrival medical screening"
+  ],
+  "answer": "【马来西亚校区，新生】到马来西亚后 7 天内要做入境体检（post-arrival medical screening），做完把护照交到学校的 International Student Pass（ISP）办公室，换成正式的学生签证。\n体检带：\n1. 护照原件\n2. 护照信息页和入境章页复印件各 2 份\n3. Health Examination Report：https://www.monash.edu.my/__data/assets/pdf_file/0010/4438513/Health-Examination-Report1.11.pdf\n4. Consent Letter：https://visa.educationmalaysia.gov.my/media/docs/Consent_Letter.pdf\n5. Letter of Undertaking：https://visa.educationmalaysia.gov.my/media/docs/Letter_of_Undertaking.pdf\n体检包括医生检查、验血、验尿和胸片，诊所要在 EMGS 指定名单里，最好选有 X 光的。\n护照交上去后大约 4 到 6 周办好，拿回护照前别订改不了的行程。在马来西亚国内坐飞机值机也要护照。办好后 ISP 会通知你去领。\n到校当天在哪集合、去哪交，可以问“到学校先做什么”。",
+  "url": "https://www.monash.edu.my/lets-begin/prepare-to-arrive/student-pass-endorsement"
+ },
+ {
+  "phrases": [
+   "学校有接机吗",
+   "接机",
+   "机场接机怎么申请",
+   "新生接机",
+   "免费接机",
+   "接机怎么预约"
+  ],
+  "answer": "【马来西亚校区】学校给新国际生提供免费接机，从机场送到你在吉隆坡 / 八打灵再也（KL/PJ）一带的住处。\n· 填这个表：https://docs.google.com/forms/d/e/1FAIpQLSfsfaSAvOusJxOtD7nGVNWCSqvA8BXd7QaOlnApCqYkuDn-vA/viewform\n· 要用 Monash 学生邮箱登录填，不能用个人邮箱。\n· 最晚在登机前 5 天填好。\n· 确认接机后会收到邮件；到达前 1 到 2 天司机（学校代表）会联系你约时间。",
+  "url": "https://www.monash.edu.my/lets-begin/prepare-to-arrive/airport-pick-up"
+ },
+ {
+  "phrases": [
+   "怎么注册Monash账号",
+   "Monash IT账号怎么注册",
+   "IT账号",
+   "Monash ID在哪",
+   "学生账号怎么激活",
+   "Network账号",
+   "机房电脑怎么登录",
+   "network账号初始密码",
+   "MFA怎么设置"
+  ],
+  "answer": "【马来西亚校区】新生有两个账号：\n1. Monash IT 账号（学生邮箱、WES、Moodle 都用它）：国际生签证批准（VAL）后就可以注册。用 offer 信上的 Monash ID 在这里注册：https://account-registration.monash.edu/ ，按页面要求用大写。验证邮件会发到你填的个人邮箱，设好密码后在手机上开 MFA。建议再开自助重置密码：https://ims.monash.edu/ 。激活可能要几个小时，所以尽早做。在中国用安卓手机设置 MFA 可能出问题，看这里：https://www.monash.edu/esolutions/accounts-passwords/mfa-china\n2. Network 账号（机房电脑、打印、个人网盘）：迎新时创建，初始密码在迎新日现场给。拿到后在 https://mumsspr.monash.edu.my 改密码，用户名是 student\\加你的邮箱前缀。\n账号问题找 ITS Service Desk：+603-5514 6200，servicedesk.my@monash.edu",
+  "url": "https://www.monash.edu.my/lets-begin/enrolment/enrolment2"
+ },
+ {
+  "phrases": [
+   "必修模块是什么",
+   "academic integrity模块",
+   "Respect at Monash",
+   "compulsory module",
+   "新生必修模块",
+   "学术诚信模块",
+   "compulsory modules没做"
+  ],
+  "answer": "【马来西亚校区】新生要做两个必修模块：Academic Integrity 和 Respect at Monash，第 3 周结束前完成。\n1. 先在 WES 里提交协议（Enrolment Summary 里的 Compulsory Modules 一项）：https://my.monash.edu/wes\n2. 在这里做模块：https://compulsoryunits.monash.edu/login\n3. 留好完成记录。\n没按时做完会被 encumbrance（限制），影响查成绩、图书馆、续注册、交作业和毕业。\n另外有一个选做的防诈骗模块（Malaysia Student Scam Prevention），学校建议做。",
+  "url": "https://www.monash.edu.my/lets-begin/weeks-1-3/compulsory-unit-modules-academic-integrity-and-respect-at-monash"
  }
 ]
