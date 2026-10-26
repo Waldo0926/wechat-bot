@@ -51,6 +51,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   线上要重新导入 `qa/mamo-topics.json`。
 
 ### Fixed / 修复
+- **Hub lines give way to the answer.** On the live bot 「怎么转专业」 still came to 2020 bytes: the test had given
+  every official link the same Hub page, so it counted one Hub line where the reply gets one per page. A Monash Hub
+  line is now added only while the reply stays within one WeChat message; the answer, its official links and the
+  「人工」 line always go out whole. The test gives each link its own page and checks the answer is not cut. / Hub
+  链接行让位给答案：线上「怎么转专业」还是 2020 字节，原来的测试给每个官网链接同一个 Hub 页面，只算了一行。现在只在不超过一条微信消息时
+  才加 Monash Hub 链接行，答案、官网链接和「人工」那行一定完整发出。测试改成每个链接各一页，并检查答案没被截。
 - **Every reply fits one WeChat message.** A test now counts every taught answer as it can go out at its longest
   (asked with a weak match, with its link and a Monash Hub line under every official link) against the 2000-byte cap.
   The course-transfer answer was 2069 and is shortened. Quote answers leave out their last quotes rather than have
