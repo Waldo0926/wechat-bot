@@ -443,3 +443,14 @@ def test_make_needs_the_switch_a_key_and_an_index(tmp_path, monkeypatch):
     assert isinstance(rag.make(kb, None, force=True), Rag)
     monkeypatch.setattr(config, "LLM_KEY", "")
     assert rag.make(kb, None, force=True) is None
+
+
+def test_quotes_that_would_not_fit_one_wechat_reply_are_left_out_not_cut():
+    # Four quotes of 180 characters, each from its own page, are well over one reply with the links and
+    # the Hub lines under them; WeChat would get the last one cut in the middle of a sentence.
+    long = "这是一句很长的官网原文" * 16 + "。"
+    hits = [hit(i, "hub_guide", url=f"https://www.monash.edu.my/page-{i}", text=long) for i in range(1, 5)]
+    text = rag.render([(i, long) for i in range(1, 5)], hits)
+    assert len(text.encode()) + rag.HUB_LINE_BYTES * text.count("\nhttp") <= config.REPLY_BYTES
+    assert text.count(f"「{long}」") == text.count("\nhttp") >= 1
+    assert "page-1" in text and "page-4" not in text

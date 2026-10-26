@@ -47,6 +47,25 @@ def test_every_link_is_a_source(kb):
             "https://sors.monash.edu.my", "https://monashhub.secureview.tech/")), item["phrases"][0]
 
 
+
+def test_every_answer_fits_one_wechat_reply(monkeypatch):
+    # WeChat cuts a reply at its byte cap, so the last steps of a long answer were lost (the new-student
+    # overview with its two Monash Hub lines came to 2143 bytes). Counted as sent at its longest: asked
+    # with a weak match (「你问的是不是…」), its link, and a Hub line with a long slug under every official link.
+    from wxbot import hub
+    from wxbot.brain import Brain
+
+    monkeypatch.setattr(hub.guides, "link", lambda url: f"{config.HUB_SITE}/guides/{'x' * 52}"
+                        if "monash.edu" in url else None)
+    over = []
+    for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
+        longest = max(item["phrases"], key=len)
+        text = f"你问的是不是「{longest}」？\n{item['answer']}" + (f"\n🔗 {item['url']}" if item.get("url") else "")
+        size = len(Brain._with_hub(text, longest).encode())
+        if size > config.REPLY_BYTES:
+            over.append((item["phrases"][0], size))
+    assert over == []
+
 @pytest.mark.parametrize("question, expected", [
     ("怎么选课", "my.monash.edu/wes"), ("WES怎么提交", "my.monash.edu/wes"), ("怎么退课", "my.monash.edu/wes"),
     ("学费怎么交", "fee-payment-methods"), ("支付宝交学费", "留学缴费"),
@@ -132,3 +151,18 @@ def test_topics_get_their_answer(kb, question, expected):
                                       "2026下半年入学要准备什么"])
 def test_other_questions_are_left_alone(kb, question):
     assert _answer(kb, question) is None
+
+
+def test_the_new_student_overview_fits_one_wechat_reply():
+    # Waldo (2026-10-26): the overview also links the account's own arrival guide. With the link line and the
+    # two Monash Hub lines the bot adds under the official links, it must stay under the reply cap, or WeChat
+    # shows it with the last steps cut off.
+    from wxbot.mp import MAX_REPLY_BYTES
+
+    item = next(i for i in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8"))
+                if i["phrases"][0] == "新生报到流程")
+    assert "https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw" in item["answer"]
+    hub = "\n📘 Monash Hub 中文全文：" + config.HUB_SITE + "/guides/"
+    reply = (item["answer"] + hub + "enrolments-first-time" + f"\n🔗 {item['url']}"
+             + hub + "malaysia-new-to-monash-lets-begin")
+    assert len(reply.encode()) <= MAX_REPLY_BYTES

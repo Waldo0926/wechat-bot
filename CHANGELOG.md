@@ -5,6 +5,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-26
 
+### Changed / 改动
+- **The new-student overview links the 马莫百科 guide.** Under step 5 the overview now points to the account's own
+  guide to arriving, checking in on campus and paying fees, next to the official Let's Begin page. To make room, the
+  inline Let's Begin link (it is already at the end) and a few words are gone: with the two Monash Hub lines the bot
+  adds, the reply was 2143 bytes and the end was cut off in WeChat; it is now about 1990. Import with `--replace`. /
+  新生总览加上马莫百科的新生入境报到指南：第 5 步下面附推文链接，和官网 Let's Begin 一起给。原来加上机器人自动附的两行 Monash Hub
+  链接，整条回复 2143 字节，超过微信上限，结尾会被截掉；去掉正文里重复的官网链接、精简几处措辞后约 1990 字节。线上用
+  `import-qa --replace` 换答案。
+
 ### Added / 新增
 - **New-student flow for Monash Malaysia.** Six taught Q&A pairs from the official Let's Begin pages: the whole
   order for an international student (accept the offer, student pass, eVAL and IT account, arriving, medical screening
@@ -42,6 +51,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   线上要重新导入 `qa/mamo-topics.json`。
 
 ### Fixed / 修复
+- **Every reply fits one WeChat message.** A test now counts every taught answer as it can go out at its longest
+  (asked with a weak match, with its link and a Monash Hub line under every official link) against the 2000-byte cap.
+  The course-transfer answer was 2069 and is shortened. Quote answers leave out their last quotes rather than have
+  WeChat cut one mid-sentence, and a weak match leaves out the related articles when both do not fit. / 每条回复都不超过
+  微信一条消息：新测试把每条问答按最长的发法（「你问的是不是…」、附链接、每个官网链接下都加 Monash Hub 一行）算字节，上限 2000。
+  转专业那条原来 2069 字节，已精简。摘原文的回答放不下时去掉最后几句，不让微信从句子中间截断；弱匹配放不下时不附相关文章。
 - **The index keeps up with the Hub's translations.** A Hub page was fetched again only when its English changed, but
   the Hub translates a page after its English, so 896 of 2712 indexed pages held much less Chinese than the Hub now has
   (the printing page: 280 characters). A page is now fetched again when its translation changes (the Hub's

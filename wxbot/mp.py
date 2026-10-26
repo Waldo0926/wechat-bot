@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 
 PREFIX = "mp:"
 REPLY_BUDGET_S = 4.0          # WeChat gives up (and retries) after 5s
-MAX_REPLY_BYTES = 2000        # text replies are capped at 2048 bytes
+MAX_REPLY_BYTES = config.REPLY_BYTES   # text replies are capped at 2048 bytes
 
 
 def signature_ok(token: str, signature: str, timestamp: str, nonce: str) -> bool:

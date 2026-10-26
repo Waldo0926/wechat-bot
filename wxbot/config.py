@@ -10,6 +10,8 @@ DB_FILE = DATA / "kb.sqlite"
 
 HUB_API = os.environ.get("WXBOT_HUB_API", "http://127.0.0.1:8100/api/v1")
 HUB_SITE = "https://monashhub.secureview.tech"
+# One WeChat text reply: the API takes 2048 bytes; the rest is room for the XML around it.
+REPLY_BYTES = 2000
 # Handbook year to ask Monash Hub for. Empty: the Hub's own default (CURRENT_ACADEMIC_YEAR, which moves to
 # next year in October). Set it to this year while students still sit this year's units (issue #6); a year
 # typed in the question ("FIT2102 2026") always wins.

@@ -325,10 +325,13 @@ class Brain:
         arts = [m for m in arts if m.score >= 0.8 * arts[0].score]
         if top and top.score >= config.QA_WEAK:
             self.kb.hit(top.id)
-            reply = self._fmt_qa(top, unsure=True)
+            reply = self._with_hub(self._fmt_qa(top, unsure=True), question)
             if arts:
-                reply += "\n\n" + self._fmt_articles(arts)
-            return self._with_hub(reply, question), "qa", f"qa#{top.id} {top.score:.2f} (weak)", "guess"
+                # Not when the two are more than one WeChat reply: it would cut the answer, not the articles.
+                both = self._with_hub(self._fmt_qa(top, unsure=True) + "\n\n" + self._fmt_articles(arts), question)
+                if len(both.encode()) <= config.REPLY_BYTES:
+                    reply = both
+            return reply, "qa", f"qa#{top.id} {top.score:.2f} (weak)", "guess"
 
         parts, route = [], []
         # A clearly matching 马莫百科 article is usually closer than Monash Hub's nearest FAQ,
