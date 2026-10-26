@@ -3,6 +3,19 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-26
+
+### Added / 新增
+- **Key dates from Monash Hub.** A question asking when something happens ("WES什么时候开放", "allocate什么时候截止",
+  "考试周什么时候", "马莫重要日期") gets the upcoming dates from Monash Hub's `/key-dates`, which reads them from the
+  official date pages (Allocate+, WES re-enrolment, census, final assessments, public holidays) on every refresh. Only
+  the kinds the question asks about are listed, at most six, with the official pages they came from and a link to the
+  Hub's /dates. The campus is Malaysia unless the question names Australia. A taught Q&A still answers first, and a
+  question with a unit code is left to the Handbook. / 问日期直接给官网日期：问「WES什么时候开放」「allocate什么时候截止」
+  「考试周什么时候」「马莫重要日期」这类问题，机器人从 Monash Hub 的 `/key-dates` 取接下来的日期。这些日期是 Hub 每次刷新时从官网日期页面
+  （Allocate+、WES 续注册、census、期末考核、公共假期）读出来的。只列问到的那一类，最多六条，附官网原文链接和 Hub 的 /dates。默认马来西亚校区，
+  问题里写了澳洲才给澳洲。作者教过的问答仍然优先，带课程代码的问题照旧交给 Handbook。
+
 ## 2026-10-25
 
 ### Changed / 修改

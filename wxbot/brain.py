@@ -308,6 +308,12 @@ class Brain:
             self.kb.hit(top.id)
             return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
 
+        # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
+        # pages, before the FAQ search, which would answer with a page to read instead of the date.
+        dates = await hub.key_dates(self.http, question)
+        if isinstance(dates, hub.HubAnswer):
+            return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
+
         h = await hub.ask(self.http, question)
         hub_down = isinstance(h, hub.HubError)
         if hub_down:

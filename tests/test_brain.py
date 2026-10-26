@@ -15,6 +15,7 @@ def b(tmp_path, monkeypatch):
     async def no_hub(http, q):
         return None
     monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(hub, "key_dates", no_hub)
     return Brain(KB(tmp_path / "kb.sqlite"), http=None, admins={ADMIN})
 
 
@@ -311,3 +312,12 @@ def test_an_old_database_gets_the_new_columns_and_is_not_sent_again(tmp_path):
     row = kb.open_pending()[0]
     assert (row["parts"], row["noted"]) == (1, 1)
     assert kb.due_pending(0) == []
+
+
+def test_a_when_question_gets_the_hub_key_dates(b, monkeypatch):
+    async def dates(http, q):
+        return hub.HubAnswer("strong", "马来西亚校区接下来的日期：\n· 11月9日 17:00 Allocate+ 调整课表截止（十月入学）\n"
+                             f"📅 全部日期：{config.HUB_SITE}/dates", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    reply = say(b, USER, "allocate什么时候截止")[0].text
+    assert "11月9日 17:00" in reply and "/dates" in reply
