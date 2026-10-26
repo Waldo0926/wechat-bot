@@ -101,6 +101,7 @@ STOPWORDS = set(
 _CJK = re.compile(r"[一-鿿]+")
 _WORD = re.compile(r"[a-z0-9]+|[一-鿿]+")
 _UNIT = re.compile(r"\b([a-z]{3}\d{4})\b")
+_LEVEL = re.compile(r"\blevel\s*([1-9])(?!\d)")
 # Multi-character stopwords cut a CJK run before bigrams are taken, so 怎么申请 does not leave 么申
 # behind: that bigram made "怎么申请宿舍" look like "怎么申请交换".
 _STOP_RUN = re.compile("|".join(sorted((w for w in STOPWORDS if len(w) > 1 and _CJK.fullmatch(w)),
@@ -111,7 +112,8 @@ def split_tokens(text: str) -> tuple[set[str], set[str]]:
     """(words, bigrams). Words come from jieba; bigrams are CJK character pairs, which catch
     phrasings jieba cuts differently (延期交 / 延期提交) but also produce junk across word
     boundaries (去意 in 想去意大利), so the index only counts a query bigram it has seen."""
-    text = text.lower()
+    # "level 2" is one word: a lone digit is dropped below, and "level 1 的课最多几门" got the level 2 answer.
+    text = _LEVEL.sub(r"level\1", text.lower())
     words: set[str] = set()
     for w in jieba.lcut_for_search(text):
         w = w.strip()
