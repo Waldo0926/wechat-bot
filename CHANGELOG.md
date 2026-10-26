@@ -50,6 +50,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   页面 #first-time-login 的链接，并保留 Waldo 写的一楼墙上二维码说明。新增 11 个问法（图书馆打印机怎么用、打印多少钱、手机怎么打印等）。
   线上要重新导入 `qa/mamo-topics.json`。
 
+### Added / 新增
+- **Waldo's answers to four missed questions.** A driving school (马莫百科 recommends none), how many level 2 units
+  (no cap), breakfast (stalls on campus), and the group: once a group has 200 members its QR code stops working, so
+  add MonashGuide and be invited. The group pair was taught on the live bot only; it is now in the file with its real
+  questions as phrasings. GWP is left to Waldo. "level 2" is read as one word, so 「level 1 的课最多几门」 no longer looks
+  like the level 2 question. Import with `import-qa --replace` (every other pair in the file matches the live bot). /
+  按 Waldo 的回答教了四个答不上的问题：驾校（马莫百科没有推荐）、level 2 能修几门（没有上限）、早餐（学校里有档口）、进群（群满 200 人后
+  扫码进不了，加 MonashGuide 邀请进群）。进群原来只在线上教过，现在写进文件，并把同学真实问过的说法加成问法。GWP 仍转给 Waldo。
+  「level 2」当成一个词，问 level 1 不会再像在问 level 2。用 `import-qa --replace` 导入（文件里其他问答和线上一致）。
+
 ### Fixed / 修复
 - **Hub lines give way to the answer.** On the live bot 「怎么转专业」 still came to 2020 bytes: the test had given
   every official link the same Hub page, so it counted one Hub line where the reply gets one per page. A Monash Hub

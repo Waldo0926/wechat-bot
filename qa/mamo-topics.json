@@ -601,7 +601,9 @@
    "自己电脑怎么打印",
    "打印怎么取",
    "uniflow",
-   "打印额度"
+   "打印额度",
+   "打印二维码在哪",
+   "打印的二维码在哪"
   ],
   "answer": "【马来西亚校区】打印、复印、扫描都在 Canon 多功能打印机上，按 ITS 官网打印页和里面的 PDF 指引：\n1. 先充值：打开 https://printcredittopup.monash.edu.my/ 输入 Login ID，选 RM5/10/20/50/100，点 Top Up Now，同意条款后用银行卡、网银或 Touch 'n Go、Boost、GrabPay 付款，不收手续费。\n2. 第一次用要注册学生卡：在打印机读卡器上刷学生卡，输入 Network 账号的用户名和密码，点 Login。以后刷卡就能登录；没带卡也可以用 Network 账号密码登录。注册不了找 ITS。\n3. 发打印：学校电脑 File > Print，选 \\\\mum-its-prnstd\\SecurePrint_Student；自己的电脑在校园网内用学校邮箱登录 https://mumstudent.sg.uniflowonline.com/ ，在 Start printing 里拖入文件（网页打印只能单面）；手机用 uniFLOW Online Print & Scan 应用。\n4. 取件：到打印机刷卡，点 Secure Print，选文件，点 Print + Delete，再按 Start。\n5. 价格：黑白 A4/A3 每面 RM0.08，彩色每面 RM1.10，双面按两面收。选错彩色、单双面、份数打出来的不退款。\n6. 打印机在图书馆 1 楼和 3 楼，需要帮忙找 1 楼服务台的图书馆工作人员。\n每一步的图文指引（含复印、扫描）：https://monashhub.secureview.tech/guides/malaysia-our-services-printing-services#first-time-login\n补充：图书馆一楼墙上有二维码和使用指引，登录电脑的账号密码墙上也有说明。\n🔗 https://www.monash.edu.my/its/our-services/students/printing-services"
  },
@@ -1072,5 +1074,62 @@
   ],
   "answer": "【马来西亚校区】新生要做两个必修模块：Academic Integrity 和 Respect at Monash，第 3 周结束前完成。\n1. 先在 WES 里提交协议（Enrolment Summary 里的 Compulsory Modules 一项）：https://my.monash.edu/wes\n2. 在这里做模块：https://compulsoryunits.monash.edu/login\n3. 留好完成记录。\n没按时做完会被 encumbrance（限制），影响查成绩、图书馆、续注册、交作业和毕业。\n另外有一个选做的防诈骗模块（Malaysia Student Scam Prevention），学校建议做。",
   "url": "https://www.monash.edu.my/lets-begin/weeks-1-3/compulsory-unit-modules-academic-integrity-and-respect-at-monash"
+ },
+ {
+  "phrases": [
+   "进群",
+   "怎么进群",
+   "加群",
+   "有互助群吗",
+   "互助群",
+   "群二维码过期了",
+   "扫码进不了群",
+   "群二维码进不去",
+   "群满了进不去",
+   "新生群怎么进",
+   "学长有群吗",
+   "有互助群的新二维码吗",
+   "旧的群二维码过期了",
+   "添加好友过于频繁加不上",
+   "加不上MonashGuide怎么办"
+  ],
+  "answer": "加微信 MonashGuide（备注\"进群\"），通过后拉你进群～群满 200 人后就不能扫码进群了，所以旧二维码进不去的话，加 MonashGuide 微信号，由我们邀请你进群。"
+ },
+ {
+  "phrases": [
+   "马莫附近有驾校吗",
+   "驾校",
+   "学驾照",
+   "考驾照",
+   "在马来西亚考驾照",
+   "驾照怎么考",
+   "推荐驾校",
+   "马莫附近有驾校可以学驾照吗"
+  ],
+  "answer": "马莫百科没有推荐的驾校，学驾照、考驾照的事请自行查询资料。"
+ },
+ {
+  "phrases": [
+   "level 2的课最多能修几门",
+   "level 2上限",
+   "level 2课程有上限吗",
+   "level 2最多拿多少个",
+   "二年级的课最多选几门",
+   "可以修多少门level 2",
+   "level 2的课最多能拿多少个",
+   "level 2的课能选几门"
+  ],
+  "answer": "【马来西亚校区】Level 2 的课没有数量上限，具体选哪些按你专业的 course map 来。"
+ },
+ {
+  "phrases": [
+   "学校附近有早餐吗",
+   "早餐",
+   "早餐在哪吃",
+   "学校有早餐卖吗",
+   "早上去哪吃早饭",
+   "早饭"
+  ],
+  "answer": "学校里有一些档口卖早餐；学校附近的早餐可以自行查找。"
  }
 ]

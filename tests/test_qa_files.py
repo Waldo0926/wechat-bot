@@ -142,6 +142,11 @@ def test_every_answer_fits_one_wechat_reply(monkeypatch):
     ("Monash IT账号怎么注册", "account-registration"), ("Monash ID在哪", "offer 信"),
     ("network账号初始密码", "mumsspr"), ("机房电脑怎么登录", "mumsspr"),
     ("academic integrity模块", "compulsoryunits"), ("必修模块没做会怎样", "encumbrance"),
+    # Waldo's answers to questions the bot missed (2026-10-26).
+    ("马莫附近有驾校可以学驾照吗？学驾照需要贴签之后才可以去报名吗？", "自行查询资料"),
+    ("马莫level 2 的课最多能拿多少个", "没有数量上限"), ("学校附近到底有没有早餐吃", "档口"),
+    ("学长有互助群的新二维码吗😭旧的过期了", "满 200 人"), ("添加好友过于频繁，加不上了，还有别的办法进群吗", "MonashGuide"),
+    ("进群", "MonashGuide"),
     # Printing, step by step from ITS's printing page and its PDF guides (2026-10-26).
     ("图书馆打印机怎么用", "Secure Print"), ("打印机怎么登录", "Network 账号"), ("第一次打印", "注册学生卡"),
     ("打印怎么充值", "printcredittopup.monash.edu.my"), ("打印多少钱", "RM0.08"), ("彩色打印多少钱", "RM1.10"),
@@ -152,7 +157,9 @@ def test_topics_get_their_answer(kb, question, expected):
     assert expected in (_answer(kb, question) or ""), question
 
 
-@pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生",
+@pytest.mark.parametrize("question", ["食堂哪家好吃", "图书馆几点关门", "租房", "我是学生", "GWP是什么",
+                                      # "level 2" is one word, so level 1 does not get the level 2 answer.
+                                      "level 1 的课最多几门",
                                       "FIT2004考试难吗", "怎么申请奖学金", "银行卡丢了怎么办",
                                       # 期末考试 decides these scores, so no single answer is sure.
                                       "期末考试考什么",
