@@ -189,3 +189,12 @@ def test_a_question_about_one_level_or_unit_is_not_offered_another(kb, question)
     # Live (2026-10-26): 「level 1 的课最多几门」 got 「你问的是不是 level 2…没有数量上限」, which reads as true for level 1.
     for m in kb.match_qa(question):
         assert not re.search(r"level\s*2|MPU3\d{3}", m.phrase, re.I), (question, m.phrase, m.score)
+
+
+def test_a_pair_about_level_2_is_not_offered_for_level_1_by_a_phrasing_without_the_level(kb):
+    # Live (2026-10-26, after #80): qa#66 also has 「二年级的课最多选几门」, which names no level, and
+    # 「level 1 的课最多几门」 got it as 「你问的是不是…」 at 0.42.
+    level2 = next(m.id for m in kb.match_qa("level 2的课最多能修几门"))
+    assert kb.add_phrase(level2, "二年级的课最多选几门")
+    assert level2 in {m.id for m in kb.match_qa("二年级的课最多选几门")}
+    assert level2 not in {m.id for m in kb.match_qa("level 1 的课最多几门")}
