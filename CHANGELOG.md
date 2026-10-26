@@ -61,6 +61,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   「level 2」当成一个词，问 level 1 不会再像在问 level 2。用 `import-qa --replace` 导入（文件里其他问答和线上一致）。
 
 ### Fixed / 修复
+- **A question about level 1 no longer gets the level 2 answer as a guess.** 「level 1 的课最多几门」 got 「你问的是不是
+  level 2…」 with "no cap", which a student could take as the rule for level 1. A taught phrasing that names a level or
+  a unit code (level 2, MPU3143) is now skipped for a question that names a different one. No import needed. /
+  问 level 1 不再被猜成 level 2：之前「level 1 的课最多几门」会回「你问的是不是 level 2…没有数量上限」，容易被当成 level 1 的规定。
+  问法里写了 level 或课程代码，和问题里写的不一样时就不拿来匹配。只要部署代码，不用导入问答。
 - **Hub lines give way to the answer.** On the live bot 「怎么转专业」 still came to 2020 bytes: the test had given
   every official link the same Hub page, so it counted one Hub line where the reply gets one per page. A Monash Hub
   line is now added only while the reply stays within one WeChat message; the answer, its official links and the

@@ -182,3 +182,10 @@ def test_the_new_student_overview_fits_one_wechat_reply():
     reply = (item["answer"] + hub + "enrolments-first-time" + f"\n🔗 {item['url']}"
              + hub + "malaysia-new-to-monash-lets-begin")
     assert len(reply.encode()) <= MAX_REPLY_BYTES
+
+
+@pytest.mark.parametrize("question", ["level 1 的课最多几门", "level 3的课有上限吗", "MPU3999是什么"])
+def test_a_question_about_one_level_or_unit_is_not_offered_another(kb, question):
+    # Live (2026-10-26): 「level 1 的课最多几门」 got 「你问的是不是 level 2…没有数量上限」, which reads as true for level 1.
+    for m in kb.match_qa(question):
+        assert not re.search(r"level\s*2|MPU3\d{3}", m.phrase, re.I), (question, m.phrase, m.score)

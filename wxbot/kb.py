@@ -102,6 +102,19 @@ _CJK = re.compile(r"[一-鿿]+")
 _WORD = re.compile(r"[a-z0-9]+|[一-鿿]+")
 _UNIT = re.compile(r"\b([a-z]{3}\d{4})\b")
 _LEVEL = re.compile(r"\blevel\s*([1-9])(?!\d)")
+# Words that name one thing among many like it: a phrasing about level 2 or FIT2102 says nothing about
+# level 1 or FIT2004, however much of the rest of the question it shares.
+_PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))
+
+
+def _clash(q: set[str], toks: set[str]) -> bool:
+    """True when the question and the phrasing each name a level (or unit code) and not the same one."""
+    for pin in _PINS:
+        a = {t for t in q if pin.fullmatch(t)}
+        b = {t for t in toks if pin.fullmatch(t)}
+        if a and b and not a & b:
+            return True
+    return False
 # Multi-character stopwords cut a CJK run before bigrams are taken, so 怎么申请 does not leave 么申
 # behind: that bigram made "怎么申请宿舍" look like "怎么申请交换".
 _STOP_RUN = re.compile("|".join(sorted((w for w in STOPWORDS if len(w) > 1 and _CJK.fullmatch(w)),
@@ -232,7 +245,7 @@ class _Index:
         best: dict[int, tuple[float, str]] = {}
         for doc_id, phrase, toks in self.docs:
             common = q & toks
-            if not common:
+            if not common or symmetric and _clash(q, toks):
                 continue
             hit = sum(qw[t] for t in common)
             qc = hit / qsum
