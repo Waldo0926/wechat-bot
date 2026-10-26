@@ -108,7 +108,7 @@ _PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))
 
 
 def _clash(q: set[str], toks: set[str]) -> bool:
-    """True when the question and the phrasing each name a level (or unit code) and not the same one."""
+    """True when the question and the pair each name a level (or unit code) and not the same one."""
     for pin in _PINS:
         a = {t for t in q if pin.fullmatch(t)}
         b = {t for t in toks if pin.fullmatch(t)}
@@ -227,6 +227,10 @@ class _Index:
                 df[t] = df.get(t, 0) + 1
         self.df = df
         self.n = n
+        # Per pair, not per phrasing: 「二年级的课最多选几门」 names no level, but its pair answers for level 2.
+        self.pins: dict[int, set[str]] = {}
+        for doc_id, _, toks in docs:
+            self.pins.setdefault(doc_id, set()).update(t for t in toks if any(p.fullmatch(t) for p in _PINS))
         self.unseen = math.log(n + 2) + 1.0
 
     def idf(self, t: str) -> float:
@@ -245,7 +249,7 @@ class _Index:
         best: dict[int, tuple[float, str]] = {}
         for doc_id, phrase, toks in self.docs:
             common = q & toks
-            if not common or symmetric and _clash(q, toks):
+            if not common or symmetric and _clash(q, self.pins[doc_id]):
                 continue
             hit = sum(qw[t] for t in common)
             qc = hit / qsum
