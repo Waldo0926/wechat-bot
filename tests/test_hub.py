@@ -586,6 +586,11 @@ def test_official_links_get_their_hub_page(monkeypatch):
     already = "🔗 https://www.monash.edu/exams\n📘 中文全文：https://monashhub.secureview.tech/guides/exams"
     assert hub.with_guides(already) == already
 
+    # The printing answer links a part of its Hub page; that is the page, so no second line for it.
+    part = ("每一步的图文指引：https://monashhub.secureview.tech/guides/exams#first-time-login\n"
+            "🔗 https://www.monash.edu/exams")
+    assert hub.with_guides(part) == part
+
 
 def test_guide_index_reads_every_page(monkeypatch):
     pages = [{"slug": f"p{i}", "url": f"https://www.monash.edu/p{i}"} for i in range(3)]

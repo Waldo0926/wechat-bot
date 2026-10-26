@@ -29,6 +29,28 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   （Allocate+、WES 续注册、census、期末考核、公共假期）读出来的。只列问到的那一类，最多六条，附官网原文链接和 Hub 的 /dates。默认马来西亚校区，
   问题里写了澳洲才给澳洲。作者教过的问答仍然优先，带课程代码的问题照旧交给 Handbook。
 
+### Changed / 修改
+- **Printing, step by step.** The printing Q&A had one sentence (go to library Level 1), and because a taught answer
+  drops the quotes from guides, the ITS printing page never reached the reply. It now follows that page and its PDF
+  guides in order: top up, register the student card the first time, send a job (school PC, own computer through
+  uniFLOW web print, phone app), release it with Secure Print, prices in RM, where the printers are. It links the Hub
+  page at #first-time-login and keeps Waldo's note about the QR code on the Level 1 wall. Eleven more phrasings
+  (图书馆打印机怎么用, 打印多少钱, 手机怎么打印 and so on). Import `qa/mamo-topics.json` again. / 打印回答改成分步骤：原来只有一句
+  「图书馆一楼」，有教过的问答时程序会去掉官网摘句，所以 ITS 打印页一直没进回答。现在按 ITS 打印页和里面的 PDF 指引依次写：充值、
+  第一次注册学生卡、发打印（学校电脑、自己电脑用 uniFLOW 网页打印、手机应用）、Secure Print 取件、价格（RM）、打印机位置，附 Hub
+  页面 #first-time-login 的链接，并保留 Waldo 写的一楼墙上二维码说明。新增 11 个问法（图书馆打印机怎么用、打印多少钱、手机怎么打印等）。
+  线上要重新导入 `qa/mamo-topics.json`。
+
+### Fixed / 修复
+- **The index keeps up with the Hub's translations.** A Hub page was fetched again only when its English changed, but
+  the Hub translates a page after its English, so 896 of 2712 indexed pages held much less Chinese than the Hub now has
+  (the printing page: 280 characters). A page is now fetched again when its translation changes (the Hub's
+  `translation.updated`, once the Hub sends it) and in any case once a week. Run `index --full` once after deploying. /
+  索引跟上 Hub 的新译文：原来 Hub 页面只有英文变了才重取，但 Hub 是先有英文、后补中文，所以 2712 页里有 896 页的中文比 Hub 现在少很多
+  （打印页只有 280 字）。现在译文更新（Hub 发出 `translation.updated` 之后）就重取，另外每周全部重取一次。部署后跑一次 `index --full`。
+- **One Hub line per page.** A reply that links a part of a Hub page (`#first-time-login`) no longer gets a second
+  「Monash Hub 中文全文」 line for the same page. / 回答里已经有 Hub 页面某一节的链接时，不再为同一页另加一行「Monash Hub 中文全文」。
+
 ## 2026-10-25
 
 ### Changed / 修改
