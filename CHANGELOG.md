@@ -51,6 +51,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   线上要重新导入 `qa/mamo-topics.json`。
 
 ### Fixed / 修复
+- **Every reply fits one WeChat message.** A test now counts every taught answer as it can go out at its longest
+  (asked with a weak match, with its link and a Monash Hub line under every official link) against the 2000-byte cap.
+  The course-transfer answer was 2069 and is shortened. Quote answers leave out their last quotes rather than have
+  WeChat cut one mid-sentence, and a weak match leaves out the related articles when both do not fit. / 每条回复都不超过
+  微信一条消息：新测试把每条问答按最长的发法（「你问的是不是…」、附链接、每个官网链接下都加 Monash Hub 一行）算字节，上限 2000。
+  转专业那条原来 2069 字节，已精简。摘原文的回答放不下时去掉最后几句，不让微信从句子中间截断；弱匹配放不下时不附相关文章。
 - **The index keeps up with the Hub's translations.** A Hub page was fetched again only when its English changed, but
   the Hub translates a page after its English, so 896 of 2712 indexed pages held much less Chinese than the Hub now has
   (the printing page: 280 characters). A page is now fetched again when its translation changes (the Hub's
