@@ -124,6 +124,7 @@ import asyncio
 import time
 
 import aiohttp
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
@@ -604,3 +605,69 @@ def test_missing_i18n_files_are_reported_once(tmp_path, caplog):
         assert cached.get().t("answer.col.type") is None
         cached.get()
     assert sum("i18n files unavailable" in r.getMessage() for r in caplog.records) == 1
+
+
+KEY_DATES = {
+    "campus": "malaysia", "today": "2026-10-26",
+    "items": [
+        {"date": "2026-10-12", "end": "2026-11-27", "kind": "reenrol", "period": None, "name": None,
+         "time": None, "source": "malaysia-re-enrol"},
+        {"date": "2026-11-09", "end": None, "kind": "allocate_adjust_close", "period": "OCT-MY-01", "name": None,
+         "time": "17:00", "source": "allocate-dates"},
+        {"date": "2026-12-25", "end": None, "kind": "holiday", "period": None, "name": "Christmas Day",
+         "time": None, "source": "malaysia-principal-dates"},
+        {"date": "2027-01-19", "end": None, "kind": "allocate_pref_close", "period": "S1-01", "name": None,
+         "time": "10:00", "source": "allocate-dates"},
+    ],
+    "sources": {
+        "allocate-dates": {"title": "Allocate+ dates",
+                           "url": "https://www.monash.edu/students/admin/timetables/allocate/dates"},
+        "malaysia-re-enrol": {"title": "Re-enrolment",
+                              "url": "https://www.monash.edu.my/student-services/student-admin/enrol-and-re-enrol/re-enrol"},
+        "malaysia-principal-dates": {"title": "Principal dates", "url": "https://www.monash.edu.my/x"},
+    },
+}
+
+
+@pytest.mark.parametrize("question,kinds", [
+    ("allocate什么时候截止", "allocate_adjust_close"),
+    ("WES什么时候开放", "reenrol"),
+    ("马莫的重要日期", "holiday"),
+    ("选课时间冲突怎么办", None),
+    ("WES怎么选课", None),
+    ("FIT2004 什么时候考试", "exams"),
+])
+def test_which_questions_are_about_dates(question, kinds):
+    got = hub.date_kinds(question)
+    assert (got is None) if kinds is None else (kinds in got)
+
+
+def test_key_dates_are_listed_with_their_official_pages():
+    got = hub.format_key_dates(KEY_DATES, hub.date_kinds("allocate什么时候截止"))
+    assert got.strength == "strong"
+    lines = got.text.splitlines()
+    assert lines[0] == "马来西亚校区接下来的日期："
+    assert "· 11月9日 17:00 Allocate+ 调整课表截止（十月入学）" in lines
+    assert "· 2027年1月19日 10:00 Allocate+ 填时间偏好截止（第一学期）" in lines
+    # Only the pages the listed dates came from, and nothing about re-enrolment or holidays.
+    assert "🔗 https://www.monash.edu/students/admin/timetables/allocate/dates" in lines
+    assert "re-enrol" not in got.text and "Christmas" not in got.text
+
+
+def test_a_window_already_open_says_so():
+    got = hub.format_key_dates(KEY_DATES, hub.date_kinds("WES什么时候开放"))
+    assert "· 10月12日–11月27日 WES 续注册（选下一学年的课）（进行中）" in got.text.splitlines()
+
+
+def test_key_dates_ask_for_australia_only_when_named(monkeypatch):
+    asked = []
+
+    async def fake_call(session, method, path, budget, params=None):
+        asked.append(params["campus"])
+        return 200, KEY_DATES
+    monkeypatch.setattr(hub, "_call", fake_call)
+    asyncio.run(hub.key_dates(None, "allocate什么时候截止"))
+    asyncio.run(hub.key_dates(None, "澳洲 allocate 什么时候截止"))
+    assert asked == ["malaysia", "australia"]
+    # A unit code is the Handbook's question, not the calendar's.
+    assert asyncio.run(hub.key_dates(None, "FIT2004 什么时候考试")) is None

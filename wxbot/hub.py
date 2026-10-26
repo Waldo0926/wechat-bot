@@ -998,3 +998,110 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget, y
         hint = years_hint(code, answer_year or (unit or {}).get("academic_year"), (unit or {}).get("available_years"))
         notice = "\n".join(x for x in [notice, *extra, hint] if x) or None
     return format_answer(data, notice=notice)
+
+
+# -- key dates (/key-dates) ------------------------------------------------------------------------------
+# Monash Hub reads these from the official date pages (census, final assessments, Allocate+, WES,
+# re-enrolment, public holidays) on every refresh, so a date changed on monash.edu reaches the bot without
+# a code change here. Only the wording is ours, the same as the Hub's own card (frontend/utils/keyDates.ts).
+
+# A question about when something happens: one of these and one of DATE_TOPICS.
+DATE_WHEN = ("什么时候", "啥时候", "几号", "几月", "哪天", "日期", "什么时间", "选课时间", "排课时间",
+             "考试时间", "截止", "开始", "开放", "关闭", "结束", "deadline", "when", "date")
+# "选课时间冲突" is about a clash, not a date.
+DATE_NOT = ("冲突", "撞课", "撞了", "clash")
+# Topic words -> the kinds of key date they ask about. "重要日期" and "校历" ask about all of them.
+DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("allocate", "排课", "调课", "课表", "选时间", "抢课"),
+     ("allocate_pref_open", "allocate_pref_close", "allocate_adjust_open", "allocate_adjust_close")),
+    (("wes", "选课", "续注册", "注册课", "re-enrol", "reenrol"),
+     ("wes_open", "reenrol", "reenrol_late", "allocate_pref_open", "allocate_pref_close")),
+    (("census", "退课"), ("census", "withdraw", "teaching_end")),
+    (("复习周", "swot", "考试", "出成绩", "公布成绩", "成绩什么时候"),
+     ("swot_vac", "exams", "results")),
+    (("放假", "假期", "公共假", "休息日", "public holiday"), ("holiday",)),
+)
+DATE_ALL = ("重要日期", "校历", "学校日历", "key dates", "academic calendar")
+AUSTRALIA_WORDS = ("澳洲", "澳大利亚", "澳莫", "australia", "clayton", "caulfield")
+
+KEY_DATE_ZH = {
+    "census": "Census date（学籍统计日）",
+    "withdraw": "退课最后一天，之后记 Withdrawn Fail",
+    "teaching_end": "教学结束，最后退课日",
+    "swot_vac": "复习周 Swot vac",
+    "exams": "期末考核",
+    "results": "公布成绩",
+    "holiday": "学校休息",
+    "allocate_pref_open": "Allocate+ 开始填上课时间偏好",
+    "allocate_pref_close": "Allocate+ 填时间偏好截止",
+    "allocate_adjust_open": "Allocate+ 开放调整课表",
+    "allocate_adjust_close": "Allocate+ 调整课表截止",
+    "wes_open": "WES 开放选课（新生首次选课）",
+    "reenrol": "WES 续注册（选下一学年的课）",
+    "reenrol_late": "WES 逾期续注册（要交逾期费）",
+}
+PERIOD_ZH = {"S1-01": "第一学期", "S2-01": "第二学期", "OCT-MY-01": "十月入学"}
+KEY_DATES_SHOWN = 6
+
+
+def date_kinds(question: str) -> tuple[str, ...] | None:
+    """The kinds of key date the question asks about; None when it is not asking when something is."""
+    low = (question or "").lower()
+    if any(w in low for w in DATE_ALL):
+        return tuple(KEY_DATE_ZH)
+    if not any(w in low for w in DATE_WHEN) or any(w in low for w in DATE_NOT):
+        return None
+    kinds: list[str] = []
+    for words, topic in DATE_TOPICS:
+        if any(w in low for w in words):
+            kinds += [k for k in topic if k not in kinds]
+    return tuple(kinds) or None
+
+
+def _md(iso: str, this_year: int) -> str:
+    y, m, d = (int(x) for x in iso.split("-"))
+    return f"{y}年{m}月{d}日" if y != this_year else f"{m}月{d}日"
+
+
+def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...]) -> HubAnswer | None:
+    items = [i for i in data.get("items") or [] if i.get("kind") in kinds and i.get("kind") in KEY_DATE_ZH]
+    if not items:
+        return None
+    campus = "澳洲" if data.get("campus") == "australia" else "马来西亚"
+    today = data.get("today") or items[0]["date"]
+    this_year = int(today[:4])
+    lines = [f"{campus}校区接下来的日期："]
+    for i in items[:KEY_DATES_SHOWN]:
+        when = _md(i["date"], this_year)
+        if i.get("end"):
+            when += "–" + _md(i["end"], this_year)
+        if i.get("time"):
+            when += " " + i["time"]
+        what = i.get("name") if i["kind"] == "holiday" and i.get("name") else KEY_DATE_ZH[i["kind"]]
+        period = PERIOD_ZH.get(i.get("period") or "", i.get("period") or "")
+        note = "（进行中）" if i["date"] <= today else ""
+        lines.append(f"· {when} {what}" + (f"（{period}）" if period else "") + note)
+    used = {i["source"] for i in items[:KEY_DATES_SHOWN]}
+    sources = [s for slug, s in (data.get("sources") or {}).items() if slug in used and s.get("url")]
+    if sources:
+        lines.append("官网原文：")
+        lines += [f"🔗 {s['url']}" for s in sources]
+    lines.append(f"📅 全部日期：{config.HUB_SITE}/dates")
+    lines.append("日期由 Monash Hub 从官网读取，以官网为准。")
+    return HubAnswer("strong", "\n".join(lines), "key_dates")
+
+
+async def key_dates(session: aiohttp.ClientSession, question: str, budget_s: float = 2.0
+                    ) -> HubAnswer | HubError | None:
+    """The upcoming official dates the question asks about, or None when it is not a when-question or the
+    Hub has none of that kind. The campus is Australia only when the question names it."""
+    kinds = date_kinds(question)
+    if not kinds or _UNIT_IN_TEXT.search(question or ""):
+        return None
+    low = question.lower()
+    campus = "australia" if any(w in low for w in AUSTRALIA_WORDS) else (config.HUB_CAMPUS or "malaysia")
+    status, data = await _call(session, "GET", "/key-dates", budget_s,
+                               params={"campus": campus, "limit": 40, "locale": "zh"})
+    if not data:
+        return HubError(f"/key-dates {status}") if _down(status) else None
+    return format_key_dates(data, kinds)
