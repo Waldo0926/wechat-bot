@@ -11,6 +11,7 @@ what a question would find.
 from __future__ import annotations
 
 import asyncio
+import datetime
 import hashlib
 import logging
 import re
@@ -144,9 +145,20 @@ def guide_text(blocks: list[dict[str, Any]]) -> str:
     return "\n".join(line for line in (x.strip() for x in lines) if line and (_CJK.search(line) or len(line.split()) <= 3))
 
 
+def _week() -> str:
+    year, week, _ = datetime.datetime.now(datetime.timezone.utc).isocalendar()
+    return f"{year}-W{week:02d}"
+
+
 def _stamp(page: dict[str, Any]) -> str:
+    """What says a page has to be read again. The Hub translates a page after its English, so its
+    last_changed stays the same while more of its sentences get Chinese. The Malaysia printing page was
+    indexed with 280 characters of a page that now has five times that, and a corrected translation
+    (RM1.10 that had been 1.10 澳元) would not have reached the index either. So the stamp has when the
+    page's translation last changed, and the week, for a Hub that does not say."""
     tr = page.get("translation") or {}
-    return f"{page.get('last_changed')}|{tr.get('stale')}|{tr.get('reviewed')}|{tr.get('machine')}"
+    return (f"{page.get('last_changed')}|{tr.get('stale')}|{tr.get('reviewed')}|{tr.get('machine')}|"
+            f"{tr.get('updated')}|{_week()}")
 
 
 async def hub_guide_docs(http: aiohttp.ClientSession, known: dict[str, str], full: bool = False

@@ -1,6 +1,7 @@
 """The chunk index (wxbot/chunks.py) and hybrid search (wxbot/retrieve.py), with a fake Monash Hub and a
 fake embedder: no model is downloaded and nothing leaves the machine."""
 import asyncio
+import copy
 import sys
 
 import numpy as np
@@ -154,6 +155,24 @@ def test_a_changed_hub_page_is_fetched_again_and_a_full_run_fetches_all(kb, monk
     _, details = run_build(kb, monkeypatch, guides=guides, full=True)
     assert details == ["student-visa-renewal"]
 
+
+def test_every_hub_page_is_read_again_once_a_week(kb, monkeypatch):
+    # The Hub translates a page after its English, so its listing can stay the same while its Chinese grows.
+    monkeypatch.setattr(chunks, "_week", lambda: "2026-W43")
+    run_build(kb, monkeypatch)
+    _, details = run_build(kb, monkeypatch)
+    assert details == []
+    monkeypatch.setattr(chunks, "_week", lambda: "2026-W44")
+    _, details = run_build(kb, monkeypatch)
+    assert details == ["student-visa-renewal"]
+
+
+def test_a_hub_page_translated_again_is_read_again(kb, monkeypatch):
+    run_build(kb, monkeypatch)
+    guides = copy.deepcopy(GUIDES)
+    guides["student-visa-renewal"]["translation"]["updated"] = "2026-10-26T12:00:00+00:00"
+    _, details = run_build(kb, monkeypatch, guides=guides)
+    assert details == ["student-visa-renewal"]
 
 def test_hub_down_keeps_the_hub_chunks(kb, monkeypatch):
     run_build(kb, monkeypatch)

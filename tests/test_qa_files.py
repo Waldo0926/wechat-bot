@@ -114,6 +114,11 @@ def test_every_link_is_a_source(kb):
     ("Monash IT账号怎么注册", "account-registration"), ("Monash ID在哪", "offer 信"),
     ("network账号初始密码", "mumsspr"), ("机房电脑怎么登录", "mumsspr"),
     ("academic integrity模块", "compulsoryunits"), ("必修模块没做会怎样", "encumbrance"),
+    # Printing, step by step from ITS's printing page and its PDF guides (2026-10-26).
+    ("图书馆打印机怎么用", "Secure Print"), ("打印机怎么登录", "Network 账号"), ("第一次打印", "注册学生卡"),
+    ("打印怎么充值", "printcredittopup.monash.edu.my"), ("打印多少钱", "RM0.08"), ("彩色打印多少钱", "RM1.10"),
+    ("手机怎么打印", "uniFLOW Online Print & Scan"), ("自己电脑怎么打印", "mumstudent.sg.uniflowonline.com"),
+    ("打印怎么取", "Print + Delete"), ("学校打印机怎么用", "#first-time-login"),
 ])
 def test_topics_get_their_answer(kb, question, expected):
     assert expected in (_answer(kb, question) or ""), question

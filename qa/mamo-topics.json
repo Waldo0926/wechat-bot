@@ -590,9 +590,20 @@
    "怎么复印",
    "打印要钱吗",
    "printer怎么用",
-   "打印电脑账号密码"
+   "打印电脑账号密码",
+   "图书馆打印机怎么用",
+   "打印机怎么登录",
+   "第一次打印",
+   "打印充值",
+   "打印多少钱",
+   "彩色打印",
+   "手机怎么打印",
+   "自己电脑怎么打印",
+   "打印怎么取",
+   "uniflow",
+   "打印额度"
   ],
-  "answer": "马莫图书馆一楼墙上有二维码，打印要先充值，墙上有具体的使用指引，登录电脑的账号密码墙上也有说明。需要帮助可以找图书馆工作人员。"
+  "answer": "【马来西亚校区】打印、复印、扫描都在 Canon 多功能打印机上，按 ITS 官网打印页和里面的 PDF 指引：\n1. 先充值：打开 https://printcredittopup.monash.edu.my/ 输入 Login ID，选 RM5/10/20/50/100，点 Top Up Now，同意条款后用银行卡、网银或 Touch 'n Go、Boost、GrabPay 付款，不收手续费。\n2. 第一次用要注册学生卡：在打印机读卡器上刷学生卡，输入 Network 账号的用户名和密码，点 Login。以后刷卡就能登录；没带卡也可以用 Network 账号密码登录。注册不了找 ITS。\n3. 发打印：学校电脑 File > Print，选 \\\\mum-its-prnstd\\SecurePrint_Student；自己的电脑在校园网内用学校邮箱登录 https://mumstudent.sg.uniflowonline.com/ ，在 Start printing 里拖入文件（网页打印只能单面）；手机用 uniFLOW Online Print & Scan 应用。\n4. 取件：到打印机刷卡，点 Secure Print，选文件，点 Print + Delete，再按 Start。\n5. 价格：黑白 A4/A3 每面 RM0.08，彩色每面 RM1.10，双面按两面收。选错彩色、单双面、份数打出来的不退款。\n6. 打印机在图书馆 1 楼和 3 楼，需要帮忙找 1 楼服务台的图书馆工作人员。\n每一步的图文指引（含复印、扫描）：https://monashhub.secureview.tech/guides/malaysia-our-services-printing-services#first-time-login\n补充：图书馆一楼墙上有二维码和使用指引，登录电脑的账号密码墙上也有说明。\n🔗 https://www.monash.edu.my/its/our-services/students/printing-services"
  },
  {
   "phrases": [
