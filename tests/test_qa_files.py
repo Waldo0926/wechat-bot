@@ -104,6 +104,16 @@ def test_every_link_is_a_source(kb):
     ("学费没交会怎么样", "encumbrance"), ("学校有校车吗", "Sunway Shuttle Bus"), ("shuttle bus", "Sunway Shuttle Bus"),
     ("PTPTN是什么", "马来西亚公民"), ("作业交完要注意什么", "确认提交"), ("student pass什么时候可以续", "Student Pass Renewal"),
     ("学校在哪里", "Jalan Lagoon Selatan"), ("公共假期要上课吗", "雪兰莪州"),
+    # New-student flow from Monash Malaysia's Let's Begin pages (2026-10-26).
+    ("新生报到流程", "按顺序做"), ("新生入学要做什么", "按顺序做"), ("拿到offer之后做什么", "按顺序做"),
+    ("新生先干嘛再干嘛", "按顺序做"), ("孩子刚拿到offer要做什么", "按顺序做"),
+    ("到学校先做什么", "Lepak Place"), ("在哪交护照", "Lepak Place"),
+    ("新生签证怎么申请", "NON-DIRECT"), ("什么时候要到马来西亚", "最晚报到时间"), ("开学后到可以吗", "最晚报到时间"), ("eVAL怎么下载", "searchForm"), ("签证要提前多久申请", "4 个月"),
+    ("入境体检要带什么", "Letter of Undertaking"), ("护照什么时候拿回来", "4 到 6 周"),
+    ("学校有接机吗", "登机前 5 天"), ("接机", "登机前 5 天"),
+    ("Monash IT账号怎么注册", "account-registration"), ("Monash ID在哪", "offer 信"),
+    ("network账号初始密码", "mumsspr"), ("机房电脑怎么登录", "mumsspr"),
+    ("academic integrity模块", "compulsoryunits"), ("必修模块没做会怎样", "encumbrance"),
 ])
 def test_topics_get_their_answer(kb, question, expected):
     assert expected in (_answer(kb, question) or ""), question

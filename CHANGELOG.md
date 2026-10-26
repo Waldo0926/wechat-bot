@@ -6,6 +6,19 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-26
 
 ### Added / 新增
+- **New-student flow for Monash Malaysia.** Six taught Q&A pairs from the official Let's Begin pages: the whole
+  order for an international student (accept the offer, student pass, eVAL and IT account, arriving, medical screening
+  and passport, WES, M-Pass and Allocate+, the Network account, the first weeks), then the student pass application,
+  the post-arrival medical screening, the free airport pickup, the Monash IT and Network accounts, and the compulsory
+  modules. Dates on those pages are for one intake only and are left out. When to arrive follows Waldo: Let's Begin says
+  by the Friday before O-Week or defer, but arriving later is possible and the latest date differs by school, so the
+  answer says to arrive before O-Week if possible and confirm with Admissions or ISP. 「新生报到流程」「新生入学要做什么」 move from
+  the arrival-day pair to the new overview; that pair still answers 「怎么报到」「到学校先做什么」. Import `qa/mamo-topics.json`
+  again, and on the live bot remove the two moved phrasings from the arrival-day pair with `不问`. / 新增马莫新生流程问答：
+  按 Let's Begin 官网页写了 6 条：国际生从接受 offer 到开学头几周的完整顺序，以及新生签证申请、入境体检和交护照、免费接机、
+  Monash IT 账号和 Network 账号、必修模块。官网页上的日期只适用某一期入学，没写进去。抵达时间按 Waldo 的说明写：一般迎新周前到，晚到要向 Admissions 或 ISP 确认所在学院的最晚报到时间。「新生报到流程」「新生入学要做什么」两个问法从
+  到校当天那条挪到新的总览条，问「怎么报到」「到学校先做什么」仍答原来那条。线上要重新导入 `qa/mamo-topics.json`，并用 `不问`
+  把原来那条的两个问法去掉。
 - **Key dates from Monash Hub.** A question asking when something happens ("WES什么时候开放", "allocate什么时候截止",
   "考试周什么时候", "马莫重要日期") gets the upcoming dates from Monash Hub's `/key-dates`, which reads them from the
   official date pages (Allocate+, WES re-enrolment, census, final assessments, public holidays) on every refresh. Only
