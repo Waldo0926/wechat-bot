@@ -47,6 +47,25 @@ def test_every_link_is_a_source(kb):
             "https://sors.monash.edu.my", "https://monashhub.secureview.tech/")), item["phrases"][0]
 
 
+
+def test_every_answer_fits_one_wechat_reply(monkeypatch):
+    # WeChat cuts a reply at its byte cap, so the last steps of a long answer were lost (the new-student
+    # overview with its two Monash Hub lines came to 2143 bytes). Counted as sent at its longest: asked
+    # with a weak match (「你问的是不是…」), its link, and a Hub line with a long slug under every official link.
+    from wxbot import hub
+    from wxbot.brain import Brain
+
+    monkeypatch.setattr(hub.guides, "link", lambda url: f"{config.HUB_SITE}/guides/{'x' * 52}"
+                        if "monash.edu" in url else None)
+    over = []
+    for item in json.loads((QA_DIR / "mamo-topics.json").read_text(encoding="utf-8")):
+        longest = max(item["phrases"], key=len)
+        text = f"你问的是不是「{longest}」？\n{item['answer']}" + (f"\n🔗 {item['url']}" if item.get("url") else "")
+        size = len(Brain._with_hub(text, longest).encode())
+        if size > config.REPLY_BYTES:
+            over.append((item["phrases"][0], size))
+    assert over == []
+
 @pytest.mark.parametrize("question, expected", [
     ("怎么选课", "my.monash.edu/wes"), ("WES怎么提交", "my.monash.edu/wes"), ("怎么退课", "my.monash.edu/wes"),
     ("学费怎么交", "fee-payment-methods"), ("支付宝交学费", "留学缴费"),

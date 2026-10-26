@@ -285,9 +285,23 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
     return found[:MAX_QUOTES], f"ok cut {cut}" if cut else "ok"
 
 
+# The longest line the bot adds under each source link: the same page on Monash Hub.
+HUB_LINE_BYTES = len(f"\n📘 Monash Hub 中文全文：{config.HUB_SITE}/guides/".encode()) + 60
+
+
 def render(found: list[tuple[int, str]], hits: list[Hit]) -> str:
     """The quotes with their pages numbered 1, 2, ... in the order used and listed under them. Two chunks
-    of one page are one source."""
+    of one page are one source. Four long quotes with their links and Hub lines are more than one WeChat
+    reply, which then cuts the last quote off in the middle; the last quotes are left out instead."""
+    while True:
+        text = _render(found, hits)
+        size = len(text.encode()) + HUB_LINE_BYTES * text.count("\nhttp")
+        if size <= config.REPLY_BYTES or len(found) == 1:
+            return text
+        found = found[:-1]
+
+
+def _render(found: list[tuple[int, str]], hits: list[Hit]) -> str:
     pages: list[str] = []
     first: dict[str, Hit] = {}
     lines = []
