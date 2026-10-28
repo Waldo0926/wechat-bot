@@ -1015,7 +1015,11 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget, y
 
 # A question about when something happens: one of these and one of DATE_TOPICS.
 DATE_WHEN = ("什么时候", "啥时候", "几号", "几月", "哪天", "日期", "什么时间", "选课时间", "排课时间",
-             "考试时间", "截止", "开始", "开放", "关闭", "结束", "deadline", "when", "date")
+             "考试时间", "截止", "开始", "开放", "关闭", "结束", "deadline", "when", "date", "还有多久", "还有几天")
+# "接下来有哪些假期" / "最近有什么假": a list of holidays. Only with a holiday word: "哪些课要考试" asks which
+# units and "下个学期选课" asks how, not when.
+HOLIDAY_LIST = ("哪些", "什么", "几个", "多少", "哪几天", "接下来", "下一个", "下个", "最近", "近期",
+                "upcoming", "next")
 # "选课时间冲突" is about a clash, not a date.
 DATE_NOT = ("冲突", "撞课", "撞了", "clash")
 # Topic words -> the kinds of key date they ask about. "重要日期" and "校历" ask about all of them.
@@ -1027,7 +1031,7 @@ DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("census", "退课"), ("census", "withdraw", "teaching_end")),
     (("复习周", "swot", "考试", "出成绩", "公布成绩", "成绩什么时候"),
      ("swot_vac", "exams", "results")),
-    (("放假", "假期", "公共假", "休息日", "public holiday"), ("holiday",)),
+    (("放假", "假期", "公共假", "休息日", "什么假", "哪些假", "几个假", "public holiday", "holiday"), ("holiday",)),
 )
 DATE_ALL = ("重要日期", "校历", "学校日历", "key dates", "academic calendar")
 AUSTRALIA_WORDS = ("澳洲", "澳大利亚", "澳莫", "australia", "clayton", "caulfield")
@@ -1097,13 +1101,14 @@ def date_kinds(question: str) -> tuple[str, ...] | None:
     if any(w in low for w in DATE_ALL):
         return tuple(KEY_DATE_ZH)
     named = holidays_named(question)
-    asks = any(w in low for w in DATE_WHEN) or (named and any(w in low for w in HOLIDAY_OFF))
-    if not asks or any(w in low for w in DATE_NOT):
-        return None
     kinds: list[str] = []
     for words, topic in DATE_TOPICS:
         if any(w in low for w in words):
             kinds += [k for k in topic if k not in kinds]
+    asks = (any(w in low for w in DATE_WHEN) or (named and any(w in low for w in HOLIDAY_OFF))
+            or ("holiday" in kinds and any(w in low for w in HOLIDAY_LIST)))
+    if not asks or any(w in low for w in DATE_NOT):
+        return None
     if named and "holiday" not in kinds:
         kinds.append("holiday")
     return tuple(kinds) or None

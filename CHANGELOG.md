@@ -6,6 +6,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-10-28
 
 ### Fixed / 修复
+- **"接下来有哪些假期" gets the Hub's holiday dates.** It had no when-word, so it went to the RAG answer, which
+  quoted the taught "这学期什么时候放假" (go read Principal Dates). Holiday questions that ask for a list (哪些, 什么,
+  接下来, 下一个, 最近…) now count as date questions, and every holiday question asks the Hub before the taught
+  answers, so the reply lists the days and links monashhub.secureview.tech/dates. Other date questions ("期末考试什么时候")
+  keep the taught answer first. /
+  "接下来有哪些假期"现在会列出 Hub 的放假日期。原来这句没有问时间的词，走到了 RAG，只引用了已教的"这学期什么时候放假"
+  （让人自己去看 Principal Dates）。现在问假期列表（哪些、什么、接下来、下一个、最近等）也算日期问题，所有假期问题都先查 Hub
+  再看已教问答，回复里列出日期并附 monashhub.secureview.tech/dates。其他日期问题（"期末考试什么时候"）仍然先用已教答案。
 - **Questions about a named holiday get its date.** "圣诞节放假吗", "圣诞节上课吗" and "圣诞假期" had no when-word, so
   they never reached the Hub's key dates and went to the owner unanswered; "圣诞节什么时候放假" was caught by the taught
   "什么时候放假", which only names the Principal Dates page. A question that names a holiday (Christmas, Deepavali,

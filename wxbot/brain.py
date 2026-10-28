@@ -301,10 +301,11 @@ class Brain:
         answer or a strong Monash Hub answer, which nothing else is asked to improve on; "guess" for a weak
         taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
         hub.guides.refresh_soon(self.http)
-        holiday = bool(hub.holidays_named(question))
+        holiday = "holiday" in (hub.date_kinds(question) or ())
         if holiday:
-            # "圣诞节什么时候放假" matches the taught "什么时候放假", which only names the page to read. The day
-            # itself is the answer, so the Hub's dates go first when a holiday is named.
+            # "什么时候放假" / "圣诞节放假吗" match taught answers that only name the Principal Dates page. The
+            # owner's call (2026-10-28): holiday questions get the days themselves and the Hub's /dates table,
+            # so the Hub goes first here; without a holiday the Hub has, the taught answer still comes next.
             dates = await hub.key_dates(self.http, question)
             if isinstance(dates, hub.HubAnswer):
                 return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
