@@ -254,8 +254,12 @@ def health_state(kb: KB, now: float | None = None) -> dict:
     }
 
 
-async def start(server: MPServer) -> web.AppRunner:
-    runner = web.AppRunner(server.app(), access_log=None)
+async def start(server: MPServer | None, extra: Callable[[web.Application], None] | None = None) -> web.AppRunner:
+    """Serve /mp (when there is a 公众号 server) and whatever extra adds, such as /web/ask."""
+    app = server.app() if server else web.Application(client_max_size=64 * 1024)
+    if extra:
+        extra(app)
+    runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", config.MP_PORT).start()
     log.info("mp server on 127.0.0.1:%d", config.MP_PORT)

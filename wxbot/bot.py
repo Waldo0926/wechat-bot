@@ -13,6 +13,7 @@ from typing import Any
 import aiohttp
 
 from . import config, ilink, mp, pcwx, rag
+from .web import WebAPI
 from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
@@ -398,10 +399,13 @@ async def run() -> None:
             logging.getLogger().addHandler(AlertHandler(send_alert, asyncio.get_running_loop()))
 
         runner = None
+        web_api = WebAPI(brain, kb)
         if config.MP_TOKEN:
-            runner = await mp.start(mp.MPServer(brain, kb, forward))
+            runner = await mp.start(mp.MPServer(brain, kb, forward), web_api.install)
         else:
             log.info("WXBOT_MP_TOKEN not set; 公众号 server disabled")
+            if config.WEB_SECRET:
+                runner = await mp.start(None, web_api.install)
         spawn(retention(kb))
         spawn(pending_notes(brain, forward))
         if brain.note_targets():

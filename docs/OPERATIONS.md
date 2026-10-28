@@ -15,7 +15,7 @@ Nothing here needs the model-based tooling: every step is a shell command.
 | Service | `wechat-bot.service`, one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop |
 | Sync job | `wechat-bot-mamo.timer` (every 6 h) → `wechat-bot-mamo.service`: copies Monash Hub's `frontend/data/mamo.ts` and `frontend/i18n/{index,handbook-terms}.ts` into `data/` (as root, because `/opt/monash-hub` is not readable by `wxbot`) and indexes new 马莫百科 posts |
 | Backup | `wechat-bot-backup.timer` (03:30) → `wechat-bot-backup.service`: `python -m wxbot backup`, a copy of `kb.sqlite` in `data/backups/`, newest 14 kept (§8) |
-| nginx | site `wxbot` (`/etc/nginx/sites-available/wxbot`, source `deploy/nginx-wxbot.conf`): only `location = /mp` is proxied; everything else is 404 |
+| nginx | site `wxbot` (`/etc/nginx/sites-available/wxbot`, source `deploy/nginx-wxbot.conf`): `/mp`, `/health` and `/web/ask` (§5c) are proxied; everything else is 404 |
 | Certificate | Let's Encrypt via certbot webroot `/var/www/html`, renewed by the existing certbot timer |
 | DNS | `wxbot.secureview.tech` A record → the VPS (set at name.com) |
 | Monash Hub | `127.0.0.1:8100` (API), checkout `/opt/monash-hub/repo` |
@@ -127,6 +127,29 @@ Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. The bot checks 
 owner's ClawBot chat when the account has been logged out for 10 minutes (logged out on the phone, or `wxbot-wechat`
 restarted, for example by a Docker restart or prune); `docker restart wxbot-wechat` and confirm on the MonashGuide
 phone. It picks the account up again by itself, no bot restart needed. Known risk: Tencent may refuse 3.9.8.25 ("版本太低").
+
+## 5c. Monash Hub's Ask panel (`/web/ask`)
+
+The "提问" panel in the corner of every Monash Hub page asks the bot through `POST /web/ask` (`wxbot/web.py`), so
+the website gets the same taught answers, 马莫百科 articles and RAG quotes as the 公众号. Monash Hub's backend
+makes the call, never the browser, with `Authorization: Bearer <WXBOT_WEB_SECRET>`.
+
+1. Generate one value (`openssl rand -hex 32`) and put it in both `/opt/wechat-bot/.env` as `WXBOT_WEB_SECRET` and
+   Monash Hub's `.env` as `WXBOT_WEB_SECRET`, with `WXBOT_URL=https://wxbot.secureview.tech` on the Hub side.
+2. Install the updated `deploy/nginx-wxbot.conf` (it has a `location = /web/ask` block), `nginx -t && systemctl
+   reload nginx`.
+3. `systemctl restart wechat-bot`, then restart the Hub's API container.
+4. Check: ask something you taught in the panel; the reply is labelled 马莫百科.
+
+The Hub's API runs in a Docker container, which cannot reach this host's `127.0.0.1:8102`, so the call goes through
+nginx like the 公众号's does. The bearer token is the only thing that lets a caller in; without it the route answers
+401, and with `WXBOT_WEB_SECRET` empty it does not exist. The same setup keeps working after a move (§9).
+
+What it does not do: a question the bot cannot answer is **not** forwarded to the owner from the website. The
+visitor may have closed the tab and cannot be reached later, so the panel asks them to send the question to the
+公众号, where the usual 待答 flow can answer them. Web visitors are logged as `web:<hash>` (a hash of the browser's
+id, never the id itself) and purged on the same schedule as everything else (§8). One visitor gets 8 questions a
+minute, like everyone else.
 
 ## 6. Everyday administration
 
