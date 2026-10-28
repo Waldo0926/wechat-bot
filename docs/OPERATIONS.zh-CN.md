@@ -14,7 +14,7 @@
 | 服务 | `wechat-bot.service`：一个进程，同时跑 `127.0.0.1:8102` 上的 `/mp` 服务**和** iLink 长轮询 |
 | 同步任务 | `wechat-bot-mamo.timer`（每 6 小时）→ `wechat-bot-mamo.service`：把 Monash Hub 的 `frontend/data/mamo.ts` 和 `frontend/i18n/{index,handbook-terms}.ts` 复制到 `data/`（用 root 身份，因为 `wxbot` 读不了 `/opt/monash-hub`），并收录新的马莫百科文章 |
 | 备份 | `wechat-bot-backup.timer`（03:30）→ `wechat-bot-backup.service`：`python -m wxbot backup`，把 `kb.sqlite` 备份到 `data/backups/`，保留最新 14 份（见第 8 节） |
-| nginx | 站点 `wxbot`（`/etc/nginx/sites-available/wxbot`，源文件 `deploy/nginx-wxbot.conf`）：只转发 `location = /mp`，其余一律 404 |
+| nginx | 站点 `wxbot`（`/etc/nginx/sites-available/wxbot`，源文件 `deploy/nginx-wxbot.conf`）：转发 `/mp`、`/health` 和 `/web/ask`（§5c），其余一律 404 |
 | 证书 | Let's Encrypt，certbot webroot `/var/www/html`，由现有 certbot 定时器续期 |
 | DNS | `wxbot.secureview.tech` 的 A 记录指向 VPS（在 name.com 设置） |
 | Monash Hub | `127.0.0.1:8100`（API），代码目录 `/opt/monash-hub/repo` |
@@ -30,6 +30,8 @@
 ```bash
 .venv/bin/python -m pytest -q && ./deploy/push.sh
 ```
+
+第一次在这台电脑上部署时还没有 `.venv`，先运行 `python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`。如果同一个提交在 GitHub 上的 CI 已经通过，也可以只运行 `./deploy/push.sh`。
 
 `push.sh` 会 rsync 代码（排除 `venv/`、`data/`、`.env`），运行 `deploy/install.sh`（没有就创建 `wxbot` 用户和 venv、安装依赖和 systemd 单元），然后重启服务。**不要手写带 `--delete` 的 rsync**：曾经因此删掉过 VPS 上的 venv。iLink 的更新游标存在数据库里，所以重启不会丢消息。
 
@@ -92,6 +94,19 @@ scp mcs21-vps:/opt/wechat-bot/data/login-qr.png .     # 打开图片，用手机
 只处理群里 @ 它的消息和私聊；群里其他聊天直接丢弃，不读不存。群里回复会 @ 提问人；转人工的问题用「答」回复后，会发回原来的群。
 
 首次运行 / 重新登录：用上面英文版里的 `docker run` 命令，等 3–5 分钟，`docker logs --tail 3 wxbot-wechat` 会出现 `Not logged in, please login http://weixin.qq.com/x/...`，把链接转成二维码，用 MonashGuide 的手机扫码，几分钟内有效。容器重启后 `-b` 会自动点登录，手机上确认即可。检查：`curl -s 127.0.0.1:8110/api/checklogin` 返回 `"status":1`。机器人每 10 分钟检查一次，小号掉线超过 10 分钟（手机上退出了，或者 `wxbot-wechat` 被重启过，比如重启 Docker、跑 `docker system prune`）会推送提醒到作者的 ClawBot。处理办法：`docker restart wxbot-wechat`，再用 MonashGuide 的手机确认登录。登录上以后机器人会自动接上，不用重启。已知风险：腾讯可能拒绝 3.9.8.25（"版本太低"）。
+
+## 5c. Monash Hub 网页上的“提问”（`/web/ask`）
+
+Monash Hub 每个页面右下角的“提问”面板通过 `POST /web/ask`（`wxbot/web.py`）问机器人，所以网页上也能用到和公众号一样的已教问答、马莫百科文章和 RAG 引用。调用方是 Monash Hub 的后端，不是浏览器，请求头带 `Authorization: Bearer <WXBOT_WEB_SECRET>`。
+
+1. 生成一个密钥（`openssl rand -hex 32`），同一个值分别写进 `/opt/wechat-bot/.env` 的 `WXBOT_WEB_SECRET`，和 Monash Hub 的 `.env`（`/opt/monash-hub/repo/.env`）的 `WXBOT_WEB_SECRET`；Monash Hub 那边再加一行 `WXBOT_URL=https://wxbot.secureview.tech`。
+2. 安装新的 `deploy/nginx-wxbot.conf`（里面有 `location = /web/ask`），先备份旧文件，再 `nginx -t && systemctl reload nginx`。
+3. `systemctl restart wechat-bot`，然后在 `/opt/monash-hub/repo` 里运行 `docker compose -p monash-hub up -d api` 重建 API 容器。只用 `restart` 不会重新读取 `.env`。
+4. 检查：在网页的“提问”里问一个教过的问题，回答下面会标“来自马莫百科”。
+
+Monash Hub 的 API 跑在 Docker 容器里，访问不到这台机器的 `127.0.0.1:8102`，所以和公众号一样经过 nginx 访问。能进来的只有带密钥的请求：密钥不对返回 401，`WXBOT_WEB_SECRET` 为空时这个接口根本不存在。以后搬家（§9）这套配置也不用改。
+
+不做的事：网页上答不上来的问题**不会**转给作者。网页访客关掉页面后就联系不上了，所以面板会请他们到公众号发同样的问题，走正常的待答流程。网页访客在日志里记为 `web:<哈希>`（浏览器 ID 的哈希，不存原值），和其他记录一样按 §8 定期清理。每个访客每分钟最多 8 个问题，和公众号用户一样。
 
 ## 6. 日常管理
 
