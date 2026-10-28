@@ -21,7 +21,7 @@ import logging
 from aiohttp import web
 
 from . import config
-from .brain import Brain, ask_owner_tail, is_about_me, is_greeting, sign_off
+from .brain import SIGN_OFF_REPLY, Brain, ask_owner_tail, is_about_me, is_greeting, sign_off
 from .kb import KB
 
 log = logging.getLogger(__name__)
@@ -71,10 +71,16 @@ class WebAPI:
         user = visitor_id(raw_visitor)
         if self.brain._rate_limited(user):
             return web.json_response({"error": "too many questions"}, status=429)
-        # Small talk gets nothing from here; the panel has its own greeting.
-        if sign_off(question) or is_greeting(question) or is_about_me(question):
-            self.kb.log(user, question, "chat")
-            return web.json_response({"route": "chat", "reply": None})
+        # "谢谢" gets the same short line as in WeChat. "你好" and "你是谁" come back as route "intro" with no
+        # reply: the panel introduces itself in the reader's language, and the WeChat introduction talks
+        # about the 公众号 the reader is not in.
+        done = sign_off(question)
+        if done:
+            self.kb.log(user, question, "chat", done)
+            return web.json_response({"route": "chat", "reply": SIGN_OFF_REPLY[done]})
+        if is_greeting(question) or is_about_me(question):
+            self.kb.log(user, question, "intro")
+            return web.json_response({"route": "intro", "reply": None})
 
         try:
             reply, route, detail = await asyncio.wait_for(self.brain.answer(question), config.WEB_TIMEOUT)

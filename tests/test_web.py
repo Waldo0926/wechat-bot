@@ -54,9 +54,16 @@ def test_a_miss_is_not_forwarded_to_the_owner(env):
     assert kb.open_pending() == []
 
 
-def test_small_talk_gets_no_reply(env):
+def test_who_are_you_is_left_to_the_panel(env):
     _, _, api = env
-    assert run(api, ask("你好"))[1] == {"route": "chat", "reply": None}
+    assert run(api, ask("你好"))[1] == {"route": "intro", "reply": None}
+    assert run(api, ask("你是谁"))[1] == {"route": "intro", "reply": None}
+
+
+def test_thanks_gets_a_short_line(env):
+    _, _, api = env
+    status, body = run(api, ask("好的谢谢学长"))
+    assert status == 200 and body["route"] == "chat" and "不客气" in body["reply"]
 
 
 def test_wrong_or_missing_token_is_refused(env):
