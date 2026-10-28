@@ -335,5 +335,20 @@ def test_a_named_holiday_gets_the_day_before_a_taught_answer(b, monkeypatch):
     reply = say(b, USER, "圣诞节什么时候放假")[0].text
     assert "12月25日" in reply and "Principal Dates" not in reply
     assert calls == ["圣诞节什么时候放假"]
-    # Without a holiday's name the taught answer still comes first.
+    # The owner (2026-10-28): any holiday question gets the Hub's days, "接下来有哪些假期" too.
+    assert "12月25日" in say(b, USER, "接下来有哪些假期？")[0].text
+    assert "12月25日" in say(b, USER, "什么时候放假")[0].text
+
+
+def test_the_taught_answer_stays_when_the_hub_has_no_dates(b, monkeypatch):
+    say(b, ADMIN, "教 什么时候放假 | 看 Principal Dates 页面 | https://www.monash.edu.my/x")
     assert "Principal Dates" in say(b, USER, "什么时候放假")[0].text
+
+
+def test_other_date_questions_keep_the_taught_answer_first(b, monkeypatch):
+    say(b, ADMIN, "教 期末考试什么时候 | 看自己的 Assessment 时间表 | https://www.monash.edu/x")
+
+    async def dates(http, q):
+        return hub.HubAnswer("strong", "· 11月9日 期末考核", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    assert "Assessment" in say(b, USER, "期末考试什么时候")[0].text

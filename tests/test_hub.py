@@ -716,6 +716,19 @@ def test_a_named_holiday_is_a_date_question(question):
     assert hub.holidays_named(question) == ("christmas",)
 
 
+@pytest.mark.parametrize("question", ["接下来有哪些假期？", "有什么假期", "最近有什么假", "下一个假期是什么时候",
+                                      "next holiday"])
+def test_a_list_of_holidays_is_a_date_question(question):
+    assert hub.date_kinds(question) == ("holiday",)
+
+
+@pytest.mark.parametrize("question", ["哪些课要考试", "下个学期选课", "最近选课要注意什么", "假期去哪玩",
+                                      "放假期间能打工吗", "最近请病假要什么证明", "下周一放假吗"])
+def test_list_words_alone_do_not_ask_for_dates(question):
+    # "下周一放假吗" stays with the taught answer about Selangor's holidays.
+    assert hub.date_kinds(question) is None
+
+
 @pytest.mark.parametrize("question", ["圣诞节去哪玩", "圣诞节礼物送什么", "国庆放假吗"])
 def test_a_holiday_name_alone_is_not(question):
     # "国庆" in October is China's National Day, which is not a day off here.
