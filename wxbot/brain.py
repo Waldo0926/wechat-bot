@@ -301,6 +301,13 @@ class Brain:
         answer or a strong Monash Hub answer, which nothing else is asked to improve on; "guess" for a weak
         taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
         hub.guides.refresh_soon(self.http)
+        holiday = bool(hub.holidays_named(question))
+        if holiday:
+            # "圣诞节什么时候放假" matches the taught "什么时候放假", which only names the page to read. The day
+            # itself is the answer, so the Hub's dates go first when a holiday is named.
+            dates = await hub.key_dates(self.http, question)
+            if isinstance(dates, hub.HubAnswer):
+                return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
@@ -314,7 +321,7 @@ class Brain:
 
         # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
         # pages, before the FAQ search, which would answer with a page to read instead of the date.
-        dates = await hub.key_dates(self.http, question)
+        dates = None if holiday else await hub.key_dates(self.http, question)
         if isinstance(dates, hub.HubAnswer):
             return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
 

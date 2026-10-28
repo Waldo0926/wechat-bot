@@ -1032,6 +1032,39 @@ DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
 DATE_ALL = ("重要日期", "校历", "学校日历", "key dates", "academic calendar")
 AUSTRALIA_WORDS = ("澳洲", "澳大利亚", "澳莫", "australia", "clayton", "caulfield")
 
+# Holidays by name. The first two columns are the Hub's closed list (frontend/utils/keyDates.ts, HOLIDAYS_ZH),
+# in its order, since the first hit wins there too: the part of the official English name to look for, and the
+# Chinese the Hub shows. A name not in the list stays in English. The last column is how students name the
+# holiday in a question. "国庆" is left out on purpose: in October it means China's National Day, which is a
+# normal teaching day here.
+HOLIDAYS_ZH: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("silver jubilee", "雪兰莪苏丹登基银禧", ("登基银禧", "silver jubilee")),
+    ("birthday of the sultan", "雪兰莪苏丹诞辰", ("苏丹诞辰", "苏丹生日", "sultan")),
+    ("deepavali", "屠妖节 Deepavali", ("屠妖节", "排灯节", "deepavali", "diwali")),
+    ("christmas", "圣诞节", ("圣诞", "christmas", "xmas")),
+    ("boxing day", "节礼日", ("节礼日", "boxing day")),
+    ("new year's day", "元旦", ("元旦", "new year's day", "new year day")),
+    ("chinese new year", "农历新年", ("农历新年", "春节", "过年", "华人新年", "chinese new year", "cny")),
+    ("thaipusam", "大宝森节", ("大宝森", "thaipusam")),
+    ("nuzul", "古兰经降示日", ("古兰经降示", "nuzul")),
+    ("aidilfitri", "开斋节", ("开斋节", "aidilfitri", "hari raya puasa")),
+    ("hari raya haji", "哈芝节", ("哈芝节", "宰牲节", "hari raya haji", "aidiladha")),
+    ("labour day", "劳动节", ("劳动节", "五一", "labour day")),
+    ("wesak", "卫塞节", ("卫塞", "wesak")),
+    ("king's birthday", "最高元首诞辰", ("元首诞辰", "元首生日", "king's birthday")),
+    ("awal muharram", "回历新年", ("回历新年", "伊斯兰新年", "awal muharram")),
+    ("prophet muhammad", "先知穆罕默德诞辰", ("先知", "maulidur")),
+    ("national day", "国庆日", ("独立日", "merdeka", "national day")),
+    ("malaysia day", "马来西亚日", ("马来西亚日", "malaysia day")),
+    ("good friday", "耶稣受难日", ("耶稣受难", "good friday")),
+    ("easter", "复活节", ("复活节", "easter")),
+    ("anzac", "Anzac Day", ("anzac",)),
+    ("grand final", "AFL 总决赛前一天", ("grand final", "总决赛")),
+)
+# "圣诞节放假吗" / "圣诞节上课吗" has no when-word but asks whether that day is off. Only together with a
+# holiday's name, so "圣诞节去哪玩" is left alone.
+HOLIDAY_OFF = ("假", "休息", "关门", "开门", "上课", "有课", "上学", "几天", "多久", "多长", "closed", "day off")
+
 KEY_DATE_ZH = {
     "census": "Census date（学籍统计日）",
     "withdraw": "退课最后一天，之后记 Withdrawn Fail",
@@ -1052,18 +1085,37 @@ PERIOD_ZH = {"S1-01": "第一学期", "S2-01": "第二学期", "OCT-MY-01": "十
 KEY_DATES_SHOWN = 6
 
 
+def holidays_named(question: str) -> tuple[str, ...]:
+    """The holidays the question names, as the English the official name contains ("christmas")."""
+    low = (question or "").lower()
+    return tuple(en for en, _, words in HOLIDAYS_ZH if any(w in low for w in words))
+
+
 def date_kinds(question: str) -> tuple[str, ...] | None:
     """The kinds of key date the question asks about; None when it is not asking when something is."""
     low = (question or "").lower()
     if any(w in low for w in DATE_ALL):
         return tuple(KEY_DATE_ZH)
-    if not any(w in low for w in DATE_WHEN) or any(w in low for w in DATE_NOT):
+    named = holidays_named(question)
+    asks = any(w in low for w in DATE_WHEN) or (named and any(w in low for w in HOLIDAY_OFF))
+    if not asks or any(w in low for w in DATE_NOT):
         return None
     kinds: list[str] = []
     for words, topic in DATE_TOPICS:
         if any(w in low for w in words):
             kinds += [k for k in topic if k not in kinds]
+    if named and "holiday" not in kinds:
+        kinds.append("holiday")
     return tuple(kinds) or None
+
+
+def holiday_label(name: str) -> str:
+    """The Chinese the Hub's /dates page shows for a holiday, with the official English after it."""
+    low = name.lower()
+    zh = next((zh for en, zh, _ in HOLIDAYS_ZH if en in low), None)
+    if not zh or low in zh.lower():
+        return zh or name
+    return f"{zh} {name}"
 
 
 def _md(iso: str, this_year: int) -> str:
@@ -1071,8 +1123,13 @@ def _md(iso: str, this_year: int) -> str:
     return f"{y}年{m}月{d}日" if y != this_year else f"{m}月{d}日"
 
 
-def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...]) -> HubAnswer | None:
+def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tuple[str, ...] = ()
+                     ) -> HubAnswer | None:
+    """holidays: when the question names some, only those holidays are listed, not the next six of any name."""
     items = [i for i in data.get("items") or [] if i.get("kind") in kinds and i.get("kind") in KEY_DATE_ZH]
+    if holidays:
+        items = [i for i in items if i["kind"] != "holiday"
+                 or any(h in (i.get("name") or "").lower() for h in holidays)]
     if not items:
         return None
     campus = "澳洲" if data.get("campus") == "australia" else "马来西亚"
@@ -1085,7 +1142,11 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...]) -> HubAnswer 
             when += "–" + _md(i["end"], this_year)
         if i.get("time"):
             when += " " + i["time"]
-        what = i.get("name") if i["kind"] == "holiday" and i.get("name") else KEY_DATE_ZH[i["kind"]]
+        if i["kind"] == "holiday" and i.get("name"):
+            # "放假吗" is the question, so the line says the university is closed, as the Hub's page does.
+            what = f"{holiday_label(i['name'])}，{KEY_DATE_ZH['holiday']}"
+        else:
+            what = KEY_DATE_ZH[i["kind"]]
         period = PERIOD_ZH.get(i.get("period") or "", i.get("period") or "")
         note = "（进行中）" if i["date"] <= today else ""
         lines.append(f"· {when} {what}" + (f"（{period}）" if period else "") + note)
@@ -1108,8 +1169,10 @@ async def key_dates(session: aiohttp.ClientSession, question: str, budget_s: flo
         return None
     low = question.lower()
     campus = "australia" if any(w in low for w in AUSTRALIA_WORDS) else (config.HUB_CAMPUS or "malaysia")
+    holidays = holidays_named(question)
+    # A named holiday can be months away (劳动节 in May), past the first 40 dates: ask for the most the Hub gives.
     status, data = await _call(session, "GET", "/key-dates", budget_s,
-                               params={"campus": campus, "limit": 40, "locale": "zh"})
+                               params={"campus": campus, "limit": 60 if holidays else 40, "locale": "zh"})
     if not data:
         return HubError(f"/key-dates {status}") if _down(status) else None
-    return format_key_dates(data, kinds)
+    return format_key_dates(data, kinds, holidays)

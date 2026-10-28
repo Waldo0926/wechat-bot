@@ -321,3 +321,19 @@ def test_a_when_question_gets_the_hub_key_dates(b, monkeypatch):
     monkeypatch.setattr(hub, "key_dates", dates)
     reply = say(b, USER, "allocate什么时候截止")[0].text
     assert "11月9日 17:00" in reply and "/dates" in reply
+
+
+def test_a_named_holiday_gets_the_day_before_a_taught_answer(b, monkeypatch):
+    # The taught "什么时候放假" only names the page; "圣诞节什么时候放假" wants the day.
+    say(b, ADMIN, "教 什么时候放假 | 看 Principal Dates 页面 | https://www.monash.edu.my/x")
+    calls = []
+
+    async def dates(http, q):
+        calls.append(q)
+        return hub.HubAnswer("strong", "马来西亚校区接下来的日期：\n· 12月25日 圣诞节 Christmas Day，学校休息", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    reply = say(b, USER, "圣诞节什么时候放假")[0].text
+    assert "12月25日" in reply and "Principal Dates" not in reply
+    assert calls == ["圣诞节什么时候放假"]
+    # Without a holiday's name the taught answer still comes first.
+    assert "Principal Dates" in say(b, USER, "什么时候放假")[0].text

@@ -687,3 +687,69 @@ def test_key_dates_ask_for_australia_only_when_named(monkeypatch):
     assert asked == ["malaysia", "australia"]
     # A unit code is the Handbook's question, not the calendar's.
     assert asyncio.run(hub.key_dates(None, "FIT2004 什么时候考试")) is None
+
+
+HOLIDAY_DATES = {
+    "campus": "malaysia", "today": "2026-10-28",
+    "items": [
+        {"date": "2026-11-08", "end": "2026-11-09", "kind": "holiday", "period": None, "name": "Deepavali",
+         "time": None, "source": "malaysia-principal-dates"},
+        {"date": "2026-12-03", "end": None, "kind": "results", "period": "S2-01", "name": None,
+         "time": None, "source": "final-assessment-dates"},
+        {"date": "2026-12-11", "end": None, "kind": "holiday", "period": None, "name": "Birthday of the Sultan of Selangor",
+         "time": None, "source": "malaysia-principal-dates"},
+        {"date": "2026-12-25", "end": None, "kind": "holiday", "period": None, "name": "Christmas Day",
+         "time": None, "source": "malaysia-principal-dates"},
+        {"date": "2027-01-01", "end": None, "kind": "holiday", "period": None, "name": "New Year's Day",
+         "time": None, "source": "malaysia-principal-dates"},
+    ],
+    "sources": {"malaysia-principal-dates": {"title": "Principal dates", "url": "https://www.monash.edu.my/x"}},
+}
+
+
+@pytest.mark.parametrize("question", [
+    "圣诞节放假吗", "圣诞节有假期吗", "圣诞假期", "圣诞节上课吗", "圣诞节学校关门吗", "圣诞节放几天",
+    "圣诞节什么时候放假", "is christmas a day off",
+])
+def test_a_named_holiday_is_a_date_question(question):
+    assert hub.date_kinds(question) == ("holiday",)
+    assert hub.holidays_named(question) == ("christmas",)
+
+
+@pytest.mark.parametrize("question", ["圣诞节去哪玩", "圣诞节礼物送什么", "国庆放假吗"])
+def test_a_holiday_name_alone_is_not(question):
+    # "国庆" in October is China's National Day, which is not a day off here.
+    assert hub.date_kinds(question) is None
+
+
+def test_a_named_holiday_lists_only_that_day_in_chinese():
+    got = hub.format_key_dates(HOLIDAY_DATES, hub.date_kinds("圣诞节放假吗"), hub.holidays_named("圣诞节放假吗"))
+    lines = got.text.splitlines()
+    assert "· 12月25日 圣诞节 Christmas Day，学校休息" in lines
+    assert "Deepavali" not in got.text and "元旦" not in got.text
+    assert "🔗 https://www.monash.edu.my/x" in lines
+
+
+def test_holidays_without_a_name_keep_the_next_ones():
+    got = hub.format_key_dates(HOLIDAY_DATES, hub.date_kinds("什么时候放假"))
+    assert "· 11月8日–11月9日 屠妖节 Deepavali，学校休息" in got.text.splitlines()
+    assert "雪兰莪苏丹诞辰 Birthday of the Sultan of Selangor" in got.text
+    assert "· 2027年1月1日 元旦 New Year's Day，学校休息" in got.text.splitlines()
+
+
+def test_a_holiday_the_hub_does_not_list_is_not_answered():
+    # Nothing to show is better than the next six holidays of other names: the question goes on to the rules.
+    assert hub.format_key_dates(HOLIDAY_DATES, ("holiday",), hub.holidays_named("劳动节放假吗")) is None
+
+
+def test_a_named_holiday_asks_for_more_dates(monkeypatch):
+    asked = []
+
+    async def fake_call(session, method, path, budget, params=None):
+        asked.append(params["limit"])
+        return 200, HOLIDAY_DATES
+    monkeypatch.setattr(hub, "_call", fake_call)
+    got = asyncio.run(hub.key_dates(None, "圣诞节放假吗"))
+    assert "圣诞节 Christmas Day" in got.text
+    asyncio.run(hub.key_dates(None, "什么时候放假"))
+    assert asked == [60, 40]
