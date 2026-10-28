@@ -3,6 +3,20 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-28
+
+### Fixed / 修复
+- **Questions about a named holiday get its date.** "圣诞节放假吗", "圣诞节上课吗" and "圣诞假期" had no when-word, so
+  they never reached the Hub's key dates and went to the owner unanswered; "圣诞节什么时候放假" was caught by the taught
+  "什么时候放假", which only names the Principal Dates page. A question that names a holiday (Christmas, Deepavali,
+  CNY and the rest of the Hub's list) together with 放假/上课/休息/关门 or a when-word now lists that holiday only,
+  before the taught answers, with the Chinese name the Hub's /dates page uses. When the Hub has no such upcoming
+  holiday the question goes on as before. /
+  问具体节日的放假问题现在能答了。"圣诞节放假吗"、"圣诞节上课吗"、"圣诞假期" 这类问法没有"什么时候"等词，不会去查 Monash Hub
+  的重要日期，最后转给了作者；"圣诞节什么时候放假" 又被已教的"什么时候放假"接走，只给了 Principal Dates 页面。现在问题里出现
+  节日名（圣诞、屠妖节、农历新年等，按 Hub 的节日表）再加上放假、上课、休息、关门或问时间的词，就先查 Hub，只列这个节日，名称用
+  Hub /dates 页面的中文。Hub 里没有这个节日时照旧往下走。
+
 ## 2026-10-26
 
 ### Changed / 改动
