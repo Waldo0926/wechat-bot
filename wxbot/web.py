@@ -1,0 +1,93 @@
+"""POST /web/ask: the same answers as the 公众号, for Monash Hub's "Ask" panel.
+
+Monash Hub's backend calls this with a bearer token (WXBOT_WEB_SECRET); a browser never does. The reply is
+Brain.answer's, with the two WeChat-only lines taken off: 「回复人工」, which means nothing on a web page, and
+"Monash Hub 上查看更多", which would send a reader on Monash Hub to Monash Hub.
+
+Nothing is forwarded to the owner from here. A visitor on the website cannot be answered later (no push, and
+they may have closed the tab), so a miss comes back as route "miss" and the website asks them to send the
+question to the 公众号, where the owner's answer can reach them.
+
+Visitor ids are hashed before they are logged, and logged as "web:<hash>", so the log never holds what the
+website sent and a web visitor is never confused with a 公众号 openid.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import logging
+
+from aiohttp import web
+
+from . import config
+from .brain import SIGN_OFF_REPLY, Brain, ask_owner_tail, is_about_me, is_greeting, sign_off
+from .kb import KB
+
+log = logging.getLogger(__name__)
+
+PREFIX = "web:"
+MAX_QUESTION = 500
+MORE_ON_HUB = "📘 Monash Hub 上查看更多："
+
+
+def visitor_id(raw: str) -> str:
+    return PREFIX + hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
+def for_web(reply: str) -> str:
+    """Drop the lines that only make sense inside WeChat."""
+    reply = reply.removesuffix(ask_owner_tail())
+    lines = [line for line in reply.split("\n") if not line.startswith(MORE_ON_HUB)]
+    return "\n".join(lines).strip()
+
+
+class WebAPI:
+    def __init__(self, brain: Brain, kb: KB, secret: str | None = None):
+        self.brain = brain
+        self.kb = kb
+        self.secret = config.WEB_SECRET if secret is None else secret
+
+    def install(self, app: web.Application) -> None:
+        if self.secret:
+            app.router.add_post("/web/ask", self.ask)
+
+    def _authorised(self, request: web.Request) -> bool:
+        given = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        return bool(given) and hmac.compare_digest(given, self.secret)
+
+    async def ask(self, request: web.Request) -> web.Response:
+        if not self._authorised(request):
+            return web.json_response({"error": "unauthorised"}, status=401)
+        try:
+            body = await request.json()
+            question = str(body.get("question", "")).strip()[:MAX_QUESTION]
+            raw_visitor = str(body.get("visitor", "")).strip()[:64]
+        except (ValueError, AttributeError):
+            return web.json_response({"error": "bad request"}, status=400)
+        if not question or not raw_visitor:
+            return web.json_response({"error": "bad request"}, status=400)
+
+        user = visitor_id(raw_visitor)
+        if self.brain._rate_limited(user):
+            return web.json_response({"error": "too many questions"}, status=429)
+        # "谢谢" gets the same short line as in WeChat. "你好" and "你是谁" come back as route "intro" with no
+        # reply: the panel introduces itself in the reader's language, and the WeChat introduction talks
+        # about the 公众号 the reader is not in.
+        done = sign_off(question)
+        if done:
+            self.kb.log(user, question, "chat", done)
+            return web.json_response({"route": "chat", "reply": SIGN_OFF_REPLY[done]})
+        if is_greeting(question) or is_about_me(question):
+            self.kb.log(user, question, "intro")
+            return web.json_response({"route": "intro", "reply": None})
+
+        try:
+            reply, route, detail = await asyncio.wait_for(self.brain.answer(question), config.WEB_TIMEOUT)
+        except asyncio.TimeoutError:
+            log.warning("web: answer took over %.1fs", config.WEB_TIMEOUT)
+            reply, route, detail = None, "timeout", ""
+        self.kb.log(user, question, route, detail)
+        if route in ("miss", "hub_down", "timeout") or not reply:
+            return web.json_response({"route": route, "reply": None})
+        return web.json_response({"route": route, "reply": for_web(reply)})

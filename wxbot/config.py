@@ -39,6 +39,10 @@ HUB_I18N_DIR = Path(os.environ.get("WXBOT_HUB_I18N_DIR", str(DATA / "hub-i18n"))
 # 公众号 backend under 设置与开发 → 基本配置 → 服务器配置.
 MP_TOKEN = os.environ.get("WXBOT_MP_TOKEN", "")
 MP_PORT = int(os.environ.get("WXBOT_MP_PORT", "8102"))
+# Monash Hub's "Ask" panel asks through POST /web/ask (wxbot/web.py) with this as a bearer token. Empty turns the
+# route off. WEB_TIMEOUT caps one answer, RAG included, so the panel never waits longer than this.
+WEB_SECRET = os.environ.get("WXBOT_WEB_SECRET", "")
+WEB_TIMEOUT = float(os.environ.get("WXBOT_WEB_TIMEOUT", "12"))
 
 # 公众号 API (optional). Only used by `python -m wxbot mamo-sync-api`.
 MP_APPID = os.environ.get("WXBOT_MP_APPID", "")

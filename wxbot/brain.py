@@ -104,6 +104,11 @@ def codes_in(text: str) -> set[str]:
 HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
 FORGET = {"删除我的数据", "删除我的记录", "删掉我的数据", "删掉我的记录"}
 HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
+
+
+def ask_owner_tail() -> str:
+    """The line under a partial answer in WeChat. The website drops it: 「人工」 means nothing there."""
+    return "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。"
 # What a 公众号 reply may spend in Brain.answer when the rules already have something to say: mp.REPLY_BUDGET_S
 # is 4 s and the rest is WeChat, the outbox and the XML.
 MP_BUDGET_S = 3.5
@@ -363,7 +368,7 @@ class Brain:
             parts.append(h.text)
             route.append("hub")
         if parts:
-            tail = "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。"
+            tail = ask_owner_tail()
             body = self._with_hub("\n\n".join(parts), question, sep="\n\n",
                                   room=config.REPLY_BYTES - len(tail.encode()))
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))

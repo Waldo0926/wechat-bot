@@ -1,0 +1,119 @@
+import asyncio
+
+import pytest
+from aiohttp import web as aioweb
+from aiohttp.test_utils import TestClient, TestServer
+
+from wxbot import config, hub, web
+from wxbot.brain import Brain, ask_owner_tail
+from wxbot.kb import KB
+
+SECRET = "s3cret"
+AUTH = {"Authorization": f"Bearer {SECRET}"}
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    async def no_hub(http, q, timeout=3.0):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    kb = KB(tmp_path / "kb.sqlite")
+    brain = Brain(kb, http=None, admins=set())
+    return kb, brain, web.WebAPI(brain, kb, secret=SECRET)
+
+
+def run(api, coro_fn):
+    async def go():
+        app = aioweb.Application()
+        api.install(app)
+        async with TestClient(TestServer(app)) as c:
+            return await coro_fn(c)
+    return asyncio.run(go())
+
+
+def ask(question, visitor="v1", headers=AUTH):
+    async def go(c):
+        r = await c.post("/web/ask", json={"question": question, "visitor": visitor}, headers=headers)
+        return r.status, (await r.json() if r.content_type == "application/json" else None)
+    return go
+
+
+def test_a_taught_answer_comes_back_without_the_wechat_lines(env):
+    kb, _, api = env
+    kb.add_qa("怎么进群", "加微信 MonashGuide，备注马莫进群")
+    status, body = run(api, ask("怎么进群"))
+    assert status == 200 and body["route"] == "qa"
+    assert "MonashGuide" in body["reply"]
+    assert web.MORE_ON_HUB not in body["reply"] and "「人工」" not in body["reply"]
+
+
+def test_a_miss_is_not_forwarded_to_the_owner(env):
+    kb, _, api = env
+    status, body = run(api, ask("食堂哪家好吃"))
+    assert (status, body) == (200, {"route": "miss", "reply": None})
+    assert kb.open_pending() == []
+
+
+def test_who_are_you_is_left_to_the_panel(env):
+    _, _, api = env
+    assert run(api, ask("你好"))[1] == {"route": "intro", "reply": None}
+    assert run(api, ask("你是谁"))[1] == {"route": "intro", "reply": None}
+
+
+def test_thanks_gets_a_short_line(env):
+    _, _, api = env
+    status, body = run(api, ask("好的谢谢学长"))
+    assert status == 200 and body["route"] == "chat" and "不客气" in body["reply"]
+
+
+def test_wrong_or_missing_token_is_refused(env):
+    _, _, api = env
+    assert run(api, ask("怎么进群", headers={"Authorization": "Bearer nope"}))[0] == 401
+    assert run(api, ask("怎么进群", headers={}))[0] == 401
+
+
+def test_empty_question_or_visitor_is_a_bad_request(env):
+    _, _, api = env
+    assert run(api, ask("  "))[0] == 400
+    assert run(api, ask("怎么进群", visitor=""))[0] == 400
+
+
+def test_the_route_is_off_without_a_secret(env):
+    kb, brain, _ = env
+    assert run(web.WebAPI(brain, kb, secret=""), ask("怎么进群"))[0] == 404
+
+
+def test_one_visitor_is_rate_limited(env):
+    _, _, api = env
+
+    async def many(c):
+        codes = []
+        for _ in range(10):
+            r = await c.post("/web/ask", json={"question": "食堂哪家好吃", "visitor": "busy"}, headers=AUTH)
+            codes.append(r.status)
+        return codes
+    codes = run(api, many)
+    assert codes[:8] == [200] * 8 and 429 in codes[8:]
+
+
+def test_the_log_holds_a_hash_not_the_visitor_id(env):
+    kb, _, api = env
+    run(api, ask("食堂哪家好吃", visitor="browser-key-123"))
+    users = [row[0] for row in kb.db.execute("SELECT user_id FROM log")]
+    assert users and all(u.startswith(web.PREFIX) and "browser-key-123" not in u for u in users)
+
+
+def test_a_slow_answer_times_out_as_a_miss(env, monkeypatch):
+    _, brain, api = env
+    monkeypatch.setattr(config, "WEB_TIMEOUT", 0.05)
+
+    async def slow(question, budget_s=None):
+        await asyncio.sleep(1)
+        return "too late", "qa", ""
+    monkeypatch.setattr(brain, "answer", slow)
+    assert run(api, ask("怎么进群"))[1] == {"route": "timeout", "reply": None}
+
+
+def test_for_web_drops_only_the_wechat_lines():
+    text = "答案\n🔗 https://x\n📘 Monash Hub 上查看更多：https://h/search?q=1" + ask_owner_tail()
+    assert web.for_web(text) == "答案\n🔗 https://x"

@@ -3,6 +3,18 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-10-29
+
+### Added / 新增
+- **Monash Hub's Ask panel answers through the bot.** `POST /web/ask` (`wxbot/web.py`) runs the same answer as the
+  公众号 (taught Q&A, Monash Hub, 马莫百科 articles, RAG quotes) for the "提问" panel on monashhub.secureview.tech,
+  behind a bearer token in `WXBOT_WEB_SECRET`. The 「回复人工」 line and the link back to Monash Hub are left off. A
+  question it cannot answer is not forwarded to the owner; the website asks the visitor to send it to the 公众号.
+  Visitors are logged under a hash. Setup in docs/OPERATIONS.md §5c. /
+  Monash Hub 网页右下角的“提问”现在通过机器人回答。新增 `POST /web/ask`（`wxbot/web.py`），走和公众号一样的回答流程
+  （已教问答、Monash Hub、马莫百科文章、RAG 引用），用 `WXBOT_WEB_SECRET` 做 Bearer 验证。网页上去掉「回复人工」和指回
+  Monash Hub 的那一行。答不上来的问题不会从网页转给作者，网页会请访客去公众号发问。访客 ID 只以哈希记录。配置见运维手册 §5c。
+
 ## 2026-10-28
 
 ### Changed / 改动
