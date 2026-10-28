@@ -5,6 +5,18 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-10-28
 
+### Changed / 改动
+- **Printing and Network account answers follow the posters by the library printers.** Three posters on the wall
+  by the level 1 printers cover activating the Network account (default password Welcome2026!), resetting its
+  password and topping up print credit. The answers now give the login page both QR codes open
+  (mumsspr.monash.edu.my/Home/Login), the STUDENT\username format, Forgot your password?, the payment methods the
+  top-up poster lists (ShopeePay instead of GrabPay) and Canon's address for credit that did not arrive or refunds.
+  The Network account answer no longer says the first password is only given at orientation. /
+  打印和 Network 账号的回答按图书馆 1 楼打印机旁墙上的三张海报更新：激活 Network 账号（默认密码 Welcome2026!）、
+  重置密码、打印充值。现在会给出两个二维码进的登录页（mumsspr.monash.edu.my/Home/Login）、STUDENT\用户名的写法、
+  Forgot your password? 重置方法、充值海报上的付款方式（ShopeePay，不是 GrabPay），以及充值没到账或退款找 Canon
+  的邮箱。Network 账号那条不再说初始密码只在迎新日现场给。
+
 ### Fixed / 修复
 - **"接下来有哪些假期" gets the Hub's holiday dates.** It had no when-word, so it went to the RAG answer, which
   quoted the taught "这学期什么时候放假" (go read Principal Dates). Holiday questions that ask for a list (哪些, 什么,
