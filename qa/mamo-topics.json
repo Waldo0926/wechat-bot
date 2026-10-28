@@ -603,9 +603,12 @@
    "uniflow",
    "打印额度",
    "打印二维码在哪",
-   "打印的二维码在哪"
+   "打印的二维码在哪",
+   "打印机登录不了",
+   "打印充值没到账",
+   "打印充值退款"
   ],
-  "answer": "【马来西亚校区】打印、复印、扫描都在 Canon 多功能打印机上，按 ITS 官网打印页和里面的 PDF 指引：\n1. 先充值：打开 https://printcredittopup.monash.edu.my/ 输入 Login ID，选 RM5/10/20/50/100，点 Top Up Now，同意条款后用银行卡、网银或 Touch 'n Go、Boost、GrabPay 付款，不收手续费。\n2. 第一次用要注册学生卡：在打印机读卡器上刷学生卡，输入 Network 账号的用户名和密码，点 Login。以后刷卡就能登录；没带卡也可以用 Network 账号密码登录。注册不了找 ITS。\n3. 发打印：学校电脑 File > Print，选 \\\\mum-its-prnstd\\SecurePrint_Student；自己的电脑在校园网内用学校邮箱登录 https://mumstudent.sg.uniflowonline.com/ ，在 Start printing 里拖入文件（网页打印只能单面）；手机用 uniFLOW Online Print & Scan 应用。\n4. 取件：到打印机刷卡，点 Secure Print，选文件，点 Print + Delete，再按 Start。\n5. 价格：黑白 A4/A3 每面 RM0.08，彩色每面 RM1.10，双面按两面收。选错彩色、单双面、份数打出来的不退款。\n6. 打印机在图书馆 1 楼和 3 楼，需要帮忙找 1 楼服务台的图书馆工作人员。\n每一步的图文指引（含复印、扫描）：https://monashhub.secureview.tech/guides/malaysia-our-services-printing-services#first-time-login\n补充：图书馆一楼墙上有二维码和使用指引，登录电脑的账号密码墙上也有说明。\n🔗 https://www.monash.edu.my/its/our-services/students/printing-services"
+  "answer": "【马来西亚校区】打印、复印、扫描都在 Canon 多功能打印机上，按 ITS 官网打印页和里面的 PDF 指引：\n1. 先充值：打开 https://printcredittopup.monash.edu.my/ ，Network ID 填邮箱 @ 前面那串，选金额点 Top Up Now，用网银、Visa/Mastercard 或 Touch 'n Go、Boost、ShopeePay 付款，不收手续费。充值没到账或要退款，发邮件到 CMM_Monash@cmm.canon.com.my\n2. 新生先激活 Network 账号：打开 https://mumsspr.monash.edu.my/Home/Login ，用户名填 STUDENT\\邮箱 @ 前面那串（如 STUDENT\\mbar0001），默认密码 Welcome2026!（以墙上为准），登录后改成自己的密码。忘了密码也在这里点 Forgot your password? 重置。\n3. 第一次用要注册学生卡：在打印机读卡器上刷学生卡，输入 Network 账号的用户名和密码，点 Login。以后刷卡就能登录；没带卡也可以用 Network 账号密码登录。注册不了找 ITS。\n4. 发打印：学校电脑 File > Print，选 \\\\mum-its-prnstd\\SecurePrint_Student；自己的电脑在校园网内用学校邮箱登录 https://mumstudent.sg.uniflowonline.com/ ，在 Start printing 里拖入文件（网页打印只能单面）；手机用 uniFLOW Online Print & Scan 应用。\n5. 取件：到打印机刷卡，点 Secure Print，选文件，点 Print + Delete，再按 Start。\n6. 价格：黑白 A4/A3 每面 RM0.08，彩色每面 RM1.10，双面按两面收。选错彩色、单双面、份数打出来的不退款。\n7. 打印机在图书馆 1 楼和 3 楼，需要帮忙找 1 楼服务台的图书馆工作人员。\n每一步的图文指引（含复印、扫描）：https://monashhub.secureview.tech/guides/malaysia-our-services-printing-services#first-time-login\n图书馆一楼打印机旁墙上有激活账号、重置密码和充值的二维码，扫码进的就是上面这几个网址。\n🔗 https://www.monash.edu.my/its/our-services/students/printing-services"
  },
  {
   "phrases": [
@@ -1057,9 +1060,13 @@
    "Network账号",
    "机房电脑怎么登录",
    "network账号初始密码",
-   "MFA怎么设置"
+   "MFA怎么设置",
+   "network账号默认密码",
+   "电脑密码忘了",
+   "network密码忘了",
+   "打印机密码忘了"
   ],
-  "answer": "【马来西亚校区】新生有两个账号：\n1. Monash IT 账号（学生邮箱、WES、Moodle 都用它）：国际生签证批准（VAL）后就可以注册。用 offer 信上的 Monash ID 在这里注册：https://account-registration.monash.edu/ ，按页面要求用大写。验证邮件会发到你填的个人邮箱，设好密码后在手机上开 MFA。建议再开自助重置密码：https://ims.monash.edu/ 。激活可能要几个小时，所以尽早做。在中国用安卓手机设置 MFA 可能出问题，看这里：https://www.monash.edu/esolutions/accounts-passwords/mfa-china\n2. Network 账号（机房电脑、打印、个人网盘）：迎新时创建，初始密码在迎新日现场给。拿到后在 https://mumsspr.monash.edu.my 改密码，用户名是 student\\加你的邮箱前缀。\n账号问题找 ITS Service Desk：+603-5514 6200，servicedesk.my@monash.edu",
+  "answer": "【马来西亚校区】新生有两个账号：\n1. Monash IT 账号（学生邮箱、WES、Moodle 都用它）：国际生签证批准（VAL）后就可以注册。用 offer 信上的 Monash ID 在这里注册：https://account-registration.monash.edu/ ，按页面要求用大写。验证邮件会发到你填的个人邮箱，设好密码后在手机上开 MFA。建议再开自助重置密码：https://ims.monash.edu/ 。激活可能要几个小时，所以尽早做。在中国用安卓手机设置 MFA 可能出问题，看这里：https://www.monash.edu/esolutions/accounts-passwords/mfa-china\n2. Network 账号（机房电脑、打印、个人网盘）：迎新时创建。打开 https://mumsspr.monash.edu.my/Home/Login 激活（图书馆 1 楼打印机旁墙上有二维码），用户名填 STUDENT\\邮箱 @ 前面那串（如 STUDENT\\mbar0001，研究生是 ADMIN\\），默认密码 Welcome2026!（以墙上海报为准，每年可能会换），登录后改成自己的密码。忘了 Network 密码：同一个网址点 Forgot your password?，输入 STUDENT\\用户名 重置。\n账号问题找 ITS Service Desk：+603-5514 6200，servicedesk.my@monash.edu",
   "url": "https://www.monash.edu.my/lets-begin/enrolment/enrolment2"
  },
  {
