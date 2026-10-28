@@ -41,6 +41,9 @@ From a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
 .venv/bin/python -m pytest -q && ./deploy/push.sh
 ```
 
+The first time on a laptop there is no `.venv` yet: `python3 -m venv .venv && .venv/bin/pip install -r
+requirements-dev.txt`. When the same commit has already passed CI on GitHub, `./deploy/push.sh` alone is enough.
+
 `push.sh` rsyncs the code (excluding `venv/`, `data/`, `.env`), runs `deploy/install.sh` (creates the `wxbot` user and
 venv if missing, installs requirements, installs the systemd units) and restarts the service. **Do not rsync by hand
 with `--delete`**: that once removed the VPS venv. The iLink update cursor is stored in the database, so a restart
