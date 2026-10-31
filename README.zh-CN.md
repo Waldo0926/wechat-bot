@@ -1,5 +1,8 @@
 # wechat-bot：马莫百科问答机器人
 
+> **私人实现仓库**：这里是我自己运行的公众号机器人代码与部署记录。供同学查看的公开版本在[mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot)。两个仓库不保证每次提交都同步，请以公开版README说明其支持范围；私人令牌、聊天和部署数据不要放进公开Issue。
+
+
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
 [![在线率](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWaldo0926%2Fuptime%2FHEAD%2Fapi%2Fmumguide-bot%2Fuptime.json)](https://waldo0926.github.io/uptime/history/mumguide-bot)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
