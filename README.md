@@ -1,5 +1,8 @@
 # wechat-bot: 马莫百科 Q&A bot
 
+> **Private implementation repository.** This documents my own operational bot and deployment. The separately maintained, public-facing source and documentation are in [mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot). Check that public repository for supported features; do not assume these two copies are synchronized commit by commit. Keep private tokens, chats and deployment values out of public issues.
+
+
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
 [![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWaldo0926%2Fuptime%2FHEAD%2Fapi%2Fmumguide-bot%2Fuptime.json)](https://waldo0926.github.io/uptime/history/mumguide-bot)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
