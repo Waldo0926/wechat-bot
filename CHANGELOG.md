@@ -3,6 +3,11 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-03
+
+- Start alert cooldown only after delivery succeeds; suppress in-flight duplicates and retry subsequent matching events after 60 seconds on failure. Forward fixed summaries rather than raw logs, and fall back when ClawBot has no reachable admins.
+- 告警成功发送后才进入冷却，抑制发送中的重复项，失败后 60 秒可由下一条同类日志重试；只发送固定摘要，没有可达 ClawBot 管理员时使用既有兜底。
+
 ## 2026-10-29
 
 ### Added / 新增

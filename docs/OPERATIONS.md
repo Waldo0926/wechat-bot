@@ -337,3 +337,5 @@ then shows how often the judge agrees.
 
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
+
+Alert delivery accounting: normal cooldown starts after success. A failed delivery remains eligible for retry on the next matching event after 60 seconds; no new timer is installed. Raw log content is kept local. If the only admins belong to MP/PC channels, use the configured MonashGuide owner fallback instead of treating an empty ClawBot recipient list as success. This change is tested locally and is not a production deployment.

@@ -281,3 +281,5 @@ See [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md) and the [open issues](https
 Maintainers and AI agents: read [AGENTS.md](AGENTS.md) first.
 
 No licence has been chosen yet (private repository).
+
+Alert cooldowns begin only after successful delivery. Failed sends use a 60-second backoff on the next matching log event; duplicate in-flight alerts are suppressed. Messages contain fixed summaries, not raw logs. If there are no reachable ClawBot admins, alerts use the existing MonashGuide fallback or report delivery failure.
