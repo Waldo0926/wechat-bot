@@ -219,3 +219,5 @@ docs/           运维手册（中文 / English）
 见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md) 和[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues)。维护者和 AI 助手：先读 [AGENTS.md](AGENTS.md)。
 
 还没有选择开源许可证（私有仓库）。
+
+告警只有成功发送后才开始正常冷却；发送失败时等待 60 秒，在下一条同类日志出现时重试，并抑制发送中的重复项。消息只含固定摘要，不附原始日志。没有可达 ClawBot 管理员时使用已有 MonashGuide 兜底，否则明确记为发送失败。
