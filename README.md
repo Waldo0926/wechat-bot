@@ -180,7 +180,8 @@ read by hand against their passages. The current numbers are in [docs/EVAL.md](d
 | `删数据 编号` | delete everything stored about the person who asked 待答 #编号 (when they ask for it) |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |
 | `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |
-| `待答` · `答 编号 答案` · `忽略 编号` | pending questions with how long they waited; answer (also `编号 答案`, or quote the note; again to correct it) / skip |
+| `待答` · `答 编号 答案` · `忽略 编号 [编号 …]` | pending questions with how long they waited; answer (also `编号 答案`, or quote the note; again to correct it) / skip one or many (`忽略 12 13 14`, `忽略 12-20`, `忽略 全部`, or quote a note and say `跳过`) |
+| a plain message, no command | `问题？答案`, a first line and the rest, `标题：内容` or one full statement is stored as a pair (`wxbot/teach.py`). When a pair about the same thing exists, one digit chooses replace / add / keep both. A line that repeats a waiting question and says more answers it; a short line ("可以") asks which waiting question it answers before anything is sent. `撤销` takes back the last pair stored or changed this way; `记 一句话` forces a line that reads like a question |
 | `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | add / remove a 马莫百科 article (a bare link also works) |
 | `关注语 [新内容]` | show / set the welcome message |
 | `未命中 [天数]` | questions nobody could answer in the last days (default 7), with the Q&A each almost hit and the `也问` to send; and questions answered with "你问的是不是…" |
@@ -273,6 +274,7 @@ wxbot/
   retrieve.py   hybrid search over the chunks (word overlap + vectors, RRF)
   llm.py        OpenAI-compatible chat client (plain aiohttp)
   rag.py        the RAG answer: prompt, citation check, cache, timeout
+  teach.py      what a plain message from the owner means: new knowledge, a correction, or an answer
   triage.py     which misses are worth forwarding to the owner
   coverage.py   `coverage`: which common questions the bot answers, guesses at or forwards
   evaluate.py   `eval`: rules against the RAG answer on eval/questions.jsonl, writes the report

@@ -52,6 +52,15 @@ Not every miss is forwarded (owner, 2026-11-16: pointless notes spoil his mood a
 adverts, chasing, graded work) and `screen_miss` after a miss (too vague, general chatbot requests, remarks that ask
 nothing). Held messages are logged as route `screened` with the kind in `detail`, and `未命中` lists them. When in
 doubt it forwards; add a case to `tests/test_triage.py` (`REAL` or `HELD`) whenever the rules change.
+The owner does not have to use commands (his words, 2026-11-17: the fixed formats are a chore, so he often does not
+reply). `wxbot/teach.py` reads a plain message from him as knowledge (`问题？答案`, first line + rest, `标题：内容`, or a
+statement), `Brain._owner_note` stores it, asks one digit when a pair about the same thing exists, and treats a line that
+repeats a waiting question as its answer. Anything that would send text to an asker on a guess asks him first. A question
+from him is still just answered. `忽略` takes any number of ids, ranges or `全部`.
+
+Matching: a phrasing taught word for word wins a tie (`KB.match_qa`), and a near-identical phrasing that differs only by a
+没有 / 不用 is offered as a guess, never given as the answer (`kb.denies`, `brain.OPPOSITE_FROM`).
+
 `eval/common-questions.txt` is the list of what students and parents ask; `python -m wxbot coverage` reports which of
 them the bot answers, and `tests/test_coverage.py` fails if the screen would hold any of them back.
 

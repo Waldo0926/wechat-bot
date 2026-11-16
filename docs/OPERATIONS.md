@@ -190,7 +190,16 @@ M-Pass, hurdles and supplementary assessment). After `deploy/push.sh` it is on t
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/parents-topics.json
 ```
+
+`qa/parents-topics.json` holds 23 answers for what parents and applicants ask (高考 and other entry scores, 没有高考成绩, MUFY,
+Diploma, IELTS, scholarships, transfer to Australia, exchange programs, fees and the 6% service tax, visa cost, living costs,
+accommodation, the health centre, insurance, campus security, the testamur, 学历认证, rankings, what the university may tell
+parents, the campus, and applying through the author). Every sentence comes from the Monash Hub parents page, which was
+checked against the official pages on the dates the answers give, and each answer ends with the official link. Fees, scores
+and rankings change every year: when the parents page is updated, update this file and import it again with `--replace`.
+`tests/test_qa_seeds.py` checks that no phrasing in `qa/` belongs to two pairs and that every phrasing finds its own pair.
 
 Importing again skips pairs already there, but adds any new phrasings the file has for them. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
 edit an answer in the file instead, import with `--replace`: the pair with the same first phrasing gets the new answer

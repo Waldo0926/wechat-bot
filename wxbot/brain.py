@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 
-from . import config, hub, mamo, triage
-from .kb import KB, Match, clear_lead
+from . import config, hub, mamo, teach, triage
+from .kb import KB, Match, clear_lead, denies, squeeze
 
 if TYPE_CHECKING:
     from .rag import Rag
@@ -111,6 +111,9 @@ def ask_owner_tail() -> str:
     return "\n\n如果没解决你的问题，回复「人工」我帮你转给 " + config.OWNER_NAME + "。"
 # What a 公众号 reply may spend in Brain.answer when the rules already have something to say: mp.REPLY_BUDGET_S
 # is 4 s and the rest is WeChat, the outbox and the XML.
+# From this score up the question and the phrasing are the same words, so a 没有 or 不用 in only one of
+# them reverses the meaning instead of rewording it.
+OPPOSITE_FROM = 0.9
 MP_BUDGET_S = 3.5
 
 
@@ -163,7 +166,10 @@ ADMIN_HELP = """管理命令（只有你能用）：
 待答                  —— 没答上来的问题
 答 编号 答案 [| 链接]    —— 回复提问人，并把这组问答记住
                         （也可以直接发「编号 答案」，或引用待答通知直接写答案）
-忽略 编号              —— 跳过一个待答问题
+忽略 编号 [编号 …]      —— 跳过待答问题，可以一次写多个（忽略 12 13 14、忽略 12-20），「忽略 全部」全部跳过
+直接发一句话            —— 不用命令：「问题？答案」「标题：内容」或者一句完整的陈述，我会自己记成问答；
+                        和已有的问答是同一件事时，回一个数字选择替换、补充还是另存；回「撤销」收回刚记的
+记 一句话               —— 强制把这句记下来（句子里有“什么”“怎么”被当成提问时用）
 收录 公众号文章链接      —— 把马莫百科文章加进知识库（直接发链接也行）
 删文 编号              —— 移除一篇文章
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
@@ -172,9 +178,15 @@ ADMIN_HELP = """管理命令（只有你能用）：
 同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词
 管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
-_CMD = re.compile(r"^[/#]?(教|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理员|管理|管理帮助)"
+_CMD = re.compile(r"^[/#]?(教|记|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理员|管理|管理帮助)"
                   r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
+# Said without a space, so _CMD does not see the command in it.
+_IGNORE_ALL = re.compile(r"^(全部忽略|忽略全部|忽略所有|都忽略|全都忽略|全部跳过)$")
+SKIP_WORDS = {"忽略", "跳过", "不用回", "不回", "不用管", "不管"}
+UNDO = {"撤销", "撤回", "撤销刚才的"}
+CHOICE_TTL_S = 600
+_ENDS_ASKING = re.compile(r"([?？]|吗|呢|么|嘛)\s*$")
 _PENDING_NOTE = re.compile(r"待答\s*#(\d+)")
 # The bare "12 answer" shortcut needs a space after the number: "3门课挂了怎么办" is a question.
 _ID_THEN_ANSWER = re.compile(r"^#?(\d+)\s+(\S.*)$", re.S)
@@ -235,6 +247,11 @@ class Brain:
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
         self._pairing: tuple[str, float] | None = None   # (code, expires at), kept in memory: a restart voids it
         self._pair_fails = 0
+        # What the owner's next digit answers ("回 1 换成新的 …"), and how to take back the last thing a
+        # plain message of his changed. Both in memory: a restart only loses a pending yes or no.
+        self._choice: dict[str, dict] = {}
+        self._undo: dict[str, tuple] = {}
+        self._who = ""
 
     # -- answering ------------------------------------------------------------------------------
     @staticmethod
@@ -321,7 +338,11 @@ class Brain:
         codes = codes_in(question)
         if top and codes and not codes & codes_in(top.phrase):
             top = None
-        if top and top.score >= config.QA_STRONG and clear_lead(qa, config.QA_MARGIN):
+        # 没有雅思成绩可以申请吗 against a pair taught as 雅思成绩可以申请吗: the same words, the opposite
+        # case. Such a match is offered as a guess ("你问的是不是…"), never given as the answer. Only for a
+        # near-identical phrasing: 出勤率不够会怎样 and 出勤率低于80% say the same thing in other words.
+        opposite = bool(top) and top.score >= OPPOSITE_FROM and denies(question) != denies(top.phrase)
+        if top and top.score >= config.QA_STRONG and clear_lead(qa, config.QA_MARGIN) and not opposite:
             self.kb.hit(top.id)
             return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
 
@@ -399,6 +420,19 @@ class Brain:
         is_admin = user_id in self.admins or bool(self.owner_pc and user_id == self.owner_pc)
 
         if is_admin:
+            self._who = user_id
+            reply = await self._picked(user_id, text)
+            if reply is None and text in UNDO:
+                reply = self._undo_last(user_id)
+            if reply is not None:
+                self.kb.log(user_id, text, "command")
+                outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
+                return outs
+            noted = _PENDING_NOTE.search(quoted or "")
+            if _IGNORE_ALL.match(text):
+                text = "忽略 全部"
+            elif noted and text in SKIP_WORDS:
+                text = f"忽略 {noted.group(1)}"         # quoting a note and saying 跳过 skips that one
             cmd = _CMD.match(text)
             answer_args = None if cmd else self._as_answer(text, quoted)
             if cmd or answer_args:
@@ -409,6 +443,12 @@ class Brain:
                 return outs
             if mamo.ARTICLE_URL.fullmatch(text):
                 return [Out(user_id, await self._command("收录", text))]
+            # Not a command: knowledge he is telling the bot, or the answer to a waiting question (teach.py).
+            reply = await self._owner_note(user_id, text)
+            if reply is not None:
+                self.kb.log(user_id, text, "command")
+                outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
+                return outs
 
         if not is_admin and self._rate_limited(user_id):
             return []
@@ -451,7 +491,8 @@ class Brain:
         if reply:
             return [Out(user_id, reply)]
         if is_admin:
-            return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）")]
+            return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）\n"
+                        "想让我记住什么，直接发一句完整的话就行，比如「学生证丢了去 Student Services 补办」。")]
         return self._escalate(user_id, explicit=False)
 
     def _screened(self, user_id: str, text: str, kind: str) -> list[Out]:
@@ -533,7 +574,8 @@ class Brain:
         head = f"❓ 待答 #{pid}（来自 {_short(user_id)}" + ("，有补充" if again else "") + (f"，{n} 句" if n > 1 else "") + "）"
         said = ("\n\n同一时间还说了（机器人答过）：\n" + "\n".join(f"· {q}" for q in around)) if around else ""
         keep = "会发给对方（几句合起来的不记成问答）" if n > 1 else "会发给对方并记住这组问答"
-        return f"{head}\n{question}{said}\n\n回复「答 {pid} 你的答案」{keep}；「忽略 {pid}」跳过。"
+        return (f"{head}\n{question}{said}\n\n回复「答 {pid} 你的答案」{keep}；「忽略 {pid}」跳过。"
+                "\n也可以直接回一句话当答案，忽略可以一次写多个编号")
 
     def note_targets(self) -> list[str]:
         # An admin on the 公众号 can use the commands but cannot be pushed to; a note queued for them
@@ -634,11 +676,144 @@ class Brain:
         self.kb.log(asker, p["question"], "learned", f"qa#{qa_id}")
         return qa_id
 
+    # -- what the owner says without a command (teach.py) --------------------------------------------
+    async def _owner_note(self, user_id: str, text: str) -> str | None:
+        """Knowledge in a plain message from the owner, or the answer to a waiting question. None when the
+        message is a question (he is trying the bot), a greeting or a thanks: those go on as before."""
+        low = text.lower().strip(" !！。.~")
+        if (not text or sign_off(text) or is_greeting(text) or is_about_me(text) or low in HUMAN or low in FORGET
+                or _PAIR.match(text) or squeeze(text).isdigit()):
+            return None
+        note = teach.parse(text)
+        waiting = self.kb.open_pending(50)
+        pid = teach.which_pending(text, [(r["id"], r["question"]) for r in waiting]) if waiting else None
+        if pid and not _ENDS_ASKING.search(text):
+            # It repeats a waiting question and says more than it: the answer, even with a 哪里 in it
+            # ("生活费一个月 2000 到 3000 马币，看住哪里"). The same or a shorter line is him trying the bot.
+            asked = next(r["question"] for r in waiting if r["id"] == pid)
+            if len(squeeze(text)) > len(squeeze(asked)) + 3:
+                return await self._command("答", f"{pid} {text}")
+        if note is None:
+            # Too short to be knowledge ("可以", "没有上限"): only ever the answer to something waiting.
+            if teach.asks(text) or not waiting or not squeeze(text):
+                return None
+            return self._ask_which(user_id, text, None, waiting)
+        if note.guessed and waiting:
+            if len(waiting) == 1 and time.time() - waiting[0]["created_at"] < 7200:
+                # He was just told about it, and this may well be his reply. A wrong guess would send the
+                # line to a stranger, so one digit settles it.
+                return self._ask_which(user_id, text, note, waiting)
+        return self._remember(user_id, note)
+
+    def _ask_which(self, user_id: str, text: str, note: teach.Note | None, waiting: list) -> str:
+        if len(waiting) == 1:
+            p = waiting[0]
+            self._choice[user_id] = {"kind": "confirm", "pid": p["id"], "text": text, "note": note, "at": time.time()}
+            asked = p["question"].replace("\n", " / ")
+            return (f"这句是回答待答 #{p['id']}「{asked}」吗？\n回 1：是，发给对方并记住\n"
+                    + ("回 2：不是，记成新知识\n" if note else "") + "回 0：都不是")
+        recent = waiting[-5:]
+        self._choice[user_id] = {"kind": "which", "ids": [r["id"] for r in waiting], "text": text, "note": note,
+                                 "at": time.time()}
+        lines = "\n".join(f"#{r['id']} {r['question'].replace(chr(10), ' / ')[:40]}" for r in recent)
+        return (f"这句是回答哪一条？回编号就行：\n{lines}\n"
+                + ("回 0：都不是，记成新知识" if note else "回 0：都不是"))
+
+    def _remember(self, user_id: str, note: teach.Note) -> str:
+        """Store what the owner said. When a pair about the same thing exists he chooses, with one digit,
+        between replacing its answer, adding to it and keeping both."""
+        kb = self.kb
+        found = kb.match_qa(note.question, limit=2)
+        if found and found[0].score >= config.QA_STRONG and clear_lead(found, config.QA_MARGIN):
+            qa_id = found[0].id
+            row = kb.get_qa(qa_id)
+            if squeeze(row["answer"]) == squeeze(note.answer):
+                return f"#{qa_id} 已经是这个答案了，没有改动"
+            self._choice[user_id] = {"kind": "merge", "id": qa_id, "note": note, "at": time.time()}
+            first = (kb.phrases(qa_id) or [""])[0]
+            old = row["answer"] if len(row["answer"]) <= 120 else row["answer"][:120] + "…"
+            return (f"这条和 #{qa_id}「{first}」像是同一件事\n现在的答案：{old}\n\n"
+                    "回 1：换成新的\n回 2：接在现有答案后面\n回 3：另存一条\n回 0：不记")
+        return self._create(user_id, note)
+
+    def _create(self, user_id: str, note: teach.Note) -> str:
+        qa_id = self.kb.add_qa(note.question, note.answer, note.url)
+        for phrase in note.more:
+            self.kb.add_phrase(qa_id, phrase)
+        self._undo[user_id] = ("delete", qa_id)
+        hint = (f"\n\n问法是我从这句话里取的，不合适就发「也问 {qa_id} 更好的问法」，记错了回「撤销」" if note.guessed
+                else "\n\n记错了回「撤销」")
+        return (f"✅ 记住了 #{qa_id}\n问：{note.question}\n答：{note.answer}"
+                + (f"\n🔗 {note.url}" if note.url else "") + hint)
+
+    async def _picked(self, user_id: str, text: str) -> str | None:
+        """The owner's digit after the bot asked him to choose. Anything else drops the question."""
+        choice = self._choice.pop(user_id, None)
+        digits = text.strip().lstrip("#")
+        if not choice or time.time() - choice["at"] > CHOICE_TTL_S or not digits.isdigit():
+            return None
+        n, note, kb = int(digits), choice.get("note"), self.kb
+        if choice["kind"] == "merge":
+            qa_id = choice["id"]
+            row = kb.get_qa(qa_id)
+            if n == 3:
+                return self._create(user_id, note)
+            if n in (1, 2) and row:
+                answer = note.answer if n == 1 else f"{row['answer']}\n{note.answer}"
+                kb.update_qa(qa_id, answer, note.url)
+                self._undo[user_id] = ("restore", qa_id, row["answer"], row["url"])
+                return (f"✅ #{qa_id} 的答案" + ("换成新的了" if n == 1 else "后面加上了这句") + f"\n答：{answer}"
+                        "\n\n不对就回「撤销」")
+            return "好，没有改动"
+        if choice["kind"] == "confirm":
+            if n == 1:
+                return await self._command("答", f"{choice['pid']} {choice['text']}")
+            return self._remember(user_id, note) if n == 2 and note else "好，没有改动"
+        if n in choice["ids"]:
+            return await self._command("答", f"{n} {choice['text']}")
+        if n == 0 and note:
+            return self._remember(user_id, note)
+        return "好，没有改动" if n == 0 else f"没有待答 #{n}，这句先不处理"
+
+    def _undo_last(self, user_id: str) -> str:
+        last = self._undo.pop(user_id, None)
+        if not last:
+            return "没有可以撤销的（只能撤销刚才自动记下或者改过的那一条）"
+        if last[0] == "delete":
+            return f"🗑 已撤销，#{last[1]} 删掉了" if self.kb.delete_qa(last[1]) else f"#{last[1]} 已经不在了"
+        _, qa_id, answer, url = last
+        return f"↩️ #{qa_id} 恢复成原来的答案了" if self.kb.update_qa(qa_id, answer, url) else f"#{qa_id} 已经不在了"
+
+    def _ignore(self, rest: str) -> str:
+        """「忽略 12」, 「忽略 12 13 14」, 「忽略 12-20」 or 「忽略 全部」: any number of waiting questions at once."""
+        ids = teach.numbers(rest)
+        if ids is None:
+            return "格式：忽略 编号 [编号 …]，或者「忽略 全部」"
+        waiting = {r["id"] for r in self.kb.open_pending(100000)}
+        if not ids:
+            if not waiting:
+                return "没有待答问题 👍"
+            ids = sorted(waiting)
+        done = [n for n in ids if n in waiting]
+        for n in done:
+            self.kb.close_pending(n, "ignored")
+        missing = [n for n in ids if n not in waiting]
+        if len(ids) == 1:
+            return f"已跳过 #{ids[0]}" if done else f"#{ids[0]} 不在待答列表里"
+        said = f"已跳过 {len(done)} 条：" + " ".join(f"#{n}" for n in done) if done else "一条都没跳过"
+        return said + ("\n不在待答列表里：" + " ".join(f"#{n}" for n in missing) if missing else "")
+
     # -- admin commands ---------------------------------------------------------------------------
     async def _command(self, cmd: str, rest: str) -> str:
         kb = self.kb
         if cmd in ("管理", "管理帮助"):
             return ADMIN_HELP
+
+        if cmd == "记":
+            note = teach.parse(rest, force=True)
+            return self._remember(self._who, note) if note else "格式：记 想让我记住的话"
+        if cmd == "忽略":
+            return self._ignore(rest)
 
         if cmd == "教":
             if "|" not in rest and "｜" not in rest and "\n" not in rest:
