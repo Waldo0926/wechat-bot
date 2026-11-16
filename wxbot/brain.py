@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 
-from . import config, hub, mamo
+from . import config, hub, mamo, triage
 from .kb import KB, Match, clear_lead
 
 if TYPE_CHECKING:
@@ -431,14 +431,45 @@ class Brain:
             return [Out(user_id, f"🗑 已经删掉你在这里留下的 {n} 条记录。以后再提问还会照常记录，用来改进回答。"
                         if n else "这里没有你的记录。")]
 
+        screen = config.SCREEN and not is_admin
+        if screen:
+            # Small talk, noise, swearing, adverts and "anyone there?" stop here, unless the owner taught an
+            # answer to exactly that (then it is his to give).
+            kind = triage.screen_early(text)
+            taught = self.kb.match_qa(text, limit=1) if kind else []
+            if kind and not (taught and taught[0].score >= config.QA_STRONG):
+                return self._screened(user_id, text, kind)
+
         self.last_question[user_id] = (time.time(), text)
         reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None)
+        kind = triage.screen_miss(text) if screen and not reply else None
+        if kind and not self._adds_to_open(user_id, text, kind):
+            if kind != "statement":
+                self.last_question.pop(user_id, None)      # 「人工」 after "怎么办" has nothing to pass on
+            return self._screened(user_id, text, kind)
         self.kb.log(user_id, text, route, detail)
         if reply:
             return [Out(user_id, reply)]
         if is_admin:
             return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）")]
         return self._escalate(user_id, explicit=False)
+
+    def _screened(self, user_id: str, text: str, kind: str) -> list[Out]:
+        """The short reply to a message that is not forwarded to the owner (triage.py)."""
+        self.kb.log(user_id, text, "screened", kind)
+        if kind in ("nudge", "vague", "statement") and self.kb.has_open_pending(user_id):
+            kind = "nudge_waiting"
+        said = triage.reply(kind)
+        return [Out(user_id, said)] if said else []
+
+    def _adds_to_open(self, user_id: str, text: str, kind: str) -> bool:
+        """A short line or a remark right after a question that went to the owner is usually the rest of
+        it ("是今年入学的", "我在马来西亚校区"). It joins that question while his note has not gone out yet;
+        after that only a remark with something in it does, since each addition sends him a new note."""
+        if kind not in ("vague", "statement") or _in_group(user_id):
+            return False
+        open_ = self.kb.recent_pending(user_id, config.PENDING_MERGE_S)
+        return bool(open_) and (open_["noted"] == 0 or len(triage.content(text)) >= 6)
 
     def _rate_limited(self, user_id: str) -> bool:
         now = time.time()
@@ -465,6 +496,10 @@ class Brain:
                 if open_["noted"] == 0:
                     return [Out(user_id, f"好的，会和你前面的问题一起转给 {config.OWNER_NAME} 🙏")] if explicit else []
                 return [Out(user_id, f"收到，已经补充给 {config.OWNER_NAME} 🙏")]
+        cap = config.PENDING_DAILY
+        if cap and self.kb.pending_since(user_id, time.time() - 86400) >= cap:
+            # One person sending question after question would fill the owner's chat.
+            return [Out(user_id, triage.reply("capped", n=cap))]
         pid = self.kb.add_pending(user_id, question, noted=_in_group(user_id) and bool(self.owner_pc))
         if _in_group(user_id) and self.owner_pc:
             # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
@@ -578,6 +613,11 @@ class Brain:
         if unsure:
             lines.append("拿不准才回答的（回了“你问的是不是…”）：")
             lines.extend(f"· {n}× {q} → #{i}「{(kb.phrases(i) or [''])[0]}」({s:.2f})" for q, n, i, s in unsure)
+        held = kb.screened(days, ("vague", "statement", "general"))
+        if held:
+            # So a real question the screen held back does not go unnoticed.
+            lines.append(f"没转给你的（近 {days} 天共拦下 {kb.screened_count(days)} 条，这里只列像问题的）：")
+            lines.extend(f"· {n}× {q}" for q, _, n in held)
         if not lines:
             return None
         lines.append("答得不对的，用「教」或「也问」补上；换个词就答不上的，用「同义词 词=词」。")

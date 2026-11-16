@@ -47,6 +47,12 @@ articles → medium/weak hub answers → (RAG, when on and the rules were not su
 miss) → miss (creates a `pending` row, tells
 the asker, notifies admins). A unit-code question ignores a taught Q&A that does not mention that unit.
 
+Not every miss is forwarded (owner, 2026-11-16: pointless notes spoil his mood and he stops wanting to answer).
+`wxbot/triage.py` runs twice in `Brain.handle`: `screen_early` before the knowledge base (noise, swearing, small talk,
+adverts, chasing, graded work) and `screen_miss` after a miss (too vague, general chatbot requests, remarks that ask
+nothing). Held messages are logged as route `screened` with the kind in `detail`, and `未命中` lists them. When in
+doubt it forwards; add a case to `tests/test_triage.py` (`REAL` or `HELD`) whenever the rules change.
+
 ## Things that will bite you (each cost real time)
 
 **公众号 (订阅号) limits**
