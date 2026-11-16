@@ -55,6 +55,11 @@
 | iLink「ClawBot」（腾讯官方个人机器人接口） | 只有作者 | 只属于扫码的那个号，别人加不了、也拉不进群，所以用作管理后台和告警渠道 |
 | MonashGuide 个人号，通过 jwping/wxbot（`wxbot/pcwx.py`） | 群聊、私聊 | 在群里被 @ 时回答；非官方方案，所以用单独的小号（封号风险作者已知晓）。设置 `WXBOT_OWNER_WXID` 后，待答通知通过它发到作者微信，ClawBot 掉线时告警也改走它 |
 
+**哪些不转给作者**：答不上来的消息在变成待答通知之前，先由 `wxbot/triage.py` 判断它像不像一个能回答的问题。闲聊（“哈哈哈你好可爱”）、
+乱码（“asdfgh”）、骂人、广告、“有人吗”、让机器人代做作业、通用聊天请求（“帮我翻译一下”）和没有内容的话（“怎么办”）只回一句短话，
+说明机器人能做什么，作者不会收到通知。提到课程代码，或者跟在 Monash 读书、生活有关的，照常转发。被拦下的会列在「未命中」的最后，
+误拦的真问题不会被漏掉。
+
 ## 为什么只许摘原句，不做普通的 RAG 机器人
 
 微信上的聊天机器人大多让大模型自己写回复。最有名的开源项目 [CowAgent](https://github.com/zhayujie/CowAgent)（原 chatgpt-on-wechat）在 README 里写的流程是：Agent 结合记忆、知识库和工具推理，再由模型生成回复。给生成的回复附上来源，也挡不住来源里没有的句子：一项对四个生成式搜索引擎的人工核查（[Liu、Zhang、Liang，EMNLP 2023 Findings](https://aclanthology.org/2023.findings-emnlp.467/)）发现，生成的句子只有 51.5% 能被它引用的来源完全支持。
@@ -168,6 +173,8 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_OUTBOX_DAYS` | `30` | 超过这个天数的公众号待发回复不再显示；已送出的过了这个天数就删除 |
 | `WXBOT_LOG_DAYS` | `90` | 同学的提问、已处理的待答和没送出的回复，过了这个天数就删除 |
 | `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | 提问人这么久没再发，才发待答通知；离上一句答不上来的这么近，就追加到同一条待答 |
+| `WXBOT_SCREEN` | `1` | 不算问题的消息（闲聊、乱码、骂人、广告、只有一句“怎么办”）只回一句短话，不发待答通知；设 `0` 恢复成全部转发 |
+| `WXBOT_PENDING_DAILY` | `5` | 同一个人 24 小时内最多转给作者几个问题；`0` 不限 |
 | `WXBOT_PCWX_API`、`WXBOT_PCWX_SECRET` | 无 | MonashGuide（jwping/wxbot）的 API 地址和回调密钥；都为空则关闭 |
 | `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | MonashGuide 回调监听地址（docker 网桥） |
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | 手打的"@名字"也算 @ 了机器人 |
@@ -203,6 +210,7 @@ wxbot/
   retrieve.py   片段的混合检索（词语重叠 + 向量，RRF 融合）
   llm.py        OpenAI 兼容的聊天接口客户端（直接用 aiohttp）
   rag.py        RAG 回答：提示词、引用检查、缓存、超时
+  triage.py     判断答不上来的消息值不值得转给作者
   evaluate.py   `eval`：在 eval/questions.jsonl 上比较规则和 RAG 回答，生成报告
 eval/           评测题目（和可选的人工标注）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）

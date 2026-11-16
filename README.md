@@ -72,6 +72,13 @@ Two WeChat channels, because each can do only part of the job:
 | iLink "ClawBot" (Tencent's official personal-bot API) | the owner only | private to the account that scanned the QR code; cannot be shared or join groups, so it is the admin console and the alert channel |
 | MonashGuide personal account via jwping/wxbot (`wxbot/pcwx.py`) | group chats, private chats | answers when @-ed in a group; unofficial, so it is a separate small account (ban risk accepted by the owner). With `WXBOT_OWNER_WXID` set, 待答 notes go to the owner's WeChat through it, and alerts fall back to it when ClawBot is down |
 
+**What is not forwarded.** Before a miss becomes a 待答 note, `wxbot/triage.py` checks that the message reads like
+a question someone could answer. Small talk ("哈哈哈你好可爱"), noise ("asdfgh"), swearing, adverts, "有人吗", requests
+to do graded work, general chatbot requests ("帮我翻译一下") and messages with nothing to act on ("怎么办") get a short
+reply that says what the bot is for, and the owner hears nothing. Anything that names a unit, or mentions study or life
+at Monash, still goes through. The owner sees what was held back at the end of `未命中`, so a real question caught by
+mistake does not go unnoticed.
+
 ## Why quote-only, and not a usual RAG bot
 
 Most chat bots on WeChat let a model write the reply. [CowAgent](https://github.com/zhayujie/CowAgent) (formerly chatgpt-on-wechat), the best-known open-source one, describes its pipeline as an agent that reasons over memory, knowledge and tools, after which "Models generate the response". Attaching sources to a generated reply does not stop a sentence that no source says: an audit of four generative search engines ([Liu, Zhang and Liang, Findings of EMNLP 2023](https://aclanthology.org/2023.findings-emnlp.467/)) found only 51.5% of generated sentences fully supported by their citations.
@@ -224,6 +231,8 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_OUTBOX_DAYS` | `30` | queued 公众号 replies older than this are not shown; delivered ones are deleted after it |
 | `WXBOT_LOG_DAYS` | `90` | students' questions, closed 待答 questions and undelivered replies are deleted after this |
 | `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | a 待答 note waits until the asker has been quiet this long; a miss this soon after their last one joins the same open question |
+| `WXBOT_SCREEN` | `1` | messages that are not a question for anyone (small talk, noise, swearing, adverts, "怎么办" on its own) get a short reply and no 待答 note; `0` forwards everything as before |
+| `WXBOT_PENDING_DAILY` | `5` | how many questions one person can have forwarded to the owner in 24 hours; `0` = no limit |
 | `WXBOT_PCWX_API`, `WXBOT_PCWX_SECRET` | none | MonashGuide (jwping/wxbot) API and callback secret; both empty = off |
 | `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | where the MonashGuide callback listens (the docker bridge) |
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | names that count as a typed @-mention |
@@ -259,6 +268,7 @@ wxbot/
   retrieve.py   hybrid search over the chunks (word overlap + vectors, RRF)
   llm.py        OpenAI-compatible chat client (plain aiohttp)
   rag.py        the RAG answer: prompt, citation check, cache, timeout
+  triage.py     which misses are worth forwarding to the owner
   evaluate.py   `eval`: rules against the RAG answer on eval/questions.jsonl, writes the report
 eval/           the evaluation questions (and optional human labels)
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)

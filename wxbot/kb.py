@@ -508,8 +508,17 @@ class KB:
     def said_between(self, user_id: str, start: float, end: float) -> list[str]:
         """What a person asked between two times, oldest first (commands, thanks and goodbyes left out)."""
         return [r[0] for r in self.db.execute("SELECT question FROM log WHERE user_id=? AND at>=? AND at<=?"
-                                              " AND route NOT IN ('command', 'chat')"
+                                              " AND route NOT IN ('command', 'chat', 'screened')"
                                               " ORDER BY at", (user_id, start, end))]
+
+    def pending_since(self, user_id: str, since: float) -> int:
+        """How many questions of this person were forwarded since a time, answered or not."""
+        return self.db.execute("SELECT COUNT(*) FROM pending WHERE user_id=? AND created_at>=?",
+                               (user_id, since)).fetchone()[0]
+
+    def has_open_pending(self, user_id: str) -> bool:
+        return self.db.execute("SELECT 1 FROM pending WHERE status='open' AND user_id=? LIMIT 1",
+                               (user_id,)).fetchone() is not None
 
     def open_pending(self, limit: int = 20) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM pending WHERE status='open' ORDER BY id LIMIT ?", (limit,)).fetchall()
@@ -595,6 +604,18 @@ class KB:
             "SELECT question, COUNT(*) AS n FROM log WHERE at>? AND route='miss' "
             "GROUP BY question ORDER BY n DESC, MAX(at) DESC LIMIT ?", (time.time() - days * 86400, limit)).fetchall()
         return [(r["question"], r["n"]) for r in rows]
+
+    def screened(self, days: float, kinds: tuple[str, ...], limit: int = 10) -> list[tuple[str, str, int]]:
+        """(question, kind, times) for messages that were not forwarded in the last `days`, newest first."""
+        marks = ",".join("?" * len(kinds))
+        rows = self.db.execute(
+            f"SELECT question, detail, COUNT(*) AS n FROM log WHERE at>? AND route='screened' AND detail IN ({marks}) "
+            "GROUP BY question ORDER BY MAX(at) DESC LIMIT ?", (time.time() - days * 86400, *kinds, limit)).fetchall()
+        return [(r["question"], r["detail"], r["n"]) for r in rows]
+
+    def screened_count(self, days: float) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM log WHERE at>? AND route='screened'",
+                               (time.time() - days * 86400,)).fetchone()[0]
 
     def unsure_hits(self, days: float, limit: int = 10) -> list[tuple[str, int, int, float]]:
         """(question, times, qa id, score) for questions answered with "你问的是不是…" in the last `days`."""

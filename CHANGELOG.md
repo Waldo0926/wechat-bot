@@ -3,6 +3,26 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-16
+
+### Changed / 改动
+- **Only real questions reach the owner.** Every miss used to become a 待答 note, including small talk, noise,
+  swearing, adverts, "有人吗" and "怎么办" with nothing else. `wxbot/triage.py` now checks a message before the
+  knowledge base (noise, swearing, small talk, adverts, chasing, requests to do graded work) and again after a miss
+  (too vague to act on, general chatbot requests, remarks that ask nothing). Those get a short reply and no note.
+  Messages that name a unit or mention study or life at Monash are forwarded as before, and a taught Q&A still wins
+  over the screen. `未命中` lists what was held back. `WXBOT_SCREEN=0` turns it off. /
+  只有真问题才转给作者。以前所有答不上来的消息都会变成待答通知，包括闲聊、乱码、骂人、广告、“有人吗”和只有一句的“怎么办”。
+  现在 `wxbot/triage.py` 在查知识库之前先筛一次（乱码、骂人、闲聊、广告、催回复、代做作业），答不上来之后再筛一次
+  （太模糊、通用聊天请求、没有提问的陈述）。这些只回一句短话，不发通知。提到课程代码或者跟 Monash 读书、生活有关的照常转发，
+  作者教过的问答优先于筛选。「未命中」会列出被拦下的。`WXBOT_SCREEN=0` 可以关掉。
+- **Chasing does not send a second note.** "有人吗" or "可以吗" after a forwarded question gets "已经转给 Waldo 了"
+  instead of another note. A short line sent before the note has gone out still joins the question. /
+  催回复不再多发一条通知。问题转出去之后再发“有人吗”“可以吗”，只回“已经转给 Waldo 了”。通知发出之前补的短句仍然并进同一个问题。
+- **A daily limit per person.** One person can have 5 questions forwarded in 24 hours (`WXBOT_PENDING_DAILY`);
+  after that they are asked to wait and pointed to Monash Hub. /
+  每人每天的转发上限。同一个人 24 小时内最多转 5 个问题（`WXBOT_PENDING_DAILY`），超过后请对方等回复并先去 Monash Hub 搜。
+
 ## 2026-11-03
 
 - Start alert cooldown only after delivery succeeds; suppress in-flight duplicates and retry subsequent matching events after 60 seconds on failure. Forward fixed summaries rather than raw logs, and fall back when ClawBot has no reachable admins.
