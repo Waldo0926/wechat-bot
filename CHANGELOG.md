@@ -15,7 +15,6 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   新命令 `python -m wxbot coverage`：把 `eval/common-questions.txt` 里的 109 个问题（同学和家长常问的，按申请、费用、签证、报到、
   选课学业、转学交换、住宿生活、系统账号分类）逐个问一遍机器人，报告每类答上了几个，再列出会转给作者的、只能猜的、被筛选拦下的。
   不写知识库、日志和待答。`--rag` 同时试 RAG 回答，`--file` 换一份清单。有测试保证这 109 个问题都不会被 `wxbot/triage.py` 拦下。
-
 ## 2026-11-16
 
 ### Changed / 改动
