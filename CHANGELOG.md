@@ -22,10 +22,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **23 answers for parents and applicants** in `qa/parents-topics.json`, written from the Monash Hub parents page
   (entry scores, IELTS, MUFY and Diploma, scholarships, transfer and exchange, fees and service tax, visa and living
   costs, accommodation, health, insurance, security, the testamur, 学历认证, rankings, what parents may be told). Each
-  answer ends with the official link. On the 109 common questions, with these and no Monash Hub, the bot answers 61
+  answer ends with the official link. On the 109 common questions, with these and no Monash Hub, the bot answers 63
   instead of 40. Import it on the server to use it (docs/OPERATIONS.md). /
   `qa/parents-topics.json` 新增 23 组给家长和申请人的问答，内容全部出自 Monash Hub 家长页，每个答案附官方链接。
-  在 109 个常见问题上（不算 Monash Hub 能答的），答得上的从 40 个变成 61 个。要在服务器上导入后才生效（见运维手册）。
+  在 109 个常见问题上（不算 Monash Hub 能答的），答得上的从 40 个变成 63 个。要在服务器上导入后才生效（见运维手册）。
 
 ### Fixed / 修复
 - **A question taught word for word no longer loses to a tie.** 没有 is a stopword, so "没有高考成绩可以申请吗" scored
