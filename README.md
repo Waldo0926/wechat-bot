@@ -79,6 +79,11 @@ reply that says what the bot is for, and the owner hears nothing. Anything that 
 at Monash, still goes through. The owner sees what was held back at the end of `未命中`, so a real question caught by
 mistake does not go unnoticed.
 
+**Checking coverage.** `python -m wxbot coverage` asks the bot the 109 questions in `eval/common-questions.txt`
+(what students and parents send) and lists which it answers, which it only guesses at and which would be forwarded
+to the owner. The forwarded ones are what is most worth teaching next. The list is plain text, one question per line;
+add the new questions that keep coming in.
+
 ## Why quote-only, and not a usual RAG bot
 
 Most chat bots on WeChat let a model write the reply. [CowAgent](https://github.com/zhayujie/CowAgent) (formerly chatgpt-on-wechat), the best-known open-source one, describes its pipeline as an agent that reasons over memory, knowledge and tools, after which "Models generate the response". Attaching sources to a generated reply does not stop a sentence that no source says: an audit of four generative search engines ([Liu, Zhang and Liang, Findings of EMNLP 2023](https://aclanthology.org/2023.findings-emnlp.467/)) found only 51.5% of generated sentences fully supported by their citations.
@@ -205,7 +210,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
 ```
 
-CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`.
+CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,coverage}`.
 
 For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub files
 `frontend/i18n/index.ts` and `frontend/i18n/handbook-terms.ts` in `$WXBOT_HOME/data/hub-i18n/`
@@ -269,6 +274,7 @@ wxbot/
   llm.py        OpenAI-compatible chat client (plain aiohttp)
   rag.py        the RAG answer: prompt, citation check, cache, timeout
   triage.py     which misses are worth forwarding to the owner
+  coverage.py   `coverage`: which common questions the bot answers, guesses at or forwards
   evaluate.py   `eval`: rules against the RAG answer on eval/questions.jsonl, writes the report
 eval/           the evaluation questions (and optional human labels)
   alerts.py     logging handler that reports problems to the owner's ClawBot chat (MonashGuide as backup)

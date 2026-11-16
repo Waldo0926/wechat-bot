@@ -52,6 +52,8 @@ Not every miss is forwarded (owner, 2026-11-16: pointless notes spoil his mood a
 adverts, chasing, graded work) and `screen_miss` after a miss (too vague, general chatbot requests, remarks that ask
 nothing). Held messages are logged as route `screened` with the kind in `detail`, and `未命中` lists them. When in
 doubt it forwards; add a case to `tests/test_triage.py` (`REAL` or `HELD`) whenever the rules change.
+`eval/common-questions.txt` is the list of what students and parents ask; `python -m wxbot coverage` reports which of
+them the bot answers, and `tests/test_coverage.py` fails if the screen would hold any of them back.
 
 ## Things that will bite you (each cost real time)
 

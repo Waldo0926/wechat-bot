@@ -28,6 +28,15 @@ async def _ask(question: str, use_rag: bool) -> None:
     print(f"[{route} {detail}]\n{reply or '(miss -> 转给 Waldo)'}")
 
 
+async def _coverage(path: str | None, use_rag: bool) -> None:
+    from . import coverage, rag
+    kb = KB(config.DB_FILE)
+    async with aiohttp.ClientSession() as http:
+        await hub.guides.load_now(http)
+        brain = Brain(kb, http, set(), rag.make(kb, http, force=use_rag) if use_rag else None)
+        print(await coverage.report(brain, Path(path) if path else coverage.QUESTIONS))
+
+
 async def _mamo(args: argparse.Namespace) -> None:
     kb = KB(config.DB_FILE)
     async with aiohttp.ClientSession() as http:
@@ -108,6 +117,9 @@ def main() -> None:
     a = sub.add_parser("ask")
     a.add_argument("question")
     a.add_argument("--rag", action="store_true", help="also try the RAG answer, even with WXBOT_RAG=0")
+    cv = sub.add_parser("coverage", help="ask every question in eval/common-questions.txt and list the gaps")
+    cv.add_argument("--file", help="another list, one question per line")
+    cv.add_argument("--rag", action="store_true", help="also try the RAG answer (slower, uses the free quota)")
     t = sub.add_parser("teach")
     t.add_argument("question")
     t.add_argument("answer")
@@ -149,6 +161,8 @@ def main() -> None:
         asyncio.run(bot.run())
     elif args.cmd == "ask":
         asyncio.run(_ask(args.question, args.rag))
+    elif args.cmd == "coverage":
+        asyncio.run(_coverage(args.file, args.rag))
     elif args.cmd == "teach":
         print(f"#{KB(config.DB_FILE).add_qa(args.question, args.answer, args.url)}")
     elif args.cmd in ("mamo-add", "mamo-sync", "mamo-sync-api"):

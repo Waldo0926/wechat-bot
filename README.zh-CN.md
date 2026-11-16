@@ -60,6 +60,9 @@
 说明机器人能做什么，作者不会收到通知。提到课程代码，或者跟在 Monash 读书、生活有关的，照常转发。被拦下的会列在「未命中」的最后，
 误拦的真问题不会被漏掉。
 
+**看覆盖情况**：`python -m wxbot coverage` 把 `eval/common-questions.txt` 里同学和家长常问的 109 个问题逐个问一遍，列出哪些答得上、
+哪些只能猜、哪些会转给作者。会转给作者的那些，就是接下来最值得用「教」补上的。清单是纯文本，一行一个问题，常被问到的新问题直接加进去。
+
 ## 为什么只许摘原句，不做普通的 RAG 机器人
 
 微信上的聊天机器人大多让大模型自己写回复。最有名的开源项目 [CowAgent](https://github.com/zhayujie/CowAgent)（原 chatgpt-on-wechat）在 README 里写的流程是：Agent 结合记忆、知识库和工具推理，再由模型生成回复。给生成的回复附上来源，也挡不住来源里没有的句子：一项对四个生成式搜索引擎的人工核查（[Liu、Zhang、Liang，EMNLP 2023 Findings](https://aclanthology.org/2023.findings-emnlp.467/)）发现，生成的句子只有 51.5% 能被它引用的来源完全支持。
@@ -149,7 +152,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,coverage}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
@@ -211,6 +214,7 @@ wxbot/
   llm.py        OpenAI 兼容的聊天接口客户端（直接用 aiohttp）
   rag.py        RAG 回答：提示词、引用检查、缓存、超时
   triage.py     判断答不上来的消息值不值得转给作者
+  coverage.py   `coverage`：常见问题里哪些答得上、哪些只能猜、哪些会转给作者
   evaluate.py   `eval`：在 eval/questions.jsonl 上比较规则和 RAG 回答，生成报告
 eval/           评测题目（和可选的人工标注）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）
