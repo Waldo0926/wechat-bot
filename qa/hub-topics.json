@@ -23,7 +23,7 @@
    "有没有好过的课",
    "容易拿高分的课"
   ],
-  "answer": "选修课可以在 Monash Hub 的「找选修课」页面按条件筛：https://monashhub.secureview.tech/electives\n考试分四种颜色：没列考试、有小测（没考试但有quiz或test）、有考试、待核实\n还可以勾选「无前置要求」「只看一年级」\n默认是马来西亚校区，可以切到澳大利亚；每张课程卡片上直接列出考核项目和比例\n这些是按Handbook筛出来的，“没列”只表示Handbook没写；一门课能不能算自由选修学分，要看你自己学位的要求\n我不推荐具体哪门课好过，想听在读同学的看法可以回复「进群」",
+  "answer": "选修课可以在 Monash Hub 的「找选修课」页面按条件筛：https://monashhub.secureview.tech/electives\n考试分四种颜色：没列考试、有小测（没考试但有quiz或test）、有考试、待核实\n还可以勾选「无需先修课」「只看一年级」\n默认是马来西亚校区，可以切到澳大利亚；每张课程卡片上直接列出考核项目和比例\n这些是按Handbook筛出来的，“没列”只表示Handbook没写；一门课能不能算自由选修学分，要看你自己学位的要求\n我不推荐具体哪门课好过，想听在读同学的看法可以回复「进群」",
   "url": "https://monashhub.secureview.tech/electives",
   "hits": 0
  },
@@ -61,7 +61,7 @@
    "没有前置课的课",
    "哪些课谁都能选"
   ],
-  "answer": "马来西亚校区无前置要求的课：https://monashhub.secureview.tech/units?campus=Malaysia&no_prereq=true\n在「找选修课」页面勾选「无前置要求」，还能同时按有没有考试来看：https://monashhub.secureview.tech/electives?prereq=1\n“无前置要求”只表示Handbook没有给这门课列先修课，课程页面上可能还写了其他修读要求（比如要先修满多少学分），选之前点进去看一眼；能不能算进你的学位，要看你自己学位的要求",
+  "answer": "马来西亚校区无需先修课的课：https://monashhub.secureview.tech/units?campus=Malaysia&no_prereq=true\n在「找选修课」页面勾选「无需先修课」，还能同时按有没有考试来看：https://monashhub.secureview.tech/electives?prereq=1\n“无需先修课”只表示Handbook没有给这门课列先修课，课程页面上可能还写了其他修读要求（比如要先修满多少学分），选之前点进去看一眼；能不能算进你的学位，要看你自己学位的要求",
   "url": "https://monashhub.secureview.tech/electives",
   "hits": 0
  },
@@ -80,7 +80,7 @@
    "马来西亚校区开什么课",
    "下学期开什么课"
   ],
-  "answer": "Monash Hub 的课程列表可以按校区、开课学期、Level、学院、有没有考试、有没有前置要求来筛：https://monashhub.secureview.tech/units\n知道课程代码的话直接发给我，比如「FIT2102」，我把这门课的介绍、考核和开课学期发给你\n内容来自 Monash Handbook，每门课的页面上都有官方原文链接",
+  "answer": "Monash Hub 的课程列表可以按校区、开课学期、Level、学院、有没有考试、要不要先修课来筛：https://monashhub.secureview.tech/units\n知道课程代码的话直接发给我，比如「FIT2102」，我把这门课的介绍、考核和开课学期发给你\n内容来自 Monash Handbook，每门课的页面上都有官方原文链接",
   "url": "https://monashhub.secureview.tech/units",
   "hits": 0
  }
