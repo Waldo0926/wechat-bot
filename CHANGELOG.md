@@ -27,6 +27,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   `qa/parents-topics.json` 新增 23 组给家长和申请人的问答，内容全部出自 Monash Hub 家长页，每个答案附官方链接。
   在 109 个常见问题上（不算 Monash Hub 能答的），答得上的从 40 个变成 63 个。要在服务器上导入后才生效（见运维手册）。
 
+- **Electives go to Monash Hub.** `qa/hub-topics.json`: asked about electives, units with no final exam, units with no
+  prerequisite, or what is taught in a semester, the bot answers with the Monash Hub electives page and the unit list
+  with that filter already set (Malaysia campus, with a note on switching). It names no unit as easy and says what
+  "not listed" means. Five such questions joined `eval/common-questions.txt`. Import on the server to use it. /
+  选修课的问题带去 Monash Hub。`qa/hub-topics.json`：问选修课、没有期末考试的课、没有先修课的课、某学期开什么课时，
+  机器人给出 Monash Hub 的找选修课页面和已经筛好条件的课程列表（马来西亚校区，并说明怎么换校区）。不说哪门课好过，
+  并写明“没列出”的含义。`eval/common-questions.txt` 加了五个这类问题。要在服务器上导入后才生效。
+
 ### Fixed / 修复
 - **A question taught word for word no longer loses to a tie.** 没有 is a stopword, so "没有高考成绩可以申请吗" scored
   1.0 against a pair taught as "高考成绩可以申请吗" too, and the tie turned a sure answer into "你问的是不是…" about

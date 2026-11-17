@@ -79,7 +79,7 @@ reply that says what the bot is for, and the owner hears nothing. Anything that 
 at Monash, still goes through. The owner sees what was held back at the end of `未命中`, so a real question caught by
 mistake does not go unnoticed.
 
-**Checking coverage.** `python -m wxbot coverage` asks the bot the 109 questions in `eval/common-questions.txt`
+**Checking coverage.** `python -m wxbot coverage` asks the bot the questions in `eval/common-questions.txt`
 (what students and parents send) and lists which it answers, which it only guesses at and which would be forwarded
 to the owner. The forwarded ones are what is most worth teaching next. The list is plain text, one question per line;
 add the new questions that keep coming in.
