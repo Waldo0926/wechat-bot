@@ -228,6 +228,25 @@ def _in_group(user_id: str) -> bool:
     return user_id.startswith("pc:") and "|" in user_id
 
 
+def _is_private(user_id: str) -> bool:
+    """A private chat with the MonashGuide account (pc:<wxid>), not a group and not the 公众号."""
+    return user_id.startswith("pc:") and "|" not in user_id
+
+
+# "进群", "能拉我进群吗", "群二维码过期了": asking to be put in the group. Short lines only, so "群里说的
+# 那个 deadline 是哪天" is still a question about something else.
+_JOIN = re.compile(r"(进|加|拉|入)(个|下|一下)?(我)?(进)?群|互助群|新生群|群(二维码|满)|群码")
+JOIN_MAX_CHARS = 20
+JOIN_REPLY = "请稍等，{owner} 看到后会邀请你进群～"
+# One note to the owner per person a day, however many times they ask.
+JOIN_NOTE_EVERY_S = 86400
+
+
+def asks_to_join(text: str) -> bool:
+    text = text.strip()
+    return len(text) <= JOIN_MAX_CHARS and bool(_JOIN.search(text))
+
+
 def _can_push(user_id: str) -> bool:
     """A personal 订阅号 can only answer inside the 5s window of a user's own message."""
     return not user_id.startswith("mp:")
@@ -464,6 +483,8 @@ class Brain:
             return [Out(user_id, intro(group=_in_group(user_id)))]
         if low in HUMAN:
             return self._escalate(user_id, explicit=True)
+        if _is_private(user_id) and asks_to_join(text):
+            return self._join_request(user_id, text)
         if low in FORGET:
             # Not logged: the point is that nothing about them is left.
             self.last_question.pop(user_id, None)
@@ -494,6 +515,20 @@ class Brain:
             return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）\n"
                         "想让我记住什么，直接发一句完整的话就行，比如「学生证丢了去 Student Services 补办」。")]
         return self._escalate(user_id, explicit=False)
+
+    def _join_request(self, user_id: str, text: str) -> list[Out]:
+        """Someone in a private chat with MonashGuide asks to join the group. They are already talking to
+        the account that invites people, so the 公众号's "add MonashGuide as a friend" answer is wrong
+        here: they are told to wait, and the owner is told who to invite."""
+        self.kb.log(user_id, text, "join")
+        outs = [Out(user_id, JOIN_REPLY.format(owner=config.OWNER_NAME))]
+        key = f"join.{user_id}"
+        last = float(self.kb.kv_get(key) or 0)
+        if time.time() - last >= JOIN_NOTE_EVERY_S:
+            self.kb.kv_set(key, str(time.time()))
+            note = f"👥 {_short(user_id)} 想进群：「{text}」\n在 MonashGuide 的聊天里拉他进群就行"
+            outs.extend(Out(a, note) for a in self.note_targets())
+        return outs
 
     def _screened(self, user_id: str, text: str, kind: str) -> list[Out]:
         """The short reply to a message that is not forwarded to the owner (triage.py)."""

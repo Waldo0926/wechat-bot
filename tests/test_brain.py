@@ -371,3 +371,36 @@ def test_a_denial_is_not_answered_with_the_pair_for_the_opposite_case(b):
     assert all("你问的是不是" in o.text or "转给" in o.text for o in reply if o.to == USER)
     # A yes/no form denies nothing.
     assert "你问的是不是" not in say(b, USER, "雅思成绩可不可以申请")[0].text
+
+
+JOIN_QA = ("进群", "加微信 MonashGuide（备注\"进群\"），通过后拉你进群～")
+
+
+def test_join_request_in_a_private_chat_waits_for_the_owner(b):
+    # In a private chat with MonashGuide the person is already talking to the account that invites, so
+    # the 公众号 answer ("add MonashGuide as a friend") would be wrong there.
+    b.kb.add_qa(*JOIN_QA)
+    b.owner_pc = "pc:wxid_owner"
+    out = say(b, "pc:wxid_alice", "进群")
+    assert out[0].to == "pc:wxid_alice" and "看到后会邀请你进群" in out[0].text
+    assert "MonashGuide（备注" not in out[0].text
+    note = [o for o in out if o.to == "pc:wxid_owner"]
+    assert len(note) == 1 and "想进群" in note[0].text and "wxid_alice" in note[0].text
+    # Asking again the same day: the same reply, no second note.
+    again = say(b, "pc:wxid_alice", "能拉我进群吗")
+    assert [o.to for o in again] == ["pc:wxid_alice"] and "邀请你进群" in again[0].text
+
+
+def test_join_request_on_the_official_account_gets_the_add_friend_answer(b):
+    b.kb.add_qa(*JOIN_QA)
+    b.owner_pc = "pc:wxid_owner"
+    out = say(b, "mp:openid123", "进群")
+    assert "MonashGuide（备注" in out[0].text
+    assert all(o.to != "pc:wxid_owner" for o in out)
+
+
+def test_join_words_inside_a_longer_question_are_not_a_join_request():
+    assert brain_mod.asks_to_join("怎么进群")
+    assert brain_mod.asks_to_join("群二维码过期了")
+    assert not brain_mod.asks_to_join("群里说的那个 assignment 延期申请要在哪里交表格")
+    assert not brain_mod.asks_to_join("FIT2102 有期末考试吗")
