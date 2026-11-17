@@ -130,7 +130,14 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 ```bash
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/parents-topics.json
 ```
+
+`qa/parents-topics.json` 是家长和申请人常问的 23 组问答（高考等入学分数、没有高考成绩怎么办、MUFY、Diploma、雅思、奖学金、转澳洲校区、
+交换项目、学费和 6% 服务税、签证费用、生活费、住宿、校内健康中心、保险、校园安全、毕业证、学历认证、排名、学校能向家长透露什么、
+校区概况、通过作者申请）。每一句都出自 Monash Hub 的家长页，家长页按答案里写的日期对照过官网，每个答案最后附官方链接。
+学费、分数线和排名每年会变：家长页更新后，把这个文件一起改掉，再用 `--replace` 导入一次。
+`tests/test_qa_seeds.py` 会检查 `qa/` 里没有同一个问法出现在两组问答里，并且每个问法都能稳稳命中自己那组。
 
 再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件里的答案，导入时加 `--replace`，第一个问法相同的那组会换成新答案，编号不变。不加的话改过的会多导入一份。从文件里删掉的问法不会自动下线，用 `不问 <编号> <问法>` 去掉。
 

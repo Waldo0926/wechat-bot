@@ -352,3 +352,22 @@ def test_other_date_questions_keep_the_taught_answer_first(b, monkeypatch):
         return hub.HubAnswer("strong", "· 11月9日 期末考核", "key_dates")
     monkeypatch.setattr(hub, "key_dates", dates)
     assert "Assessment" in say(b, USER, "期末考试什么时候")[0].text
+
+
+def test_a_question_taught_word_for_word_is_answered_surely_despite_a_tie(b):
+    # 没有 is a stopword, so both pairs score 1.0 for the second question. It used to become a guess about
+    # the first pair, the opposite case.
+    say(b, ADMIN, "教 高考成绩可以申请吗 | 可以，按总分的百分比算")
+    say(b, ADMIN, "教 没有高考成绩可以申请吗 | 可以读预科")
+    reply = say(b, USER, "没有高考成绩可以申请吗")[0].text
+    assert "可以读预科" in reply and "你问的是不是" not in reply
+    assert "按总分的百分比算" in say(b, USER, "高考成绩可以申请吗")[0].text
+
+
+def test_a_denial_is_not_answered_with_the_pair_for_the_opposite_case(b):
+    say(b, ADMIN, "教 雅思成绩可以申请吗 | 可以，总分 6.5")
+    reply = say(b, USER, "没有雅思成绩可以申请吗")
+    # Offered as a guess at most, never stated as the answer.
+    assert all("你问的是不是" in o.text or "转给" in o.text for o in reply if o.to == USER)
+    # A yes/no form denies nothing.
+    assert "你问的是不是" not in say(b, USER, "雅思成绩可不可以申请")[0].text

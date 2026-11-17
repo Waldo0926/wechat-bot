@@ -181,12 +181,37 @@ def expand_for_articles(question: str) -> str:
     return text
 
 
+# How far ahead of the next pair a word-for-word phrasing is placed. More than WXBOT_QA_MARGIN's default.
+EXACT_LEAD = 0.1
+
+
 @dataclass
 class Match:
     kind: str          # qa | article
     id: int
     score: float
     phrase: str        # the stored phrasing (or article title) that matched
+
+
+_SQUEEZE = re.compile(r"[\W_]+")
+
+
+def squeeze(text: str) -> str:
+    """Lower case with no spaces or punctuation: how two phrasings are compared word for word."""
+    return _SQUEEZE.sub("", text.lower())
+
+
+# "A不A" and "有没有" ask a question; they deny nothing.
+_YES_NO = re.compile(r"(.)不\1|有没有|没关系|没问题|没事|不好意思|不知道|不清楚|不确定|不太(懂|清楚|明白)")
+_NEG = re.compile(r"没有|没|不用|不能|不可以|不需要|不要|不想|不会|不够|不到|不了|不及格|无法|未|别")
+
+
+def denies(text: str) -> bool:
+    """True when the text says something is absent or not so: 没有高考成绩, 不用体检, 分数不够.
+
+    Matching drops 没有 and 不 as stopwords, so "没有高考成绩可以申请吗" scored 1.0 against the phrasing
+    "高考成绩可以申请吗" and got the answer for the opposite case."""
+    return bool(_NEG.search(_YES_NO.sub("", text)))
 
 
 def clear_lead(matches: list[Match], margin: float) -> bool:
@@ -375,7 +400,20 @@ class KB:
         with self._lock:
             idx = self._qa()
             hits = idx.search(idx.query(question), symmetric=True, limit=limit)
-        return [Match("qa", i, s, p) for i, s, p in hits]
+            # The pair that was taught this very question, word for word. Stopwords can make another pair
+            # score the same 1.0 (没有 is dropped), and the tie turned a sure answer into "你问的是不是…"
+            # about the wrong one. Only when exactly one pair has the phrasing: taught twice is a real tie.
+            asked = squeeze(question)
+            same = {doc_id for doc_id, phrase, _ in idx.docs if squeeze(phrase) == asked} if asked else set()
+        out = [Match("qa", i, s, p) for i, s, p in hits]
+        if len(same) == 1:
+            (exact,) = same
+            found = next((m for m in out if m.id == exact), None)
+            if found:
+                rest = [m for m in out if m.id != exact]
+                lead = max([found.score] + [m.score + EXACT_LEAD for m in rest])
+                out = [Match("qa", exact, lead, question)] + rest
+        return out
 
     def match_articles(self, question: str, limit: int = 3) -> list[Match]:
         """Score = 0.6 x coverage by title/digest + 0.4 x coverage by full text. The title is what

@@ -60,6 +60,9 @@
 说明机器人能做什么，作者不会收到通知。提到课程代码，或者跟在 Monash 读书、生活有关的，照常转发。被拦下的会列在「未命中」的最后，
 误拦的真问题不会被漏掉。
 
+**看覆盖情况**：`python -m wxbot coverage` 把 `eval/common-questions.txt` 里同学和家长常问的 109 个问题逐个问一遍，列出哪些答得上、
+哪些只能猜、哪些会转给作者。会转给作者的那些，就是接下来最值得用「教」补上的。清单是纯文本，一行一个问题，常被问到的新问题直接加进去。
+
 ## 为什么只许摘原句，不做普通的 RAG 机器人
 
 微信上的聊天机器人大多让大模型自己写回复。最有名的开源项目 [CowAgent](https://github.com/zhayujie/CowAgent)（原 chatgpt-on-wechat）在 README 里写的流程是：Agent 结合记忆、知识库和工具推理，再由模型生成回复。给生成的回复附上来源，也挡不住来源里没有的句子：一项对四个生成式搜索引擎的人工核查（[Liu、Zhang、Liang，EMNLP 2023 Findings](https://aclanthology.org/2023.findings-emnlp.467/)）发现，生成的句子只有 51.5% 能被它引用的来源完全支持。
@@ -123,7 +126,8 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 | `删数据 编号` | 删掉待答 #编号 那位提问人的全部记录（对方要求时用） |
 | `列表 [页码]` | 所有问答，每页 20 组，带命中次数 |
 | `查 关键词` · `试 问题` | 看会匹配到什么 / 模拟完整回答并显示来源 |
-| `待答` · `答 编号 答案` · `忽略 编号` | 待答问题（显示等了多久）；回答（也可发「编号 答案」，或引用待答通知；再答一次就是更正）/ 跳过 |
+| `待答` · `答 编号 答案` · `忽略 编号 [编号 …]` | 待答问题（显示等了多久）；回答（也可发「编号 答案」，或引用待答通知；再答一次就是更正）/ 跳过一个或多个（`忽略 12 13 14`、`忽略 12-20`、`忽略 全部`，或者引用通知说「跳过」） |
+| 直接发一句话，不用命令 | 「问题？答案」、第一行是问题后面是答案、「标题：内容」或者一句完整的陈述，都会自动记成问答（`wxbot/teach.py`）。和已有问答是同一件事时，回一个数字选替换、补充还是另存。重复了某条待答并且说得更多的，直接当作它的回答；很短的一句（“可以”）会先问是回答哪条，确认前不会发给任何人。「撤销」收回刚才这样记下或改过的那条；句子被当成提问时用「记 一句话」强制记下 |
 | `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | 收录 / 移除马莫百科文章（直接发链接也行） |
 | `关注语 [新内容]` | 查看 / 设置欢迎语 |
 | `未命中 [天数]` | 近几天（默认 7 天）没答上的问题，附差一点命中的问答和可以直接发的 `也问`；以及回了"你问的是不是…"的问题 |
@@ -149,7 +153,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,coverage}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
@@ -210,7 +214,9 @@ wxbot/
   retrieve.py   片段的混合检索（词语重叠 + 向量，RRF 融合）
   llm.py        OpenAI 兼容的聊天接口客户端（直接用 aiohttp）
   rag.py        RAG 回答：提示词、引用检查、缓存、超时
+  teach.py      作者不带命令发来的一句话是什么：新知识、更正，还是某条待答的回答
   triage.py     判断答不上来的消息值不值得转给作者
+  coverage.py   `coverage`：常见问题里哪些答得上、哪些只能猜、哪些会转给作者
   evaluate.py   `eval`：在 eval/questions.jsonl 上比较规则和 RAG 回答，生成报告
 eval/           评测题目（和可选的人工标注）
   alerts.py     把问题推送到作者 ClawBot 的日志处理器（ClawBot 不通时走 MonashGuide）

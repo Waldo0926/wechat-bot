@@ -3,6 +3,50 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-17
+
+### Added / 新增
+- **The owner can just say it.** A plain message from the owner is read as knowledge, with no command: `问题？答案`, a
+  first line followed by the answer, `标题：内容`, or one full statement (its first clause becomes the phrasing). The
+  bot replies with what it stored. When a pair about the same thing exists it asks for one digit: replace the answer,
+  add to it, or keep both. A line that repeats a waiting question and says more than it is sent as that question's
+  answer; a short line ("可以") asks which waiting question it answers first, so nothing reaches an asker on a guess.
+  `撤销` takes back the last pair stored or changed this way, and `记 一句话` forces a line that reads like a question.
+  A question from the owner is still answered, as before. /
+  作者直接说就行。作者不带命令发来的一句话会被当成知识：「问题？答案」、第一行是问题后面是答案、「标题：内容」，或者一句完整的陈述
+  （第一个分句当问法）。机器人会回它记下了什么。和已有问答是同一件事时，回一个数字选择替换答案、接在后面还是另存。
+  重复了某条待答并且说得更多的，直接作为那条的回答发出；很短的一句（“可以”）会先问是回答哪条，不会凭猜测发给提问人。
+  「撤销」收回刚才这样记下或改过的那条，「记 一句话」强制记下被当成提问的句子。作者自己发的问句照旧只是回答。
+- **Skip many at once.** `忽略 12 13 14`, `忽略 12-20`, `忽略 全部` (or `忽略全部`), with no limit, and quoting a note with
+  `跳过` skips that one. / 一次忽略多条：`忽略 12 13 14`、`忽略 12-20`、`忽略 全部`，没有上限；引用待答通知说「跳过」也可以。
+- **23 answers for parents and applicants** in `qa/parents-topics.json`, written from the Monash Hub parents page
+  (entry scores, IELTS, MUFY and Diploma, scholarships, transfer and exchange, fees and service tax, visa and living
+  costs, accommodation, health, insurance, security, the testamur, 学历认证, rankings, what parents may be told). Each
+  answer ends with the official link. On the 109 common questions, with these and no Monash Hub, the bot answers 63
+  instead of 40. Import it on the server to use it (docs/OPERATIONS.md). /
+  `qa/parents-topics.json` 新增 23 组给家长和申请人的问答，内容全部出自 Monash Hub 家长页，每个答案附官方链接。
+  在 109 个常见问题上（不算 Monash Hub 能答的），答得上的从 40 个变成 63 个。要在服务器上导入后才生效（见运维手册）。
+
+### Fixed / 修复
+- **A question taught word for word no longer loses to a tie.** 没有 is a stopword, so "没有高考成绩可以申请吗" scored
+  1.0 against a pair taught as "高考成绩可以申请吗" too, and the tie turned a sure answer into "你问的是不是…" about
+  the wrong pair. The pair that has the exact phrasing now leads. And when a question differs from a near-identical
+  phrasing only by a 没有 or 不用, that pair is offered as a guess instead of given as the answer. /
+  逐字教过的问法不会再因为并列而答错。“没有”是停用词，所以“没有高考成绩可以申请吗”和另一组的问法“高考成绩可以申请吗”
+  同样得 1.0 分，并列之后变成了“你问的是不是…”，而且猜的是相反的那组。现在逐字相同的那组优先。
+  问题和某个问法几乎一样、只差一个“没有”或“不用”时，那组只作为猜测给出，不直接当答案。
+- `tests/test_qa_seeds.py`: no phrasing in `qa/` may belong to two pairs, and every phrasing must find its own pair. /
+  新测试保证 `qa/` 里的问法不重复，并且每个问法都能命中自己那组问答。
+
+- **`python -m wxbot coverage`.** Asks the bot the 109 questions in `eval/common-questions.txt` (what students and
+  parents send, by topic: applying, fees, visa, arrival, units, transfer and exchange, living, systems) and reports
+  how many it answers per topic, then lists the ones that would be forwarded to the owner, the ones it only guesses
+  at, and any the screen holds back. Nothing is written to the knowledge base, the log or the pending list. `--rag`
+  also tries the RAG answer; `--file` takes another list. A test checks that none of the 109 is held back by
+  `wxbot/triage.py`. /
+  新命令 `python -m wxbot coverage`：把 `eval/common-questions.txt` 里的 109 个问题（同学和家长常问的，按申请、费用、签证、报到、
+  选课学业、转学交换、住宿生活、系统账号分类）逐个问一遍机器人，报告每类答上了几个，再列出会转给作者的、只能猜的、被筛选拦下的。
+  不写知识库、日志和待答。`--rag` 同时试 RAG 回答，`--file` 换一份清单。有测试保证这 109 个问题都不会被 `wxbot/triage.py` 拦下。
 ## 2026-11-16
 
 ### Changed / 改动
