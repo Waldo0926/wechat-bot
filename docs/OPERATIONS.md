@@ -201,6 +201,14 @@ checked against the official pages on the dates the answers give, and each answe
 and rankings change every year: when the parents page is updated, update this file and import it again with `--replace`.
 `tests/test_qa_seeds.py` checks that no phrasing in `qa/` belongs to two pairs and that every phrasing finds its own pair.
 
+`qa/hub-topics.json` sends people who ask about electives to Monash Hub: the electives page, the unit list filtered to
+"no exam listed" or "no prerequisite listed", and the full unit list. The bot names no unit as easy; the answers say that
+"not listed" is what the Handbook says and that the degree decides what counts as a free elective. Import it the same way:
+
+```bash
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/hub-topics.json
+```
+
 Importing again skips pairs already there, but adds any new phrasings the file has for them. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
 edit an answer in the file instead, import with `--replace`: the pair with the same first phrasing gets the new answer
 and keeps its number. Without it, an edited pair is imported as a second copy. Phrasings taken out of the file stay

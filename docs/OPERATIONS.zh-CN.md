@@ -139,6 +139,13 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 学费、分数线和排名每年会变：家长页更新后，把这个文件一起改掉，再用 `--replace` 导入一次。
 `tests/test_qa_seeds.py` 会检查 `qa/` 里没有同一个问法出现在两组问答里，并且每个问法都能稳稳命中自己那组。
 
+`qa/hub-topics.json` 把问选修课的人带到 Monash Hub：找选修课页面、筛好“没列出期末考试”或“没列出先修课”的课程列表，以及完整的课程列表。
+机器人不说哪门课好过；答案里写明“没列出”只是 Handbook 没写，算不算自由选修要看学位要求。导入方法一样：
+
+```bash
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/hub-topics.json
+```
+
 再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件里的答案，导入时加 `--replace`，第一个问法相同的那组会换成新答案，编号不变。不加的话改过的会多导入一份。从文件里删掉的问法不会自动下线，用 `不问 <编号> <问法>` 去掉。
 
 ## 7. 故障排查
