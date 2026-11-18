@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-11-17
 
 ### Added / 新增
+- **"进群" in a private chat waits for the owner.** Someone who asks to join the group in a private chat with
+  MonashGuide is already talking to the account that invites, so they get "请稍等，Waldo 看到后会邀请你进群～" instead of
+  the 公众号 answer that tells them to add MonashGuide, and the owner gets one note a day per person saying who to
+  invite. On the 公众号 and in groups nothing changed. /
+  私聊里说「进群」改成等作者拉。在 MonashGuide 私聊里要进群的人已经在和拉人的账号说话了，所以回「请稍等，Waldo 看到后会邀请你进群～」，
+  不再回公众号那段让人加好友的话；作者会收到一条提醒说要拉谁，同一个人一天只提醒一次。公众号和群里不变。
 - **The owner can just say it.** A plain message from the owner is read as knowledge, with no command: `问题？答案`, a
   first line followed by the answer, `标题：内容`, or one full statement (its first clause becomes the phrasing). The
   bot replies with what it stored. When a pair about the same thing exists it asks for one digit: replace the answer,
