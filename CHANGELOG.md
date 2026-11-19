@@ -5,6 +5,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-11-19
 
+### Added / 新增
+- **Merging to main deploys.** After the tests pass on `main`, GitHub Actions sends that commit to the VPS with a key
+  that can only run `deploy/receive.sh` there. It installs and restarts, and puts the previous code back if the bot is
+  not running 8 seconds later. Q&A files still need `import-qa` by hand; the run leaves a notice when they changed.
+  `push.sh` now refuses a checkout that is not `origin/main`: the server had been running a laptop copy from 11
+  November, so pull requests #86 to #95 were merged but not live until today. /
+  合并到 main 就会部署。main 上测试通过后，GitHub Actions 用一把只能在服务器上运行 `deploy/receive.sh` 的密钥把这个提交发过去，
+  安装并重启，8 秒后机器人没在运行就换回之前的代码。问答文件仍然要手动 `import-qa`，改了的话这次运行会留提示。`push.sh` 现在不接受
+  不是 `origin/main` 的仓库：服务器一直跑着 11 月 11 日一台电脑上的副本，所以 #86 到 #95 合并了却直到今天才上线。
+
 ### Fixed / 修复
 - **A short Monash Hub link when the bot can't answer.** The reply links the Hub homepage instead of a search URL
   with the whole question encoded in it, which turned a Chinese question into a long line of `%E4…`. The 马莫百科

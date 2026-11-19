@@ -38,7 +38,19 @@ then point any free uptime monitor, or a cron `curl -fsS` on the home server, at
 Unanswered replies link the Hub homepage and `/mamo`; they do not embed the question in a search URL.
 This applies to official-account, private-chat and group-chat replies. No configuration or data migration is needed.
 
-From a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
+**Merging to `main` deploys.** When the tests pass on a push to `main`, `.github/workflows/deploy.yml` sends that
+commit's files to the VPS. The deploy key in the repository secrets can do one thing there: root's `authorized_keys`
+runs it as `command="/usr/local/sbin/wechat-bot-receive",restrict`, which is `deploy/receive.sh`. It rsyncs the files
+into `/opt/wechat-bot` the same way `push.sh` does, writes the commit to `DEPLOYED_COMMIT`, runs `install.sh` and
+restarts. If the bot is not active 8 seconds later, the previous code goes back and the workflow fails. A Q&A file
+change is not imported automatically (an import can add a second copy of a pair whose answer was edited); the
+workflow leaves a notice, and §6 has the commands. Rerun a deploy from the Actions tab with "Run workflow".
+
+Secrets: `DEPLOY_HOST`, `DEPLOY_PORT` (optional, default 22), `DEPLOY_SSH_KEY` (the private half of a key used for
+nothing else) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` of the VPS). Revoke by deleting the key's line from root's
+`authorized_keys`.
+
+By hand, from a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
 
 ```bash
 .venv/bin/python -m pytest -q && ./deploy/push.sh
@@ -46,6 +58,8 @@ From a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
 
 The first time on a laptop there is no `.venv` yet: `python3 -m venv .venv && .venv/bin/pip install -r
 requirements-dev.txt`. When the same commit has already passed CI on GitHub, `./deploy/push.sh` alone is enough.
+`push.sh` refuses to run from a checkout that is not exactly `origin/main` with no local changes, because the server
+once ran a laptop copy that was ten pull requests behind. `WXBOT_PUSH_ANY=1 ./deploy/push.sh` overrides that.
 
 `push.sh` rsyncs the code (excluding `venv/`, `data/`, `.env`), runs `deploy/install.sh` (creates the `wxbot` user and
 venv if missing, installs requirements, installs the systemd units) and restarts the service. **Do not rsync by hand

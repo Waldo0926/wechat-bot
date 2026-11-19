@@ -1,0 +1,59 @@
+name: deploy
+
+# After the tests pass on main, send that commit to the VPS. The deploy key can only run deploy/receive.sh there
+# (a forced command in root's authorized_keys), which installs, restarts and puts the old code back if the bot
+# does not come up. Setup: docs/OPERATIONS.md §2.
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The commit the tests ran on, not whatever main points at by now.
+      DEPLOY_SHA: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.workflow_run.head_sha }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+      - name: Check the secrets
+        run: |
+          for name in DEPLOY_HOST DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            [ -n "$(printenv $name)" ] || { echo "::error::missing secret $name"; exit 1; }
+          done
+          [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit to deploy"; exit 1; }
+      - name: Send the commit to the VPS
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/key" && chmod 600 "$RUNNER_TEMP/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Only tracked files: no .git, no caches.
+          git archive --format=tar.gz "$DEPLOY_SHA" | ssh -i "$RUNNER_TEMP/key" -p "${DEPLOY_PORT:-22}" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+            "root@$DEPLOY_HOST" "$DEPLOY_SHA"
+      - name: Say when Q&A files changed
+        if: github.event_name == 'workflow_run'
+        run: |
+          before=$(git rev-parse "$DEPLOY_SHA^" 2>/dev/null || true)
+          if [ -n "$before" ] && git diff --name-only "$before" "$DEPLOY_SHA" | grep -q '^qa/'; then
+            echo "::notice::qa/ changed in this commit. The new answers are live only after import-qa on the server (docs/OPERATIONS.md §6)."
+          fi
