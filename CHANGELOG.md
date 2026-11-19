@@ -3,6 +3,27 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-19
+
+### Fixed / 修复
+- **A campus or who is asking no longer decides the topic.** "马来西亚校区怎么打印" on Monash Hub's Ask panel got the
+  Student Pass answer: 马来西亚 is five tokens (the word and its bigrams) against one for 打印, so the campus pulled the
+  question to the pairs that mention it most. Now a question that names a campus (马来西亚校区, 马校, Monash Malaysia,
+  澳洲校区…), a kind of student (国际生, 中国学生, 本地生, 马来西亚学生), 新生 or 学长 is matched on what is left once those
+  words are taken out of both sides. A pair taught only for the other campus or kind of student is left out, and one
+  for the same kind of student wins a tie, so "马来西亚校区本地生MPU" still gets the local MPU answer. Only a question that
+  is nothing but those words ("马来西亚校区在哪里") is matched as it stands. A clause-final 呀, 啊, 呢, 急 or 在线等 is
+  dropped too: jieba glued 怎么交呀 into 交呀. With every phrasing in `qa/` prefixed or followed by such words
+  (19,446 questions), about 3,500 found another pair before and 40 do now: two phrasings that differ without any
+  prefix too (the 没有 case is offered as a guess in `brain.py`) and contradictory ones like "我是国际生本地生MPU". /
+  校区和提问人的身份不再决定问题的主题。在 Monash Hub 提问面板问「马来西亚校区怎么打印」得到的是学生签证的回答：马来西亚一个词加上它的
+  二字组合有五个词元，打印只有一个，校区把问题拉到了提到它最多的问答上。现在问题里有校区（马来西亚校区、马校、Monash Malaysia、
+  澳洲校区等）、学生类别（国际生、中国学生、本地生、马来西亚学生）、新生或学长时，两边都去掉这些词再匹配。只适用于另一个校区或另一类
+  学生的问答不参与，同一类学生的问答在平分时胜出，所以「马来西亚校区本地生MPU」仍然得到本地生 MPU 的回答。只有整句都是这些词的问题
+  （「马来西亚校区在哪里」）才按原句匹配。句末的呀、啊、呢、急、在线等也去掉了：jieba 会把「怎么交呀」切成「交呀」。把 `qa/` 里每个问法
+  前后加上这类词（19,446 个问题）测试，以前约 3,500 个找到别的问答，现在是 40 个：两个本来不加词也会这样的问法（「没有」那种
+  在 `brain.py` 里会当作猜测），以及「我是国际生本地生MPU」这种自相矛盾的问法。
+
 ## 2026-11-17
 
 ### Added / 新增
