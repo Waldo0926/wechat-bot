@@ -115,10 +115,69 @@ def _clash(q: set[str], toks: set[str]) -> bool:
         if a and b and not a & b:
             return True
     return False
+# Words that say who is asking or where, not what about. "马来西亚校区怎么打印" is a printing question,
+# but 马来西亚 alone is five tokens (the word and its bigrams) against one for 打印, and it pulled the
+# question to whichever pair mentions the campus most ("马来西亚校区在哪", the Student Pass answer).
+# 国际生, 本地生, 新生 and a 学长 at the end did the same. Each is (group, name, pattern); two names in
+# one group exclude each other, so a pair taught for local students only never answers an international one.
+# 马来语 / 马来文 / 马来人 name a language or people, not the campus. Student patterns are taken out
+# before campus ones, so 马来西亚学生 goes as a whole.
+_CONTEXT = (
+    ("student", "intl", re.compile(r"国际(?:学)?生|留学生|中国(?:学)?生|外国(?:学)?生|international\s*students?")),
+    # 马来西亚学生 is a local student, not the campus: the MPU rules differ between the two kinds.
+    ("student", "local", re.compile(r"马来西亚(?:本地)?(?:学生(?!邮箱|卡|证|签|账|中心|宿舍|服务|会|事务)|人|籍)|本地(?:学)?生|local\s*students?|malaysians?")),
+    ("campus", "my", re.compile(r"(?:monash\s*)?(?:马来西亚(?:校区|分校)?(?!本地|学生(?!邮箱|卡|证|签|账|中心|宿舍|服务|会|事务)|人|籍)|马来校区|马来(?![语文人西])|马校|大马|双威)|"
+                                r"monash\s*malaysia|malaysia\s*campus|malaysia(?!n)|sunway")),
+    ("campus", "au", re.compile(r"(?:monash\s*)?(?:澳(?:洲|大利亚)(?:校区|本部|分校)?|克莱顿|考菲尔德)|"
+                                r"monash\s*australia|australia\s*campus|australia|clayton|caulfield")),
+    ("stage", "new", re.compile(r"大一新生|新同学|新生|大一|freshman|first[\s-]*year")),
+    ("person", "senior", re.compile(r"(?:waldo\s*)?(?:学长|学姐)(?:好)?|waldo")),
+)
+
+
+# What a phrasing scores, once the campus and kind of student are taken out, for each of the two that it
+# names and the question does not, or for missing the kind of student the question and a rival pair name.
+# Far enough below 1.0 to clear WXBOT_QA_MARGIN.
+CONTEXT_MISSING = 0.95
+
+# Groups where the answer differs by name. A phrasing for 新生 or one ending in 学长 asks the same thing.
+_STRICT = {"campus", "student"}
+# Groups where a pair that names what the question names beats one that names nothing. Not the campus:
+# most pairs are for Malaysia without saying so, and "马来西亚校区怎么打印" is answered by "怎么打印".
+_MISSED = {"student"}
+
+
+def contexts(text: str) -> set[tuple[str, str]]:
+    """(group, name) for each kind of asker or campus the text names."""
+    low = text.lower()
+    return {(group, name) for group, name, pattern in _CONTEXT if pattern.search(low)}
+
+
+def without_context(text: str) -> str:
+    low = text.lower()
+    for _, _, pattern in _CONTEXT:
+        low = pattern.sub(" ", low)
+    return low
+
+
+def _other_context(asked: set[tuple[str, str]], pair: set[tuple[str, str]]) -> bool:
+    """True when the pair is for another campus or kind of student than the question names."""
+    for group in {g for g, _ in asked}:
+        a = {n for g, n in asked if g == group}
+        b = {n for g, n in pair if g == group}
+        if b and not a & b:
+            return True
+    return False
+
+
 # Multi-character stopwords cut a CJK run before bigrams are taken, so 怎么申请 does not leave 么申
 # behind: that bigram made "怎么申请宿舍" look like "怎么申请交换".
 _STOP_RUN = re.compile("|".join(sorted((w for w in STOPWORDS if len(w) > 1 and _CJK.fullmatch(w)),
                                        key=len, reverse=True)))
+
+
+# Not 嘛: 干嘛 is a word. 急 and 在线等 at the end say how soon, not what about.
+_PARTICLE = re.compile(r"(?:[呀啊呢哦啦喔咯吗]|急|在线等)+(?=[\s\W]|$)")
 
 
 def split_tokens(text: str) -> tuple[set[str], set[str]]:
@@ -127,6 +186,8 @@ def split_tokens(text: str) -> tuple[set[str], set[str]]:
     boundaries (去意 in 想去意大利), so the index only counts a query bigram it has seen."""
     # "level 2" is one word: a lone digit is dropped below, and "level 1 的课最多几门" got the level 2 answer.
     text = _LEVEL.sub(r"level\1", text.lower())
+    # jieba keeps a particle at the end of a clause on the word before it: 怎么交呀 gave 交呀, not 交.
+    text = _PARTICLE.sub(" ", text)
     words: set[str] = set()
     for w in jieba.lcut_for_search(text):
         w = w.strip()
@@ -266,7 +327,8 @@ class _Index:
         words, grams = split_tokens(self.rewrite(text) if self.rewrite else text)
         return words | {g for g in grams if g in self.df}
 
-    def search(self, q: set[str], *, symmetric: bool, limit: int = 5) -> list[tuple[int, float, str]]:
+    def search(self, q: set[str], *, symmetric: bool, limit: int = 5,
+               weigh: Callable[[int, str], float] | None = None) -> list[tuple[int, float, str]]:
         if not q or not self.docs:
             return []
         qw = {t: self.idf(t) for t in q}
@@ -274,7 +336,8 @@ class _Index:
         best: dict[int, tuple[float, str]] = {}
         for doc_id, phrase, toks in self.docs:
             common = q & toks
-            if not common or symmetric and _clash(q, self.pins[doc_id]):
+            weight = weigh(doc_id, phrase) if weigh else 1.0
+            if not common or not weight or symmetric and _clash(q, self.pins[doc_id]):
                 continue
             hit = sum(qw[t] for t in common)
             qc = hit / qsum
@@ -287,6 +350,7 @@ class _Index:
                     score = min(1.0, score + 0.1)
             else:
                 score = qc
+            score *= weight
             if score > best.get(doc_id, (0.0, ""))[0]:
                 best[doc_id] = (score, phrase)
         ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:limit]
@@ -307,6 +371,8 @@ class KB:
         self._migrate()
         self._lock = threading.Lock()
         self._qa_index: _Index | None = None
+        self._qa_bare: _Index | None = None
+        self._qa_context: dict[int, set[tuple[str, str]]] = {}
         self._data_version = self._current_data_version()
         self._art_index: _Index | None = None
 
@@ -340,6 +406,16 @@ class KB:
             rewrite = synonym_rewriter(self.synonyms()) or (lambda text: text)
             rows = self.db.execute("SELECT qa_id, text FROM qa_phrase").fetchall()
             self._qa_index = _Index([(r["qa_id"], r["text"], tokens(rewrite(r["text"]))) for r in rows], rewrite)
+            # The same phrasings with those words taken out, for matching what a question asks about.
+            # A phrasing that is only a campus ("马来西亚校区在哪" leaves 在哪) has nothing left and is not in it.
+            bare = [(r["qa_id"], r["text"], tokens(rewrite(without_context(r["text"])))) for r in rows]
+            self._qa_bare = _Index([d for d in bare if d[2]], rewrite)
+            # Who a pair is for: what every phrasing of it names. "去澳洲交换" among the exchange
+            # phrasings is a destination, and the others name no campus, so that pair is for both.
+            self._qa_context = {}
+            for r in rows:
+                named = contexts(r["text"])
+                self._qa_context[r["qa_id"]] = self._qa_context.get(r["qa_id"], named) & named
         return self._qa_index
 
     # -- synonyms (issue #8) -----------------------------------------------------------------------
@@ -400,11 +476,41 @@ class KB:
         with self._lock:
             idx = self._qa()
             hits = idx.search(idx.query(question), symmetric=True, limit=limit)
+            named = contexts(question)
+            bare = self._qa_bare
+            asks = bare.query(without_context(question)) if named and bare else set()
+            if asks:
+                # The campus, the kind of student, 新生 or 学长 say who asks, not what about, yet 马来西亚
+                # alone is five tokens (the word and its bigrams) against one for 打印: "马来西亚校区怎么打印"
+                # got "马来西亚校区在哪" and then the Student Pass answer. So such a question is matched on
+                # what is left once those words are taken out of both sides. Only when nothing is left
+                # ("马来西亚校区在哪里") does the whole question decide.
+                #
+                # A phrasing for another campus or kind of student is left out, so "马来西亚签证" never ties
+                # with an Australian visa answer. One that names a campus or kind of student the question
+                # does not counts a little less for each: "本地学生通识课" is "通识课" once 本地学生 is gone
+                # and must not tie with the general pair.
+                def weigh(doc_id: int, phrase: str) -> float:
+                    said = contexts(phrase)
+                    if _other_context(named, self._qa_context.get(doc_id, set())) or _other_context(named, said):
+                        return 0.0
+                    return CONTEXT_MISSING ** len({g for g, _ in said - named} & _STRICT)
+                hits = bare.search(asks, symmetric=True, limit=limit + 5, weigh=weigh)
+                # When a pair taught for the kind of student the question names is among them, the ones
+                # that do not name it give way to it. Otherwise "我是国际生，选课在哪" is simply a question
+                # about choosing units.
+                kinds = {c for c in named if c[0] in _MISSED}
+                if kinds and any(kinds <= contexts(phrase) for _, _, phrase in hits):
+                    hits = sorted(((d, sc if kinds <= contexts(ph) else sc * CONTEXT_MISSING, ph)
+                                   for d, sc, ph in hits), key=lambda h: -h[1])
+                hits = hits[:limit]
             # The pair that was taught this very question, word for word. Stopwords can make another pair
             # score the same 1.0 (没有 is dropped), and the tie turned a sure answer into "你问的是不是…"
             # about the wrong one. Only when exactly one pair has the phrasing: taught twice is a real tie.
-            asked = squeeze(question)
-            same = {doc_id for doc_id, phrase, _ in idx.docs if squeeze(phrase) == asked} if asked else set()
+            # "马来西亚校区没有高考成绩可以申请吗" is still word for word "没有高考成绩可以申请吗".
+            asked = {squeeze(question)} | ({squeeze(without_context(question))} if asks else set())
+            asked.discard("")
+            same = {doc_id for doc_id, phrase, _ in idx.docs if squeeze(phrase) in asked}
         out = [Match("qa", i, s, p) for i, s, p in hits]
         if len(same) == 1:
             (exact,) = same

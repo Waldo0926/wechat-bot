@@ -59,7 +59,9 @@ repeats a waiting question as its answer. Anything that would send text to an as
 from him is still just answered. `忽略` takes any number of ids, ranges or `全部`.
 
 Matching: a phrasing taught word for word wins a tie (`KB.match_qa`), and a near-identical phrasing that differs only by a
-没有 / 不用 is offered as a guess, never given as the answer (`kb.denies`, `brain.OPPOSITE_FROM`).
+没有 / 不用 is offered as a guess, never given as the answer (`kb.denies`, `brain.OPPOSITE_FROM`). Words that say who asks
+or where (a campus, 国际生/本地生, 新生, 学长; `kb._CONTEXT`) are taken out of both sides before matching, since 马来西亚
+alone outweighed the topic; `tests/test_context_words.py` holds the cases.
 
 `eval/common-questions.txt` is the list of what students and parents ask; `python -m wxbot coverage` reports which of
 them the bot answers, and `tests/test_coverage.py` fails if the screen would hold any of them back.
