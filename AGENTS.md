@@ -111,7 +111,9 @@ them the bot answers, and `tests/test_coverage.py` fails if the screen would hol
 - A unit code glued to Chinese ("FIT2004有…") was a Hub bug (`\b`), fixed there; don't re-add a workaround.
 
 **Operations**
-- Deploy only with `deploy/push.sh`. A hand-written `rsync --delete` once wiped the server venv.
+- Merging to `main` deploys (`.github/workflows/deploy.yml` → `deploy/receive.sh` on the VPS, rollback if the bot does
+  not come up). By hand, only `deploy/push.sh`, which refuses a checkout that is not `origin/main`. A hand-written
+  `rsync --delete` once wiped the server venv, and a stale laptop copy once undid ten merged pull requests.
 - `/opt/monash-hub` is not readable by the `wxbot` user, hence `wechat-bot-mamo.service` copies files with `ExecStartPre=+`.
 - The `sqlite3` CLI is not installed on the VPS; use Python.
 - The VPS expires around February 2027 (issue #2). `kb.sqlite` is backed up nightly to `data/backups/` on the same disk; the off-site copy is still open (issue #1).

@@ -12,4 +12,6 @@ install -d -o wxbot -g wxbot -m 700 data
 find . -path ./data -prune -o -exec chown root:root {} +
 for u in wechat-bot.service wechat-bot-mamo.service wechat-bot-mamo.timer wechat-bot-backup.service wechat-bot-backup.timer; do install -m 644 deploy/$u /etc/systemd/system/$u; done
 systemctl daemon-reload
+# The forced command of the GitHub Actions deploy key (deploy/receive.sh, docs/OPERATIONS.md §2).
+install -m 755 deploy/receive.sh /usr/local/sbin/wechat-bot-receive
 echo "installed"
