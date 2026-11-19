@@ -29,7 +29,7 @@
 
 **合并到 `main` 就会部署。** 推到 `main` 的提交测试通过后，`.github/workflows/deploy.yml` 会把这个提交的文件发到 VPS。仓库 secrets 里的部署密钥在服务器上只能做一件事：root 的 `authorized_keys` 里它的那一行是 `command="/usr/local/sbin/wechat-bot-receive",restrict`，也就是 `deploy/receive.sh`。它像 `push.sh` 一样把文件 rsync 到 `/opt/wechat-bot`，把提交写进 `DEPLOYED_COMMIT`，运行 `install.sh` 并重启。8 秒后机器人没在运行，就换回之前的代码，workflow 失败。问答文件改了不会自动导入（导入可能给改过答案的问答多加一份），workflow 会留一条提示，命令见 §6。要重新部署，在 Actions 页面点 "Run workflow"。
 
-Secrets：`DEPLOY_HOST`、`DEPLOY_PORT`（可选，默认 22）、`DEPLOY_SSH_KEY`（一把只用来部署的密钥的私钥）、`DEPLOY_KNOWN_HOSTS`（对 VPS 运行 `ssh-keyscan` 的结果）。要收回权限，删掉 root 的 `authorized_keys` 里这把密钥那一行。
+第一次用之前，在本机仓库里运行一次 `sh deploy/setup-actions-deploy.sh`（需要 `mcs21-vps` 别名和已登录的 `gh`）。Secrets：`DEPLOY_HOST`、`DEPLOY_PORT`（可选，默认 22）、`DEPLOY_SSH_KEY`（一把只用来部署的密钥的私钥）、`DEPLOY_KNOWN_HOSTS`（对 VPS 运行 `ssh-keyscan` 的结果）。要收回权限，删掉 root 的 `authorized_keys` 里这把密钥那一行。
 
 手动部署：在本机的仓库里，确认 `mcs21-vps` 这个 SSH 别名可用：
 

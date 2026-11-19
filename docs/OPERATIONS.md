@@ -46,6 +46,7 @@ restarts. If the bot is not active 8 seconds later, the previous code goes back 
 change is not imported automatically (an import can add a second copy of a pair whose answer was edited); the
 workflow leaves a notice, and §6 has the commands. Rerun a deploy from the Actions tab with "Run workflow".
 
+Set it up once with `sh deploy/setup-actions-deploy.sh` from a laptop checkout (`mcs21-vps` alias and `gh` logged in).
 Secrets: `DEPLOY_HOST`, `DEPLOY_PORT` (optional, default 22), `DEPLOY_SSH_KEY` (the private half of a key used for
 nothing else) and `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan` of the VPS). Revoke by deleting the key's line from root's
 `authorized_keys`.
