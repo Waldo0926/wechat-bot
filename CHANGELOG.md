@@ -6,6 +6,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-11-19
 
 ### Fixed / 修复
+- **A short Monash Hub link when the bot can't answer.** The reply links the Hub homepage instead of a search URL
+  with the whole question encoded in it, which turned a Chinese question into a long line of `%E4…`. The 马莫百科
+  archive link and forwarding are unchanged, on the 公众号, in private chats and in groups. This was live on the server
+  since 11 November from an uncommitted change and is now in `main`. /
+  答不上来时附一个短的 Monash Hub 链接。回复里改成 Hub 首页，不再是把整句问题编码进去的搜索网址（中文问题会变成一长串 `%E4…`）。
+  马莫百科往期文章入口和转给作者的流程不变，公众号、私聊和群聊都一样。这个改动 11 月 11 日起就在服务器上，当时没有提交，现在补进 `main`。
 - **A campus or who is asking no longer decides the topic.** "马来西亚校区怎么打印" on Monash Hub's Ask panel got the
   Student Pass answer: 马来西亚 is five tokens (the word and its bigrams) against one for 打印, so the campus pulled the
   question to the pairs that mention it most. Now a question that names a campus (马来西亚校区, 马校, Monash Malaysia,

@@ -35,6 +35,9 @@ then point any free uptime monitor, or a cron `curl -fsS` on the home server, at
 
 ## 2. Deploy a change
 
+Unanswered replies link the Hub homepage and `/mamo`; they do not embed the question in a search URL.
+This applies to official-account, private-chat and group-chat replies. No configuration or data migration is needed.
+
 From a laptop checkout of this repo, with the `mcs21-vps` SSH alias working:
 
 ```bash

@@ -198,7 +198,7 @@ def test_every_reply_points_to_monash_hub(b, monkeypatch):
     b.kb.add_qa("图书馆几点关门", "晚上十点")
     assert f"晚上十点\n📘 Monash Hub 上查看更多：{site}/search?q=" in say(b, USER, "图书馆几点关门")[0].text
     miss = say(b, "other@im.wechat", "食堂哪家好吃") + notes(b)
-    assert f"{site}/search?q=" in miss[0].text and site not in miss[1].text      # not in the owner's note
+    assert f"📘 Monash Hub：{site}\n" in miss[0].text and site not in miss[1].text      # not in the owner's note
 
     async def pages(http, q):
         return hub.HubAnswer("weak", f"Monash Hub 里找到这些相关的官方页面：\n📘 中文全文：{site}/guides/visa", "official_search")
@@ -252,6 +252,24 @@ def test_miss_points_to_the_mamo_archive(b):
     out = say(b, USER, "食堂哪家好吃")
     assert "https://monashhub.secureview.tech/mamo" in out[0].text
     assert "/mamo" not in next(o.text for o in notes(b) if o.to == ADMIN)
+
+
+
+@pytest.mark.parametrize("user", [USER, "mp:test-asker", "pc:1@chatroom|wxid_a"])
+def test_miss_uses_short_hub_link_without_question(b, user):
+    b.owner_pc = "pc:owner"
+    question = "请问你是马莫在读本科还是硕士哇"
+    out = say(b, user, question)
+    reply = out[0].text
+    assert "📘 Monash Hub：https://monashhub.secureview.tech\n" in reply
+    assert "https://monashhub.secureview.tech/mamo" in reply
+    assert "/search?q=" not in reply and "%" not in reply
+    assert len(reply.encode("utf-8")) <= 2048
+    assert b.kb.open_pending()[0]["question"] == question
+    if "@chatroom" in user:
+        assert out[0].mention_owner
+    elif user.startswith("mp:"):
+        assert "你再给我发任意一条消息就能看到" in reply
 
 
 def test_bigrams_do_not_cross_a_stopword():

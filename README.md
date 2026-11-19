@@ -47,7 +47,7 @@ For each message the bot tries, in order:
 
 If nothing matches, the student is told the question has been forwarded; the owner gets a "待答 #N" note in
 their own WeChat chat and replies `答 N <answer>`. The answer is sent to the asker (see *Constraints*) and stored
-as a new Q&A, so the same question is answered automatically next time. The reply also links the list of all
+as a new Q&A, so the same question is answered automatically next time. The reply links the Monash Hub homepage (without the question in the URL) and the list of all
 马莫百科 posts by topic on Monash Hub (`/mamo`). People often split one question into several short messages, so
 the note waits until the asker has sent nothing new for `WXBOT_PENDING_QUIET_S` (90 s): every line the bot could not
 answer goes in one note, with what else they asked then, and the asker is told "forwarded" once. A line added

@@ -580,14 +580,14 @@ class Brain:
         if _in_group(user_id) and self.owner_pc:
             # Asked in a group: the owner is asked right there (pcwx @-s him, at most once per group per
             # cooldown), and his reply @-ing the asker is learned as the answer (pcwx.owner_reply).
-            return [Out(user_id, f"这个问题我还答不上来 🙏 可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n"
+            return [Out(user_id, f"这个问题我还答不上来 🙏\n📘 Monash Hub：{config.HUB_SITE}\n"
                                  f"{MAMO_ARCHIVE}\n"
                                  f"已经请 {config.OWNER_NAME} 来回答：", mention_owner=True,
                         note=self._note(pid, user_id, question))]
         later = ("他看到后会回复你" if _can_push(user_id) else "他补充答案后，你再给我发任意一条消息就能看到")
         outs = [Out(user_id, (f"好的，已经转给 {config.OWNER_NAME}，{later} 🙏" if explicit else
                               f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。\n"
-                              f"等的时候可以先在 Monash Hub 搜搜看：{hub.search_link(question)}\n{MAMO_ARCHIVE}"))]
+                              f"📘 Monash Hub：{config.HUB_SITE}\n{MAMO_ARCHIVE}"))]
         return outs
 
     def due_notes(self, now: float | None = None) -> list[Out]:
