@@ -6,6 +6,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-11-26
 
 ### Fixed / 修复
+- Deployment staging directories now use mode 755 before rsync, so the service user can enter the application
+  directory after an automatic deployment. / 自动部署暂存目录在同步前设为 755，避免应用目录继承 700 权限导致服务无法启动。
 - Answered questions without a specific Hub page now link the homepage too. The earlier fix covered only
   unanswered questions; taught answers (such as Maybank), articles, RAG sources and owner replies still appended
   the encoded question. Removed that URL builder and added the Maybank regression for all three channels. /
