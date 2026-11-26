@@ -84,6 +84,8 @@ mistake does not go unnoticed.
 to the owner. The forwarded ones are what is most worth teaching next. The list is plain text, one question per line;
 add the new questions that keep coming in.
 
+Answers without a specific Hub page also link the Hub homepage, including taught Q&A, articles, RAG sources and owner replies. Chinese questions are never appended as encoded search queries.
+
 ## Why quote-only, and not a usual RAG bot
 
 Most chat bots on WeChat let a model write the reply. [CowAgent](https://github.com/zhayujie/CowAgent) (formerly chatgpt-on-wechat), the best-known open-source one, describes its pipeline as an agent that reasons over memory, knowledge and tools, after which "Models generate the response". Attaching sources to a generated reply does not stop a sentence that no source says: an audit of four generative search engines ([Liu, Zhang and Liang, Findings of EMNLP 2023](https://aclanthology.org/2023.findings-emnlp.467/)) found only 51.5% of generated sentences fully supported by their citations.

@@ -277,13 +277,14 @@ class Brain:
     def _with_hub(reply: str, question: str, sep: str = "\n", room: int = config.REPLY_BYTES) -> str:
         """Every answer points to Monash Hub: each official link gets the same page on the Hub under it,
         and a reply with no Hub page at all (an article, a taught answer without a link) gets the Hub's
-        search for the question, which shows its answer and related pages. Only as many Hub lines as fit
+        homepage. Chinese questions in search URLs become long percent-encoded strings in WeChat.
+        Only as many Hub lines as fit
         in one WeChat reply (room): 「怎么转专业」 with its two Hub lines came to 2020 bytes, and WeChat
         cut the end of the answer instead."""
         reply = hub.with_guides(reply, room)
         if config.HUB_SITE in reply:
             return reply
-        more = sep + "📘 Monash Hub 上查看更多：" + hub.search_link(question)
+        more = sep + "📘 Monash Hub 上查看更多：" + config.HUB_SITE
         return reply + more if len((reply + more).encode()) <= room else reply
 
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:

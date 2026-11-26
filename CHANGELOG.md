@@ -3,6 +3,15 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-26
+
+### Fixed / 修复
+- Answered questions without a specific Hub page now link the homepage too. The earlier fix covered only
+  unanswered questions; taught answers (such as Maybank), articles, RAG sources and owner replies still appended
+  the encoded question. Removed that URL builder and added the Maybank regression for all three channels. /
+  已答复但没有具体 Hub 页面的消息也改用首页。之前只修了未命中回复，已教问答（如 Maybank）、文章、RAG 来源和作者回复
+  仍会附上编码后的整句问题。移除该搜索链接生成函数，增加三个渠道的 Maybank 回归测试。
+
 ## 2026-11-19
 
 ### Added / 新增

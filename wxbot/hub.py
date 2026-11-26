@@ -13,7 +13,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
 import aiohttp
 import jieba
@@ -65,13 +65,6 @@ class HubAnswer:
     strength: str      # strong | medium | weak
     text: str
     answer_type: str
-
-
-def search_link(question: str) -> str:
-    """Monash Hub's search page for a question: the same answer card the bot read, plus the units,
-    degrees and official pages that match. For replies that have no page of their own on the Hub."""
-    q = " ".join((question or "").split())[:40]
-    return f"{config.HUB_SITE}/search?q={quote(q)}"
 
 
 def _clip(text: str, n: int = MAX_TEXT) -> str:

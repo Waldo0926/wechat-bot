@@ -49,7 +49,7 @@ def test_miss_escalates_and_answer_flows_back(b):
     out = say(b, ADMIN, f"答 {pid} 推荐 Campus Centre 的越南粉")
     assert {o.to for o in out} == {ADMIN, USER}
     relayed = next(o.text for o in out if o.to == USER)
-    assert "越南粉" in relayed and "📘 Monash Hub 上查看更多：https://monashhub.secureview.tech/search?q=" in relayed
+    assert "越南粉" in relayed and "📘 Monash Hub 上查看更多：https://monashhub.secureview.tech" in relayed
     assert not b.kb.open_pending()
     # ... and it is now known.
     assert "越南粉" in say(b, USER, "食堂哪家好吃")[0].text
@@ -196,7 +196,7 @@ def test_every_reply_points_to_monash_hub(b, monkeypatch):
     site = "https://monashhub.secureview.tech"
     assert site in say(b, USER, "你好")[0].text
     b.kb.add_qa("图书馆几点关门", "晚上十点")
-    assert f"晚上十点\n📘 Monash Hub 上查看更多：{site}/search?q=" in say(b, USER, "图书馆几点关门")[0].text
+    assert f"晚上十点\n📘 Monash Hub 上查看更多：{site}" in say(b, USER, "图书馆几点关门")[0].text
     miss = say(b, "other@im.wechat", "食堂哪家好吃") + notes(b)
     assert f"📘 Monash Hub：{site}\n" in miss[0].text and site not in miss[1].text      # not in the owner's note
 

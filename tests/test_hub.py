@@ -572,10 +572,6 @@ def test_faq_links_its_guide_page_on_monash_hub_once():
     assert text.count("https://monashhub.secureview.tech/units/FIT2102") == 1
 
 
-def test_search_link_is_encoded():
-    assert hub.search_link("怎么 退课") == "https://monashhub.secureview.tech/search?q=%E6%80%8E%E4%B9%88%20%E9%80%80%E8%AF%BE"
-
-
 def test_official_links_get_their_hub_page(monkeypatch):
     monkeypatch.setattr(hub.guides, "by_url", {hub._url_key("https://www.monash.edu.my/student-services"): "my-services",
                                                hub._url_key("https://www.monash.edu/exams"): "exams"})
