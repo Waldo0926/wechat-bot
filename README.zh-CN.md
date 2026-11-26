@@ -63,6 +63,8 @@
 **看覆盖情况**：`python -m wxbot coverage` 把 `eval/common-questions.txt` 里同学和家长常问的问题逐个问一遍，列出哪些答得上、
 哪些只能猜、哪些会转给作者。会转给作者的那些，就是接下来最值得用「教」补上的。清单是纯文本，一行一个问题，常被问到的新问题直接加进去。
 
+已答复的消息如果没有对应的 Hub 页面，也附上 Hub 首页，包括已教问答、文章、RAG 来源及作者回复；不再把中文问题编码进搜索网址。
+
 ## 为什么只许摘原句，不做普通的 RAG 机器人
 
 微信上的聊天机器人大多让大模型自己写回复。最有名的开源项目 [CowAgent](https://github.com/zhayujie/CowAgent)（原 chatgpt-on-wechat）在 README 里写的流程是：Agent 结合记忆、知识库和工具推理，再由模型生成回复。给生成的回复附上来源，也挡不住来源里没有的句子：一项对四个生成式搜索引擎的人工核查（[Liu、Zhang、Liang，EMNLP 2023 Findings](https://aclanthology.org/2023.findings-emnlp.467/)）发现，生成的句子只有 51.5% 能被它引用的来源完全支持。

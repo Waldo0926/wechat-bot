@@ -200,3 +200,26 @@ def test_a_pair_about_level_2_is_not_offered_for_level_1_by_a_phrasing_without_t
     assert kb.add_phrase(level2, "二年级的课最多选几门")
     assert level2 in {m.id for m in kb.match_qa("二年级的课最多选几门")}
     assert level2 not in {m.id for m in kb.match_qa("level 1 的课最多几门")}
+
+
+@pytest.mark.parametrize("user", ["mp:student", "student@im.wechat", "pc:room@chatroom|student"])
+def test_maybank_answer_has_a_short_hub_link(kb, monkeypatch, user):
+    import asyncio
+
+    from wxbot import hub
+    from wxbot.brain import Brain
+
+    async def no_hub(http, question):
+        return None
+
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(hub, "key_dates", no_hub)
+    monkeypatch.setattr(hub.guides, "by_url", {})
+    brain = Brain(kb, http=None, admins=set())
+    outs = asyncio.run(brain.handle(user, "去 maybank 办银行卡需要带什么材料？"))
+    reply = next(out.text for out in outs if out.to == user)
+    assert "International Student Letter" in reply
+    assert "https://sors.monash.edu.my" in reply
+    assert reply.endswith("📘 Monash Hub 上查看更多：" + config.HUB_SITE)
+    assert "/search?q=" not in reply and "%" not in reply
+    assert len(reply.encode()) <= config.REPLY_BYTES

@@ -104,7 +104,8 @@ them the bot answers, and `tests/test_coverage.py` fails if the screen would hol
   translation policy allows it only under conditions the bot cannot meet. If Chinese is missing, point to the Handbook link.
 - Always end an answer with the official link and the Monash Hub page; the owner's requirement is that students can
   verify the English original, and the bot exists to bring students to Monash Hub. Every reply that answers something has a
-  Hub link: the unit, degree or guide page when there is one, otherwise `hub.search_link(question)` (`Brain._with_hub`).
+  Hub link: the unit, degree or guide page when there is one, otherwise the Hub homepage (`Brain._with_hub`). Do not put the question into a search URL: Chinese
+  becomes a long percent-encoded string in WeChat.
   Any official link in a reply gets the same page on the Hub under it (`hub.with_guides`, from `hub.guides`, which reads
   `/guides` in the background every 6 hours).
   FAQ answers link the guide page they come from (`page_slug`, which needs Monash Hub after 2026-10-04).

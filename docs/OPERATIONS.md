@@ -38,6 +38,8 @@ then point any free uptime monitor, or a cron `curl -fsS` on the home server, at
 Unanswered replies link the Hub homepage and `/mamo`; they do not embed the question in a search URL.
 This applies to official-account, private-chat and group-chat replies. No configuration or data migration is needed.
 
+Answers without a specific Hub page also link the Hub homepage, including taught Q&A, articles, RAG sources and owner replies. Chinese questions are never appended as encoded search queries.
+
 **Merging to `main` deploys.** When the tests pass on a push to `main`, `.github/workflows/deploy.yml` sends that
 commit's files to the VPS. The deploy key in the repository secrets can do one thing there: root's `authorized_keys`
 runs it as `command="/usr/local/sbin/wechat-bot-receive",restrict`, which is `deploy/receive.sh`. It rsyncs the files
