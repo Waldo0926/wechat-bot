@@ -16,6 +16,8 @@ case "$sha" in *[!0-9a-f]* | "") echo "expected a commit SHA, got '$sha'" >&2; e
 new=$(mktemp -d /opt/wechat-bot.incoming.XXXXXX)
 trap 'rm -rf "$new"' EXIT
 tar -xzf - -C "$new" --no-same-owner --no-same-permissions
+# rsync -a copies the source directory mode too. mktemp creates 700, which would lock wxbot out of APP.
+chmod 755 "$new"
 [ -f "$new/wxbot/__init__.py" ] && [ -f "$new/deploy/install.sh" ] || { echo "the archive is not this repository" >&2; exit 3; }
 
 sync() { rsync -a --delete --exclude /venv --exclude /data --exclude /.env --exclude .venv --exclude .git \

@@ -35,6 +35,8 @@ then point any free uptime monitor, or a cron `curl -fsS` on the home server, at
 
 ## 2. Deploy a change
 
+The receiver makes the staging directory traversable (755) before rsync; mktemp defaults to 700, which would prevent the service user from entering the application directory.
+
 Unanswered replies link the Hub homepage and `/mamo`; they do not embed the question in a search URL.
 This applies to official-account, private-chat and group-chat replies. No configuration or data migration is needed.
 
