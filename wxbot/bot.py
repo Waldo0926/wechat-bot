@@ -26,6 +26,7 @@ DEDUP_TTL = 300
 TEXT_DEDUP_TTL = 15
 DIGEST_WEEKDAY, DIGEST_HOUR = 0, 9          # Monday 09:00, server time (the backup timer also uses server time)
 DIGEST_CHECK_S = 1800
+AUTO_DIGEST_CHECK_S = 600
 NUDGE_AFTER_S = 24 * 3600                   # a question waiting this long gets the owner a daily reminder
 NUDGE_CHECK_S = 3600
 NOTE_CHECK_S = 15                           # how often the held 待答 notes are looked at (Brain.due_notes)
@@ -148,6 +149,39 @@ async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
             raise
         except Exception as exc:
             log.warning("weekly digest failed: %s", exc)
+
+
+def auto_digest_due(now: float, last_sent: str, hour: int | None = None) -> bool:
+    """Once a day at or after AUTO_DIGEST_HOUR (default 22:00 local time)."""
+    t = time.localtime(now)
+    target = config.AUTO_DIGEST_HOUR if hour is None else hour
+    if t.tm_hour < target:
+        return False
+    if not last_sent.isdigit():
+        return True
+    prev = time.localtime(int(last_sent))
+    return (prev.tm_year, prev.tm_yday) != (t.tm_year, t.tm_yday)
+
+
+async def nightly_auto_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+    """At 22:00 each evening, send a summary of Q&As auto-added today and open optimisation proposals
+    for the owner to review, edit, approve or reject. Silent when there is nothing to report."""
+    while True:
+        await asyncio.sleep(AUTO_DIGEST_CHECK_S)
+        try:
+            now = time.time()
+            last = brain.kb.kv_get("auto_digest_sent")
+            if not auto_digest_due(now, last):
+                continue
+            since = int(last) if last.isdigit() else now - 86400
+            brain.kb.kv_set("auto_digest_sent", str(int(now)))
+            text = brain.auto_digest(since)
+            if text:
+                await deliver([Out(a, text) for a in brain.note_targets()])
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("nightly auto digest failed: %s", exc)
 
 
 # -- waiting questions (issue #3) ----------------------------------------------------------------------
@@ -414,6 +448,7 @@ async def run() -> None:
         spawn(pending_notes(brain, forward))
         if brain.note_targets():
             spawn(weekly_digest(brain, forward))
+            spawn(nightly_auto_digest(brain, forward))
             spawn(pending_nudge(brain, forward))
         try:
             if ilink_bot:

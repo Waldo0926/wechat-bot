@@ -258,6 +258,10 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
 | `WXBOT_ADMIN_NLP` | `1` | admin-only natural-language command help and edit/delete parser (`0` disables the LLM fallback) |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | falls back to `WXBOT_LLM_*` | optional separate OpenAI-compatible model for the admin assistant only |
+| `WXBOT_TAVILY_KEY` | none | Tavily API key: turns on LLM query rewriting + official-site search (`WXBOT_TAVILY_DOMAINS`, default `monash.edu.my,monash.edu`) through the same verbatim quote check when local KB/RAG misses |
+| `WXBOT_QUERY_REWRITE` | `0` | `1` enables LLM query rewriting to re-search local RAG even without a Tavily key |
+| `WXBOT_AI_LIFE` | `0` | `1` enables low-risk everyday life/general AI fallback with disclaimer (no auto-forward; high-risk policy questions never use it) |
+| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | auto-save verified Layer 2/3 answers into KB + RAG chunks, queue optimisation/merge proposals for owner approval, and send a nightly summary at 22:00 |
 
 See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
 

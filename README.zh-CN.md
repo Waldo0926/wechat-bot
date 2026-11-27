@@ -198,6 +198,10 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
 | `WXBOT_ADMIN_NLP` | `1` | 仅对管理员开启自然语言问指令与口语增删改补解析（`0` 关闭大模型解析） |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | 默认复用 `WXBOT_LLM_*` | 可选：单独为管理员助手指定另一个 OpenAI 兼容模型（如智谱 GLM-Flash 或千问） |
+| `WXBOT_TAVILY_KEY` | 无 | Tavily API 密钥：本地知识库与 RAG 未命中时，自动开启大模型改写检索词 + `monash.edu.my` / `monash.edu` 官网补充检索（仍走逐字原文摘录核对） |
+| `WXBOT_QUERY_REWRITE` | `0` | 设为 `1` 时，即使没配 Tavily 也会在本地 RAG 未命中时用大模型改写检索词重查一次本地知识库 |
+| `WXBOT_AI_LIFE` | `0` | 设为 `1` 时，低风险日常/生活问题走 AI 兜底回答（带免责声明、默认不转人工；高风险政策/学籍/签证题绝不使用） |
+| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | 自动将通过校验的第二/三层回答补充进知识库并增量更新 RAG，针对已有问答的合并/优化仅生成建议，每晚 22:00 汇总给作者审阅 |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 

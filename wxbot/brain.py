@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 
-from . import admin_nlp, config, hub, mamo, teach, triage
+from . import admin_nlp, chunks, config, hub, mamo, teach, triage, websearch
 from .kb import KB, Match, clear_lead, denies, person_key, squeeze
 
 if TYPE_CHECKING:
@@ -185,13 +185,14 @@ ADMIN_HELP = """管理命令（只有你能用）：
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况
 未命中 [天数]           —— 近几天没答上、差一点命中的问题（默认 7 天）
+建议 / 采纳 / 驳回      —— 查看优化建议；「采纳 P编号」「采纳 全部」生效，「驳回 P编号」跳过
 同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词
 管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
 _CMD = re.compile(
     r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
-    r"不转此人|不转发|不转|拉黑|屏蔽列表|屏蔽|不理|黑名单|取消拉黑|解除|解封)"
-    r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
+    r"不转此人|不转发|不转|拉黑|屏蔽列表|屏蔽|不理|黑名单|取消拉黑|解除|解封|优化建议|建议|采纳|驳回)"
+    r"(?:\s+|$|(?=[#Pp]?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 # Said without a space, so _CMD does not see the command in it.
 _IGNORE_ALL = re.compile(r"^(全部忽略|忽略全部|忽略所有|都忽略|全都忽略|全部跳过)$")
@@ -309,6 +310,14 @@ class Brain:
         more = sep + "📘 Monash Hub 上查看更多：" + config.HUB_SITE
         return reply + more if len((reply + more).encode()) <= room else reply
 
+    def _embedder(self):
+        return self.rag.retriever.embedder if self.rag is not None else None
+
+    def _sync_qa(self, qa_id: int, *, check_merges: bool = False) -> None:
+        chunks.sync_qa_row(self.kb, qa_id, self._embedder())
+        if check_merges and config.AUTO_KB:
+            websearch.propose_merges(self.kb, qa_id)
+
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:
         row = self.kb.get_qa(m.id)
         text = row["answer"]
@@ -325,40 +334,69 @@ class Brain:
             lines.append(f"{i}. {row['title']}\n{row['url']}")
         return "\n".join(lines)
 
-    async def answer(self, question: str, budget_s: float | None = None) -> tuple[str | None, str, str]:
-        """(reply or None, route, detail). route is qa | hub | article | mixed | rag | miss.
+    async def answer(self, question: str, budget_s: float | None = None, *,
+                     allow_auto: bool = True) -> tuple[str | None, str, str]:
+        """(reply or None, route, detail). route is qa | hub | article | mixed | rag | rag_rewrite | web_rag | ai_life | miss.
 
         The rules go first. Only when they found nothing or only a weak match, and the question names no
-        unit or degree (those are the Handbook's), the RAG mode is asked, if it is on. budget_s: how long a
-        question the rules did answer may take in all (a 公众号 reply); one with no answer waits up to
-        WXBOT_LLM_TIMEOUT either way."""
+        unit or degree (those are the Handbook's), the RAG mode is asked, if it is on. If local rules and
+        local RAG still miss, optional Layer 2 (query rewrite + Tavily official search with verbatim quote
+        verification) and Layer 3 (low-risk AI life fallback with disclaimer) may answer.
+        """
         start = time.monotonic()
         reply, route, detail, level = await self._rules(question)
-        if level == "sure" or self.rag is None or codes_in(question):
+        if level == "sure":
             return reply, route, detail
-        has_answer = route not in ("miss", "hub_down")
-        timeout = config.LLM_TIMEOUT
-        if has_answer and budget_s is not None:
-            timeout = min(timeout, budget_s - (time.monotonic() - start))
-        if has_answer and timeout < 0.5:
-            return reply, route, f"{detail} | rag skipped: no time".strip()
-        got = await self.rag.answer(question, timeout)
-        if got.text:
-            # The Hub links go under the sources, never between the quotes (a quote may hold a link).
-            quoted, sep, sources = got.text.partition("\n\n参考：\n")
-            room = config.REPLY_BYTES - len((quoted + sep).encode())
-            return quoted + sep + self._with_hub(sources, question, room=room), "rag", got.detail
-        if got.unsure:
-            # The owner's call (2026-10-24): when the model read the best passages and found no answer, a
-            # weak rule match ("你问的是不是…", a list of loosely related pages) is likely off too, so the
-            # question goes to the owner instead.
-            return None, "miss", f"{detail} | rag {got.detail}".strip()
-        if level == "guess":
-            # The model failed (Groq's free tier answers 429 when several questions come at once), timed out,
-            # quoted nothing, or no passage was close enough to ask it: nothing checked the guess, so it goes
-            # to the owner too. A fair rule answer (an article, the Hub's FAQ) is still sent.
-            return None, "miss", f"{detail} | rag {got.detail}".strip()
-        return reply, route, f"{detail} | rag {got.detail}".strip()
+        if self.rag is not None and not codes_in(question):
+            has_answer = route not in ("miss", "hub_down")
+            timeout = config.LLM_TIMEOUT
+            if has_answer and budget_s is not None:
+                timeout = min(timeout, budget_s - (time.monotonic() - start))
+            if not (has_answer and timeout < 0.5):
+                got = await self.rag.answer(question, timeout)
+                if got.text:
+                    quoted, sep, sources = got.text.partition("\n\n参考：\n")
+                    room = config.REPLY_BYTES - len((quoted + sep).encode())
+                    return quoted + sep + self._with_hub(sources, question, room=room), "rag", got.detail
+                if got.unsure or level == "guess":
+                    reply, route, detail = None, "miss", f"{detail} | rag {got.detail}".strip()
+                elif reply is not None:
+                    return reply, route, f"{detail} | rag {got.detail}".strip()
+                else:
+                    detail = f"{detail} | rag {got.detail}".strip()
+            else:
+                return reply, route, f"{detail} | rag skipped: no time".strip()
+
+        if route != "miss" or reply is not None:
+            return reply, route, detail
+
+        # Layer 2: query rewrite -> local RAG re-search -> Tavily monash.edu.my + monash.edu (verbatim quotes only).
+        if self.http is not None and (config.TAVILY_KEY or config.QUERY_REWRITE):
+            web_got = await websearch.official_fallback(self.http, self.kb, self.rag, question,
+                                                        timeout=config.LLM_TIMEOUT)
+            if web_got is not None:
+                if allow_auto:
+                    websearch.record_auto_learn(self.kb, question, web_got, self._embedder())
+                quoted, sep, sources = web_got.text.partition("\n\n参考：\n")
+                if sep:
+                    room = config.REPLY_BYTES - len((quoted + sep).encode())
+                    out_text = quoted + sep + self._with_hub(sources, question, room=room)
+                else:
+                    out_text = self._with_hub(web_got.text, question)
+                return out_text, web_got.route, web_got.detail
+
+        # Layer 3: low-risk everyday life / general AI fallback (clearly labelled, no auto-forward).
+        if self.http is not None and config.AI_LIFE:
+            life_got = await websearch.life_fallback(self.http, question, timeout=config.LLM_TIMEOUT)
+            if life_got is not None:
+                if allow_auto:
+                    websearch.record_auto_learn(self.kb, question, life_got, self._embedder())
+                tail = ask_owner_tail()
+                body = self._with_hub(life_got.text, question, sep="\n\n",
+                                      room=config.REPLY_BYTES - len(tail.encode()))
+                return body + tail, life_got.route, life_got.detail
+
+        return None, "miss", detail
 
     async def _rules(self, question: str) -> tuple[str | None, str, str, str]:
         """The model-free answer: (reply or None, route, detail, level). level is "sure" for a strong taught
@@ -386,7 +424,13 @@ class Brain:
         opposite = bool(top) and top.score >= OPPOSITE_FROM and denies(question) != denies(top.phrase)
         if top and top.score >= config.QA_STRONG and clear_lead(qa, config.QA_MARGIN) and not opposite:
             self.kb.hit(top.id)
-            return self._with_hub(self._fmt_qa(top, unsure=False), question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
+            row = self.kb.get_qa(top.id)
+            body = self._fmt_qa(top, unsure=False)
+            if row and row["source"] == "auto_ai":
+                tail = ask_owner_tail()
+                out = self._with_hub(body, question, sep="\n\n", room=config.REPLY_BYTES - len(tail.encode()))
+                return out + tail, "qa", f"qa#{top.id} {top.score:.2f} (auto_ai)", "sure"
+            return self._with_hub(body, question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
 
         # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
         # pages, before the FAQ search, which would answer with a page to read instead of the date.
@@ -829,6 +873,7 @@ class Brain:
         qa_id = self.kb.add_qa(note.question, note.answer, note.url)
         for phrase in note.more:
             self.kb.add_phrase(qa_id, phrase)
+        self._sync_qa(qa_id, check_merges=True)
         self._undo[user_id] = ("delete", qa_id)
         hint = (f"\n\n问法是我从这句话里取的，不合适就发「也问 {qa_id} 更好的问法」，记错了回「撤销」" if note.guessed
                 else "\n\n记错了回「撤销」")
@@ -899,6 +944,7 @@ class Brain:
                 return f"#{qa_id} 已经不在了"
             phrases = kb.phrases(qa_id)
             kb.delete_qa(qa_id)
+            self._sync_qa(qa_id)
             self._undo[user_id] = ("recreate", phrases, row["answer"], row["url"])
             return f"🗑 #{qa_id} 已删除\n\n删错了回「撤销」可以恢复"
         if choice["kind"] == "admin_update_qa":
@@ -909,12 +955,14 @@ class Brain:
             if not row:
                 return f"#{qa_id} 已经不在了"
             kb.update_qa(qa_id, choice["answer"], choice["url"])
+            self._sync_qa(qa_id)
             self._undo[user_id] = ("restore", qa_id, row["answer"], row["url"])
             return f"✅ #{qa_id} 已更新\n答：{choice['answer']}\n\n改错了回「撤销」"
         if choice["kind"] == "admin_add_qa":
             if n != 1:
                 return "好，已取消"
             qa_id = kb.add_qa(choice["question"], choice["answer"], choice["url"])
+            self._sync_qa(qa_id, check_merges=True)
             self._undo[user_id] = ("delete", qa_id)
             return f"✅ 记住了 #{qa_id}\n问：{choice['question']}\n答：{choice['answer']}\n\n记错了回「撤销」"
         if choice["kind"] == "admin_cmd":
@@ -1061,6 +1109,122 @@ class Brain:
             return "这个人不在黑名单里，发「黑名单」查看。"
         return f"✅ 已解除对 {_short_person(person)} 的限制，恢复正常服务。"
 
+    # -- nightly 22:00 auto-KB digest & optimisation proposals ----------------------------------------
+    def auto_digest(self, since: float) -> str | None:
+        """Nightly summary of Q&As auto-added since `since` and open optimisation proposals."""
+        added = self.kb.auto_qa_since(since)
+        props = self.kb.open_proposals(20)
+        if not added and not props:
+            return None
+        lines = ["🌙 今日知识库动态（22:00 汇总）"]
+        if added:
+            lines.append(f"\n【已自动补充（{len(added)} 条）】")
+            for r in added:
+                tag = "官网摘录" if r["source"] == "auto_web" else "AI 生活参考"
+                snippet = r["answer"].replace("\n", " ")[:70]
+                if len(r["answer"]) > 70:
+                    snippet += "…"
+                url = f"\n  🔗 {r['url']}" if r["url"] else ""
+                lines.append(f"· #{r['id']} [{tag}] {r['question']} → {snippet}{url}")
+        if props:
+            lines.append(f"\n【待你确认的优化建议（{len(props)} 条）】")
+            lines.extend(self._fmt_proposal(p) for p in props)
+        hints = []
+        if added:
+            hints.append("自动补充有不妥可直接说「把 #编号 删掉」或「把 #编号 改成 …」")
+        if props:
+            hints.append("优化建议回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」跳过")
+        lines.append("\n" + "；".join(hints) + "。")
+        return "\n".join(lines)
+
+    @staticmethod
+    def _fmt_proposal(p) -> str:
+        label = {"add_phrase": "补充问法", "update_qa": "优化答案", "merge_qa": "合并问答"}.get(p["kind"], p["kind"])
+        extra = ""
+        if p["kind"] == "update_qa" and p["answer"]:
+            preview = p["answer"].replace("\n", " ")[:80]
+            extra = f"\n  建议新答案：{preview}" + ("…" if len(p["answer"]) > 80 else "")
+        return f"P{p['id']} [{label}] {p['reason']}{extra}"
+
+    def _list_proposals(self) -> str:
+        props = self.kb.open_proposals(20)
+        if not props:
+            return "目前没有待确认的优化建议 👍"
+        body = "\n".join(self._fmt_proposal(p) for p in props)
+        return f"待确认的优化建议（{len(props)} 条）：\n{body}\n\n回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」忽略。"
+
+    def _apply_one_proposal(self, p) -> str | None:
+        kb = self.kb
+        kind, qa_id = p["kind"], p["qa_id"]
+        row = kb.get_qa(qa_id)
+        if not row:
+            kb.close_proposal(p["id"], "rejected")
+            return f"P{p['id']} 目标问答 #{qa_id} 已不存在，已跳过"
+        if kind == "add_phrase":
+            if p["phrase"] and p["phrase"] not in kb.phrases(qa_id):
+                kb.add_phrase(qa_id, p["phrase"])
+                self._sync_qa(qa_id)
+            kb.close_proposal(p["id"], "approved")
+            return f"✅ P{p['id']} 已给 #{qa_id} 新增问法「{p['phrase']}」"
+        if kind == "update_qa":
+            self._undo[self._who] = ("restore", qa_id, row["answer"], row["url"])
+            kb.update_qa(qa_id, p["answer"], p["url"])
+            self._sync_qa(qa_id)
+            kb.close_proposal(p["id"], "approved")
+            return f"✅ P{p['id']} 已更新 #{qa_id}（不对可回「撤销」）"
+        if kind == "merge_qa":
+            other_id = p["other_qa_id"]
+            other = kb.get_qa(other_id) if other_id else None
+            if not other:
+                kb.close_proposal(p["id"], "rejected")
+                return f"P{p['id']} 旧问答 #{other_id} 已不存在，已跳过"
+            old_phrases = kb.phrases(other_id)
+            have = {squeeze(x) for x in kb.phrases(qa_id)}
+            for ph in old_phrases:
+                if squeeze(ph) not in have:
+                    kb.add_phrase(qa_id, ph)
+                    have.add(squeeze(ph))
+            kb.delete_qa(other_id)
+            self._sync_qa(qa_id)
+            self._sync_qa(other_id)
+            self._undo[self._who] = ("recreate", old_phrases, other["answer"], other["url"])
+            kb.close_proposal(p["id"], "approved")
+            return f"✅ P{p['id']} 已把 #{other_id} 的问法合并到 #{qa_id} 并删掉旧条目（不对可回「撤销」）"
+        return None
+
+    def _handle_proposals(self, approve: bool, rest: str) -> str:
+        word = "采纳" if approve else "驳回"
+        rest = rest.strip()
+        if not rest:
+            return f"格式：{word} P编号（如「{word} P1」），或「{word} 全部」"
+        if rest.lower() in ("全部", "所有", "all"):
+            props = self.kb.open_proposals(100)
+            if not props:
+                return "没有待确认的优化建议 👍"
+            if not approve:
+                for p in props:
+                    self.kb.close_proposal(p["id"], "rejected")
+                return f"已驳回全部 {len(props)} 条优化建议"
+            results = [self._apply_one_proposal(p) for p in props]
+            return "\n".join(r for r in results if r)
+        ids = [int(n) for n in re.findall(r"[Pp#]?(\d+)", rest)]
+        if not ids:
+            return f"格式：{word} P编号（如「{word} P1」），或「{word} 全部」"
+        out = []
+        for pid in dict.fromkeys(ids):
+            p = self.kb.get_proposal(pid)
+            if not p or p["status"] != "open":
+                out.append(f"没有待确认的建议 P{pid}")
+                continue
+            if approve:
+                res = self._apply_one_proposal(p)
+                if res:
+                    out.append(res)
+            else:
+                self.kb.close_proposal(pid, "rejected")
+                out.append(f"已驳回 P{pid}")
+        return "\n".join(out)
+
     # -- admin commands ---------------------------------------------------------------------------
     async def _command(self, cmd: str, rest: str) -> str:
         kb = self.kb
@@ -1072,6 +1236,12 @@ class Brain:
             return self._remember(self._who, note) if note else "格式：记 想让我记住的话"
         if cmd == "忽略":
             return self._ignore(rest)
+        if cmd in ("建议", "优化建议"):
+            return self._list_proposals()
+        if cmd == "采纳":
+            return self._handle_proposals(True, rest)
+        if cmd == "驳回":
+            return self._handle_proposals(False, rest)
         if cmd in ("不转", "不转此人", "不转发"):
             return self._set_user_rule("no_forward", rest)
         if cmd in ("拉黑", "屏蔽", "不理"):
@@ -1089,6 +1259,7 @@ class Brain:
             if not q.strip() or not answer:
                 return "问题和答案都不能为空。格式：教 问题 | 答案 [| 链接]"
             qa_id = kb.add_qa(q.strip(), answer, url)
+            self._sync_qa(qa_id, check_merges=True)
             return f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "") + \
                 f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。"
 
@@ -1101,19 +1272,31 @@ class Brain:
             if cmd == "也问":
                 if not body:
                     return "格式：也问 编号 另一种问法"
-                return f"✅ #{n} 多了一种问法：{body}" if kb.add_phrase(n, body) else f"没有 #{n} 这组问答"
+                ok = kb.add_phrase(n, body)
+                if ok:
+                    self._sync_qa(n)
+                return f"✅ #{n} 多了一种问法：{body}" if ok else f"没有 #{n} 这组问答"
             if cmd == "不问":
                 if not body:
                     return "格式：不问 编号 问法"
-                return f"✅ #{n} 不再认「{body}」" if kb.delete_phrase(n, body) else \
+                ok = kb.delete_phrase(n, body)
+                if ok:
+                    self._sync_qa(n)
+                return f"✅ #{n} 不再认「{body}」" if ok else \
                     f"#{n} 没有「{body}」这种问法（第一种问法不能去，发「看 {n}」查看）"
             if cmd == "改":
                 answer, url = _split_answer(body)
                 if not answer:
                     return "格式：改 编号 新答案 [| 链接]"
-                return f"✅ #{n} 已更新" if kb.update_qa(n, answer, url) else f"没有 #{n} 这组问答"
+                ok = kb.update_qa(n, answer, url)
+                if ok:
+                    self._sync_qa(n)
+                return f"✅ #{n} 已更新" if ok else f"没有 #{n} 这组问答"
             if cmd == "删":
-                return f"🗑 #{n} 已删除" if kb.delete_qa(n) else f"没有 #{n} 这组问答"
+                ok = kb.delete_qa(n)
+                if ok:
+                    self._sync_qa(n)
+                return f"🗑 #{n} 已删除" if ok else f"没有 #{n} 这组问答"
             if cmd == "看":
                 row = kb.get_qa(n)
                 if not row:
@@ -1150,9 +1333,11 @@ class Brain:
                 elif p["status"] == "answered" and p["qa_id"] and kb.update_qa(p["qa_id"], answer, url):
                     # Answering the same question again corrects the answer instead of adding a second Q&A.
                     qa_id = p["qa_id"]
+                    self._sync_qa(qa_id)
                 else:
                     qa_id = kb.add_qa(p["question"], answer, url)
                     kb.close_pending(n, "answered", qa_id)
+                    self._sync_qa(qa_id, check_merges=True)
                 asked = p["question"].replace("\n", " / ")
                 reply = f"关于你问的「{asked}」，{config.OWNER_NAME} 的回复：\n{answer}" + (f"\n🔗 {url}" if url else "")
                 self._deferred.append(Out(p["user_id"], self._with_hub(reply, asked.replace(" / ", " "))))

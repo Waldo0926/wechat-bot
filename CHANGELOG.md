@@ -6,6 +6,25 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-11-27
 
 ### Added / 新增
+- **Risk-tiered web fallback, auto-KB/RAG updates, and nightly 22:00 review digest (`wxbot/websearch.py`).**
+  Existing local KB, Hub API, articles and local RAG always run first. Only when local lookup misses:
+  (1) LLM rewrites colloquial questions into bilingual search queries to re-check local RAG and optionally search
+  `monash.edu.my` + `monash.edu` via Tavily (`WXBOT_TAVILY_KEY`), verified word-for-word through `rag.py` with
+  Malaysia/Australia campus tagging; high-risk misses still forward to the owner.
+  (2) Low-risk everyday life/general questions (`WXBOT_AI_LIFE=1`) get a clearly labelled AI answer without
+  auto-forwarding (students can still reply `人工`).
+  (3) Verified new answers are saved to KB (`source='auto_web'` / `'auto_ai'`) and incrementally synced into RAG
+  chunks (`chunks.sync_qa_row`). Improvements, new phrasings, or merges when a broader Q&A subsumes a narrower one
+  are never applied silently: they are queued in `kb_proposal` and sent in a nightly 22:00 digest for the owner to
+  review with `建议` / `采纳 P编号` / `驳回 P编号` (with `撤销` support). /
+  **风险分层联网补漏、知识库/RAG 自动增量更新与每晚 22:00 审阅汇总（`wxbot/websearch.py`）**。
+  现有本地知识库、Hub API、公众号文章和本地 RAG 始终最先执行；仅当本地未命中时：
+  (1) 用大模型改写中英检索词重查本地 RAG，并可选通过 Tavily（`WXBOT_TAVILY_KEY`）补充检索 `monash.edu.my` 和
+  `monash.edu` 官网，仍然走 `rag.py` 逐字原文核对与大马/澳洲区分，高风险查不到仍转作者；
+  (2) 低风险生活/通用类问题（`WXBOT_AI_LIFE=1`）由 AI 兜底回答并附免责声明，默认不转人工（回复「人工」照常转）；
+  (3) 通过校验的新回答自动入库（区分 `auto_web` / `auto_ai` 来源）并增量更新 RAG 片段索引；针对已有问答的补充问法、
+  优化或“宽问答合并窄问答”绝不静默覆盖，而是写入 `kb_proposal` 建议队列，每晚 22:00 汇总推送给作者，用 `建议` /
+  `采纳 P编号` / `驳回 P编号` 一键处理（支持「撤销」）。
 - **Admin-only natural-language help and management assistant (`wxbot/admin_nlp.py`).** Admins can ask in plain
   Chinese what commands exist or how to use a feature (e.g. "有哪些指令", "怎么拉黑一个人"), check pending/blacklist/stats,
   and request Q&A edits, partial updates, appends, deletions or moderation actions in everyday wording. Fast rules

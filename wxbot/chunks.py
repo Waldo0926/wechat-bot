@@ -309,3 +309,41 @@ async def build(kb: KB, http: aiohttp.ClientSession | None, embedder: Embedder |
 def built(kb: KB) -> bool:
     """Whether someone has run `index` here; until then the other commands leave the index alone."""
     return Chunks(kb).count() > 0
+
+
+def sync_qa_row(kb: KB, qa_id: int, embedder: Embedder | None = None) -> bool:
+    """Incrementally sync one Q&A pair into the chunk index (no-op if the chunk index has not been built)."""
+    if not built(kb):
+        return False
+    row = kb.get_qa(qa_id)
+    phrases = kb.phrases(qa_id) if row else []
+    now = time.time()
+    with kb._lock:
+        if not row or not phrases:
+            kb.db.execute("DELETE FROM chunk WHERE source='qa' AND ref_id=?", (str(qa_id),))
+            return True
+        text = "问：" + " / ".join(phrases) + "\n答：" + row["answer"]
+        doc = Doc("qa", str(qa_id), 0, row["url"], phrases[0], text)
+        sha = _sha1(doc)
+        old = kb.db.execute(
+            "SELECT id, sha1 FROM chunk WHERE source='qa' AND ref_id=? AND part=0", (str(qa_id),)
+        ).fetchone()
+        if old and old["sha1"] == sha:
+            return False
+        if old:
+            kb.db.execute(
+                "UPDATE chunk SET url=?, title=?, text=?, sha1=?, vec=NULL, model=NULL, updated_at=? WHERE id=?",
+                (doc.url, doc.title, doc.text, sha, now, old["id"]),
+            )
+            cid = old["id"]
+        else:
+            cur = kb.db.execute(
+                "INSERT INTO chunk(source, ref_id, part, url, title, text, sha1, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+                ("qa", str(qa_id), 0, doc.url, doc.title, doc.text, sha, now),
+            )
+            cid = cur.lastrowid
+    if embedder is not None:
+        vec = embedder.passages([text])[0].astype("float32").tobytes()
+        with kb._lock:
+            kb.db.execute("UPDATE chunk SET vec=?, model=? WHERE id=?", (vec, embedder.name, cid))
+    return True
