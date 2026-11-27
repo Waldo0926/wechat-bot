@@ -180,6 +180,7 @@ read by hand against their passages. The current numbers are in [docs/EVAL.md](d
 | `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
 | `删数据 编号` | delete everything stored about the person who asked 待答 #编号 (when they ask for it) |
+| `不转 编号` · `拉黑 编号` · `黑名单` · `解除 序号` | stop forwarding a user to the owner (bot still answers what it knows, without mentioning human handoff) / mute a user completely (bot stays silent) / list or lift restrictions (MonashGuide `wxid` applies across private chats and all groups) |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |
 | `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |
 | `待答` · `答 编号 答案` · `忽略 编号 [编号 …]` | pending questions with how long they waited; answer (also `编号 答案`, or quote the note; again to correct it) / skip one or many (`忽略 12 13 14`, `忽略 12-20`, `忽略 全部`, or quote a note and say `跳过`) |

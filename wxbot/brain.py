@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 
 from . import config, hub, mamo, teach, triage
-from .kb import KB, Match, clear_lead, denies, squeeze
+from .kb import KB, Match, clear_lead, denies, person_key, squeeze
 
 if TYPE_CHECKING:
     from .rag import Rag
@@ -125,8 +125,9 @@ class Out:
     note: str = ""                  # the 待答 note to send him privately when he cannot be @-ed there
 
 
-def intro(group: bool = False) -> str:
+def intro(group: bool = False, allow_forward: bool = True) -> str:
     how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我就行，比如："
+    tail = f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。" if allow_forward else ""
     return (
         "你好，我是 Monash 问答小助手 🤖\n"
         f"{how}\n"
@@ -138,19 +139,25 @@ def intro(group: bool = False) -> str:
         + ("回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实；"
            "有些回答是大模型从这些资料里原样摘出的句子，会标出处，不会改写或补充。"
            if config.RAG else
-           "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。") +
-        f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。\n"
+           "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。")
+        + f"{tail}\n"
         f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
     )
 
 
-def intro_short() -> str:
+def intro_short(allow_forward: bool = True) -> str:
     """Tacked onto a custom 关注语, which already invites questions - just show what to ask."""
+    tail = f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n" if allow_forward else ""
     return ("🤖 自动问答已开启，可以直接问，比如：\n"
             "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
-            f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n"
+            f"{tail}"
             f"📘 Monash Hub：{config.HUB_SITE}")
+
+
+def _no_forward_reply() -> str:
+    """Self-service reply for users the owner opted not to receive forwards from: no mention of the owner."""
+    return f"这个问题我暂时答不上来 🙏 可以去 Monash Hub 查查：{config.HUB_SITE}\n{MAMO_ARCHIVE}"
 
 
 ADMIN_HELP = """管理命令（只有你能用）：
@@ -160,6 +167,9 @@ ADMIN_HELP = """管理命令（只有你能用）：
 改 编号 新答案 [| 链接]  —— 修改答案
 删 编号 / 看 编号        —— 删除 / 查看问答
 删数据 编号            —— 删掉待答 #编号 那位提问人留下的所有记录（对方要求时用）
+不转 编号              —— 不再把待答 #编号 这位用户转给你（机器人能答的照常答，不再提人工）
+拉黑 编号              —— 彻底忽略待答 #编号 这位用户的所有消息，机器人完全不回复
+黑名单 / 解除 序号      —— 查看不转人工与拉黑名单 / 解除限制恢复正常
 列表 [页码]             —— 所有问答，每页 20 组
 查 关键词              —— 看知识库里会匹配到什么
 试 问题                —— 模拟回答并显示命中来源
@@ -178,12 +188,15 @@ ADMIN_HELP = """管理命令（只有你能用）：
 同义词 [词=词=词]       —— 查看 / 添加同义词（如 同义词 签证=visa=EMGS）；「同义词 删 visa」移除一个词
 管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
-_CMD = re.compile(r"^[/#]?(教|记|也问|不问|改|删数据|删|看|查|试|待答|答|忽略|收录|删文|关注语|统计|列表|未命中|同义词|管理员|管理|管理帮助)"
-                  r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
+_CMD = re.compile(
+    r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
+    r"不转此人|不转发|不转|拉黑|屏蔽列表|屏蔽|不理|黑名单|取消拉黑|解除|解封)"
+    r"(?:\s+|$|(?=#?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
 # Said without a space, so _CMD does not see the command in it.
 _IGNORE_ALL = re.compile(r"^(全部忽略|忽略全部|忽略所有|都忽略|全都忽略|全部跳过)$")
 SKIP_WORDS = {"忽略", "跳过", "不用回", "不回", "不用管", "不管"}
+QUOTE_RULE_CMDS = {"不转", "不转此人", "不转发", "拉黑", "屏蔽", "不理"}
 UNDO = {"撤销", "撤回", "撤销刚才的"}
 CHOICE_TTL_S = 600
 _ENDS_ASKING = re.compile(r"([?？]|吗|呢|么|嘛)\s*$")
@@ -211,6 +224,15 @@ def _short(user_id: str) -> str:
         return ("微信群 " + body.split("@")[0][-6:] + " 的 " + body.split("|", 1)[1][:12]) if "|" in body \
             else "MonashGuide 私聊 " + body[:12]
     return user_id.split("@")[0][:10]
+
+
+def _short_person(person: str) -> str:
+    """Short label for a normalised person_key (used in 黑名单 and block confirmations)."""
+    if person.startswith("mp:"):
+        return "公众号用户 " + person[3:11]
+    if person.startswith("pc:"):
+        return "微信用户 " + person[3:15]
+    return person.split("@")[0][:10]
 
 
 def _waited(created_at: float, now: float | None = None) -> str:
@@ -435,9 +457,19 @@ class Brain:
                 return text
         return None
 
+    def is_admin(self, user_id: str) -> bool:
+        return user_id in self.admins or bool(self.owner_pc and user_id == self.owner_pc)
+
+    def _is_admin_person(self, user_id: str) -> bool:
+        """True if user_id shares a person_key with any admin (prevents blocking the owner from a group)."""
+        key = person_key(user_id)
+        if self.owner_pc and key == person_key(self.owner_pc):
+            return True
+        return any(key == person_key(a) for a in self.admins)
+
     async def handle(self, user_id: str, text: str, quoted: str = "") -> list[Out]:
         text = text.strip()
-        is_admin = user_id in self.admins or bool(self.owner_pc and user_id == self.owner_pc)
+        is_admin = self.is_admin(user_id)
 
         if is_admin:
             self._who = user_id
@@ -453,6 +485,8 @@ class Brain:
                 text = "忽略 全部"
             elif noted and text in SKIP_WORDS:
                 text = f"忽略 {noted.group(1)}"         # quoting a note and saying 跳过 skips that one
+            elif noted and text in QUOTE_RULE_CMDS:
+                text = f"{text} {noted.group(1)}"       # quoting a note and saying 不转/拉黑 acts on that asker
             cmd = _CMD.match(text)
             answer_args = None if cmd else self._as_answer(text, quoted)
             if cmd or answer_args:
@@ -470,6 +504,11 @@ class Brain:
                 outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
                 return outs
 
+        mode = None if is_admin else self.kb.user_mode(user_id)
+        if mode == "muted":
+            return []
+        allow_forward = mode != "no_forward"
+
         if not is_admin and self._rate_limited(user_id):
             return []
         m = _PAIR.match(text)
@@ -481,10 +520,13 @@ class Brain:
             self.kb.log(user_id, text, "chat", done)
             return [Out(user_id, SIGN_OFF_REPLY[done])]
         if is_greeting(text) or is_about_me(text):
-            return [Out(user_id, intro(group=_in_group(user_id)))]
+            return [Out(user_id, intro(group=_in_group(user_id), allow_forward=allow_forward))]
         if low in HUMAN:
+            if not allow_forward:
+                self.kb.log(user_id, text, "no_forward", "human")
+                return [Out(user_id, _no_forward_reply())]
             return self._escalate(user_id, explicit=True)
-        if _is_private(user_id) and asks_to_join(text):
+        if _is_private(user_id) and allow_forward and asks_to_join(text):
             return self._join_request(user_id, text)
         if low in FORGET:
             # Not logged: the point is that nothing about them is left.
@@ -500,17 +542,22 @@ class Brain:
             kind = triage.screen_early(text)
             taught = self.kb.match_qa(text, limit=1) if kind else []
             if kind and not (taught and taught[0].score >= config.QA_STRONG):
-                return self._screened(user_id, text, kind)
+                return self._screened(user_id, text, kind, allow_forward=allow_forward)
 
         self.last_question[user_id] = (time.time(), text)
         reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None)
         kind = triage.screen_miss(text) if screen and not reply else None
-        if kind and not self._adds_to_open(user_id, text, kind):
+        if kind and not (allow_forward and self._adds_to_open(user_id, text, kind)):
             if kind != "statement":
                 self.last_question.pop(user_id, None)      # 「人工」 after "怎么办" has nothing to pass on
-            return self._screened(user_id, text, kind)
+            return self._screened(user_id, text, kind, allow_forward=allow_forward)
+        if not reply and not is_admin and not allow_forward:
+            self.kb.log(user_id, text, "no_forward", detail)
+            return [Out(user_id, _no_forward_reply())]
         self.kb.log(user_id, text, route, detail)
         if reply:
+            if not allow_forward:
+                reply = reply.removesuffix(ask_owner_tail())
             return [Out(user_id, reply)]
         if is_admin:
             return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）\n"
@@ -531,12 +578,12 @@ class Brain:
             outs.extend(Out(a, note) for a in self.note_targets())
         return outs
 
-    def _screened(self, user_id: str, text: str, kind: str) -> list[Out]:
+    def _screened(self, user_id: str, text: str, kind: str, *, allow_forward: bool = True) -> list[Out]:
         """The short reply to a message that is not forwarded to the owner (triage.py)."""
         self.kb.log(user_id, text, "screened", kind)
-        if kind in ("nudge", "vague", "statement") and self.kb.has_open_pending(user_id):
+        if allow_forward and kind in ("nudge", "vague", "statement") and self.kb.has_open_pending(user_id):
             kind = "nudge_waiting"
-        said = triage.reply(kind)
+        said = triage.reply(kind, allow_forward=allow_forward)
         return [Out(user_id, said)] if said else []
 
     def _adds_to_open(self, user_id: str, text: str, kind: str) -> bool:
@@ -611,7 +658,7 @@ class Brain:
         said = ("\n\n同一时间还说了（机器人答过）：\n" + "\n".join(f"· {q}" for q in around)) if around else ""
         keep = "会发给对方（几句合起来的不记成问答）" if n > 1 else "会发给对方并记住这组问答"
         return (f"{head}\n{question}{said}\n\n回复「答 {pid} 你的答案」{keep}；「忽略 {pid}」跳过。"
-                "\n也可以直接回一句话当答案，忽略可以一次写多个编号")
+                f"\n也可以直接回一句话当答案；不想再收到此人回复「不转 {pid}」或「拉黑 {pid}」")
 
     def note_targets(self) -> list[str]:
         # An admin on the 公众号 can use the commands but cannot be pushed to; a note queued for them
@@ -839,6 +886,90 @@ class Brain:
         said = f"已跳过 {len(done)} 条：" + " ".join(f"#{n}" for n in done) if done else "一条都没跳过"
         return said + ("\n不在待答列表里：" + " ".join(f"#{n}" for n in missing) if missing else "")
 
+    def _resolve_rule_target(self, raw: str) -> tuple[str | None, str, str | None]:
+        """Resolve a pending id or raw wxid/user_id to (user_id, sample, error_msg)."""
+        raw = raw.strip()
+        if not raw:
+            return None, "", None
+        m = re.fullmatch(r"#?(\d+)", raw)
+        if m:
+            pid = int(m.group(1))
+            p = self.kb.get_pending(pid)
+            if not p:
+                return None, "", f"没有待答 #{pid}（只能按待答编号，发「待答」可以查看）"
+            sample = p["question"].replace("\n", " / ")[:40]
+            return p["user_id"], sample, None
+        if raw.startswith(("mp:", "pc:")) or "@" in raw:
+            return raw, "", None
+        if re.fullmatch(r"[A-Za-z0-9_-]{4,64}", raw):
+            return f"pc:{raw}", "", None
+        return None, "", None
+
+    def _set_user_rule(self, mode: str, rest: str) -> str:
+        cmd_name = "不转" if mode == "no_forward" else "拉黑"
+        target, sample, err = self._resolve_rule_target(rest)
+        if err:
+            return err
+        if not target:
+            return f"格式：{cmd_name} 待答编号（如「{cmd_name} 12」），也可以直接填微信 wxid"
+        if self._is_admin_person(target):
+            return "不能对管理员或你自己执行这个操作。"
+        person = self.kb.set_user_rule(target, mode, sample=sample)
+        closed = self.kb.close_user_pending(target)
+        for uid in [k for k in self.last_question if person_key(k) == person]:
+            self.last_question.pop(uid, None)
+        label = _short_person(person)
+        scope = "（私聊和群聊均生效）" if person.startswith("pc:") else ""
+        extra = f"\n顺带关闭了 {closed} 条未处理待答。" if closed else ""
+        if mode == "no_forward":
+            return (f"🔇 已将 {label} 设为「不转人工」{scope}：机器人能答的照常答，答不上来不再转给你，也不再提转人工。"
+                    f"{extra}\n发「黑名单」查看或解除；想彻底不理睬发「拉黑 {rest.lstrip('#')}」。")
+        return (f"🚫 已拉黑 {label}{scope}：机器人将完全忽略此人的所有消息，不再回复也不再转给你。"
+                f"{extra}\n发「黑名单」查看或解除。")
+
+    def _list_user_rules(self) -> str:
+        rows = self.kb.list_user_rules()
+        if not rows:
+            return "黑名单里没有人 👍"
+        lines = [f"黑名单 / 不转人工（共 {len(rows)} 人）："]
+        for i, r in enumerate(rows, 1):
+            tag = "不转人工" if r["mode"] == "no_forward" else "彻底拉黑"
+            day = time.strftime("%Y-%m-%d", time.localtime(r["created_at"]))
+            sample = f" — {r['sample']}" if r["sample"] else ""
+            lines.append(f"{i}. [{tag}] {_short_person(r['person'])}（{day}）{sample}")
+        lines.append("\n发「解除 序号」恢复正常；发「拉黑 编号」可升级为彻底拉黑。")
+        return "\n".join(lines)
+
+    def _remove_user_rule(self, rest: str) -> str:
+        rest = rest.strip()
+        if not rest:
+            return "格式：解除 序号（发「黑名单」查看序号），或「解除 #待答编号」"
+        rows = self.kb.list_user_rules()
+        person = None
+        if rest.startswith("#") and rest[1:].isdigit():
+            p = self.kb.get_pending(int(rest[1:]))
+            if not p:
+                return f"没有待答 {rest}"
+            person = person_key(p["user_id"])
+        elif rest.isdigit():
+            idx = int(rest)
+            if 1 <= idx <= len(rows):
+                person = rows[idx - 1]["person"]
+            else:
+                p = self.kb.get_pending(idx)
+                if p and self.kb.user_mode(p["user_id"]):
+                    person = person_key(p["user_id"])
+                else:
+                    return f"黑名单里没有第 {idx} 项，发「黑名单」查看序号。"
+        else:
+            target, _, err = self._resolve_rule_target(rest)
+            if err:
+                return err
+            person = person_key(target) if target else None
+        if not person or not self.kb.remove_user_rule(person):
+            return "这个人不在黑名单里，发「黑名单」查看。"
+        return f"✅ 已解除对 {_short_person(person)} 的限制，恢复正常服务。"
+
     # -- admin commands ---------------------------------------------------------------------------
     async def _command(self, cmd: str, rest: str) -> str:
         kb = self.kb
@@ -850,6 +981,14 @@ class Brain:
             return self._remember(self._who, note) if note else "格式：记 想让我记住的话"
         if cmd == "忽略":
             return self._ignore(rest)
+        if cmd in ("不转", "不转此人", "不转发"):
+            return self._set_user_rule("no_forward", rest)
+        if cmd in ("拉黑", "屏蔽", "不理"):
+            return self._set_user_rule("muted", rest)
+        if cmd in ("黑名单", "屏蔽列表"):
+            return self._list_user_rules()
+        if cmd in ("解除", "解封", "取消拉黑"):
+            return self._remove_user_rule(rest)
 
         if cmd == "教":
             if "|" not in rest and "｜" not in rest and "\n" not in rest:

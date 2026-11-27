@@ -310,6 +310,8 @@ class Bot:
         # (or an admin re-running 「试」) a minute later must still get an answer.
         if text and self._duplicate(f"txt:{sender}:{hash(text)}", ttl=TEXT_DEDUP_TTL):
             return
+        if not self.brain.is_admin(sender) and self.kb.user_mode(sender) == "muted":
+            return
         first = self.kb.touch_contact(sender, str(msg.get("context_token") or "") or None)
         if first:
             log.info("new contact %s", sender[:14])

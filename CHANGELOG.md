@@ -3,6 +3,20 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-27
+
+### Added / 新增
+- **Per-user no-forward (`不转`) and mute (`拉黑`) moderation rules.** The owner can reply `不转 <pending id>` to stop
+  forwarding a specific user (the bot still answers what it knows, drops all mentions of the owner or human handoff,
+  and gives self-service links on misses) or `拉黑 <pending id>` to ignore all messages from that user silently across
+  公众号, MonashGuide private/group chats (unified by `wxid`), and iLink. Existing open pending items for that user are
+  closed automatically. `黑名单` lists active rules and `解除 <index|#pending id>` lifts them; rules are stored outside
+  `contact` so `删除我的数据` cannot clear them, and admins cannot be blocked. /
+  **按用户设置「不转人工」与「彻底拉黑」**。作者可以对指定待答编号回复 `不转 编号`（机器人能答的照常答，但答不上来、
+  发「人工」或私聊要进群都不再转给作者，也不再提作者或人工，只给 Monash Hub 和往期文章链接）或 `拉黑 编号`（在公众号、
+  MonashGuide 私聊与所有群聊以及 iLink 彻底静默，不回复任何消息）。设置时会自动关闭该用户当前未处理的待答；
+  `黑名单` 查看名单，`解除 序号`（或 `#待答编号`）恢复正常；规则单独存表，无法被「删除我的数据」清掉，且禁止拉黑管理员。
+
 ## 2026-11-26
 
 ### Fixed / 修复
