@@ -18,8 +18,8 @@ from .kb import KB
 
 log = logging.getLogger(__name__)
 
-READ_CMDS = {"待答", "黑名单", "统计", "看", "查", "列表", "未命中", "同义词", "关注语", "管理员", "管理"}
-WRITE_CMDS = {"答", "忽略", "不转", "拉黑", "解除", "关注语", "同义词", "也问", "不问", "删文", "删数据"}
+READ_CMDS = {"待答", "黑名单", "统计", "看", "查", "列表", "未命中", "同义词", "关注语", "管理员", "管理", "建议"}
+WRITE_CMDS = {"答", "忽略", "不转", "拉黑", "解除", "关注语", "同义词", "也问", "不问", "删文", "删数据", "采纳", "驳回"}
 
 TOPIC_HELP: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"拉黑|屏蔽|不理|不转|黑名单|解封|解除|取消拉黑"),
@@ -81,6 +81,9 @@ _ASK_HELP_HOW = re.compile(r"(怎么|如何|咋|忘了怎么|忘记怎么).{0,12
                            r"加问法|加同义词|同义词|关注语|欢迎语|看待答|忽略待答|回待答|回复待答|加管理员|配对|未命中|统计|收录)")
 
 _SHOW_PENDING = re.compile(r"^(看看|查看|查一下|列出|有哪些|还有哪些|还有多少|帮我看下?)待答[吗呢?？]*$")
+_SHOW_PROPOSALS = re.compile(r"^(看看|查看|查一下|列出|有哪些|还有哪些|帮我看下?)(优化)?建议[吗呢?？]*$")
+_APPROVE_PROP = re.compile(r"^(?:全部采纳|全部同意|同意全部|采纳所有)$|^(?:同意|通过|接受)\s*(?:建议\s*)?([Pp#]?\d+|全部)$")
+_REJECT_PROP = re.compile(r"^(?:全部驳回|全部拒绝|拒绝全部|驳回所有)$|^(?:拒绝|不要)\s*(?:建议\s*)?([Pp#]?\d+|全部)$")
 _SHOW_BLACKLIST = re.compile(r"^(看看|查看|查一下|列出|有哪些|帮我看下?)?(黑名单|屏蔽列表)[里中有哪些人吗呢?？]*$|^(我)?(拉黑|屏蔽|不转)了(谁|哪些人)[?？吗呢]*$")
 _SHOW_STATS = re.compile(r"^(看看|查看|查一下|帮我看下?)(统计|数据|使用情况)[?？吗呢]*$")
 _SHOW_SYNONYMS = re.compile(r"^(看看|查看|查一下|有哪些)(同义词)[?？吗呢]*$")
@@ -119,6 +122,16 @@ def rule_intent(text: str) -> dict[str, Any] | None:
 
     if _SHOW_PENDING.match(s):
         return {"action": "run", "cmd": "待答", "rest": ""}
+    if _SHOW_PROPOSALS.match(s):
+        return {"action": "run", "cmd": "建议", "rest": ""}
+    m = _APPROVE_PROP.match(s)
+    if m:
+        arg = m.group(1) or "全部"
+        return {"action": "confirm_cmd", "cmd": "采纳", "rest": arg, "summary": f"采纳优化建议 {arg}"}
+    m = _REJECT_PROP.match(s)
+    if m:
+        arg = m.group(1) or "全部"
+        return {"action": "confirm_cmd", "cmd": "驳回", "rest": arg, "summary": f"驳回优化建议 {arg}"}
     if _SHOW_BLACKLIST.match(s):
         return {"action": "run", "cmd": "黑名单", "rest": ""}
     if _SHOW_STATS.match(s):

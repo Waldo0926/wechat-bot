@@ -115,3 +115,21 @@ ADMIN_LLM_KEY = os.environ.get("WXBOT_ADMIN_LLM_KEY", "")
 ADMIN_LLM_MODEL = os.environ.get("WXBOT_ADMIN_LLM_MODEL", "")
 ADMIN_LLM_EXTRA = os.environ.get("WXBOT_ADMIN_LLM_EXTRA", "")
 ADMIN_LLM_TIMEOUT = float(os.environ.get("WXBOT_ADMIN_LLM_TIMEOUT", "12"))
+
+# Layer 2 official-website fallback & query rewrite (wxbot/websearch.py).
+# Setting WXBOT_TAVILY_KEY turns on LLM query rewriting (re-checking local RAG first) + Tavily official search
+# across monash.edu.my and monash.edu, verified through the same verbatim quote checker as rag.py.
+TAVILY_KEY = os.environ.get("WXBOT_TAVILY_KEY", "")
+TAVILY_DOMAINS = [d.strip() for d in os.environ.get("WXBOT_TAVILY_DOMAINS", "monash.edu.my,monash.edu").split(",")
+                  if d.strip()]
+TAVILY_TIMEOUT = float(os.environ.get("WXBOT_TAVILY_TIMEOUT", "6"))
+QUERY_REWRITE = os.environ.get("WXBOT_QUERY_REWRITE", "0") == "1"
+
+# Layer 3 low-risk life/general AI fallback: answers everyday non-policy questions with an AI disclaimer
+# without auto-forwarding to the owner (students can still reply 「人工」). Off unless WXBOT_AI_LIFE=1.
+AI_LIFE = os.environ.get("WXBOT_AI_LIFE", "0") == "1"
+
+# Auto-learning & nightly 22:00 review digest: verified Layer 2/3 answers are saved into KB + RAG chunks,
+# and optimization/merge suggestions for existing Q&As are queued for the owner's approval at AUTO_DIGEST_HOUR.
+AUTO_KB = os.environ.get("WXBOT_AUTO_KB", "1") != "0"
+AUTO_DIGEST_HOUR = int(os.environ.get("WXBOT_AUTO_DIGEST_HOUR", "22") or 22)

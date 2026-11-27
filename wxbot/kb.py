@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS qa (
     url TEXT,
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
-    hits INTEGER NOT NULL DEFAULT 0
+    hits INTEGER NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'owner'  -- owner | auto_web | auto_ai
 );
 -- Every way of asking a qa row. The first one added is the "main" question.
 CREATE TABLE IF NOT EXISTS qa_phrase (
@@ -87,6 +88,19 @@ CREATE TABLE IF NOT EXISTS user_rule (
     person TEXT PRIMARY KEY,
     mode TEXT NOT NULL,           -- no_forward | muted
     sample TEXT,
+    created_at REAL NOT NULL
+);
+-- Suggestions to optimise, expand or merge existing Q&As; never applied silently, reviewed at 22:00.
+CREATE TABLE IF NOT EXISTS kb_proposal (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,           -- add_phrase | update_qa | merge_qa
+    qa_id INTEGER NOT NULL,       -- target Q&A to keep/update
+    other_qa_id INTEGER,          -- merge_qa: narrower old Q&A to fold into qa_id
+    phrase TEXT,                  -- add_phrase: new phrasing
+    answer TEXT,                  -- update_qa: proposed full answer
+    url TEXT,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',   -- open | approved | rejected
     created_at REAL NOT NULL
 );
 -- take_outbox runs on every 公众号 message, open_pending on every miss; the log only grows.
@@ -399,6 +413,9 @@ class KB:
                            ("noted", "INTEGER NOT NULL DEFAULT 1")):
             if name not in have:
                 self.db.execute(f"ALTER TABLE pending ADD COLUMN {name} {kind}")
+        qa_cols = {r["name"] for r in self.db.execute("PRAGMA table_info(qa)")}
+        if "source" not in qa_cols:
+            self.db.execute("ALTER TABLE qa ADD COLUMN source TEXT NOT NULL DEFAULT 'owner'")
 
     # -- indexes ---------------------------------------------------------------------------
     def _current_data_version(self) -> int:
@@ -563,15 +580,53 @@ class KB:
         return out[:limit]
 
     # -- qa ----------------------------------------------------------------------------------
-    def add_qa(self, question: str, answer: str, url: str | None = None) -> int:
+    def add_qa(self, question: str, answer: str, url: str | None = None, *, source: str = "owner") -> int:
         now = time.time()
         with self._lock:
-            cur = self.db.execute("INSERT INTO qa(answer, url, created_at, updated_at) VALUES (?,?,?,?)",
-                                  (answer, url, now, now))
+            cur = self.db.execute("INSERT INTO qa(answer, url, created_at, updated_at, source) VALUES (?,?,?,?,?)",
+                                  (answer, url, now, now, source))
             qa_id = cur.lastrowid
             self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, question))
             self._invalidate()
         return qa_id
+
+    def auto_qa_since(self, since: float) -> list[sqlite3.Row]:
+        """Auto-added Q&A rows created since `since` (for the nightly 22:00 owner digest)."""
+        return self.db.execute(
+            "SELECT qa.id, qa.answer, qa.url, qa.source, qa.created_at, "
+            "(SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa WHERE qa.source!='owner' AND qa.created_at>=? ORDER BY qa.id",
+            (since,),
+        ).fetchall()
+
+    # -- kb optimisation proposals ------------------------------------------------------------
+    def add_proposal(self, kind: str, qa_id: int, reason: str, *, other_qa_id: int | None = None,
+                     phrase: str | None = None, answer: str | None = None, url: str | None = None) -> int | None:
+        assert kind in {"add_phrase", "update_qa", "merge_qa"}
+        dup = self.db.execute(
+            "SELECT id FROM kb_proposal WHERE status='open' AND kind=? AND qa_id=? "
+            "AND COALESCE(other_qa_id, -1)=? AND COALESCE(phrase, '')=?",
+            (kind, qa_id, -1 if other_qa_id is None else other_qa_id, phrase or ""),
+        ).fetchone()
+        if dup:
+            return None
+        cur = self.db.execute(
+            "INSERT INTO kb_proposal(kind, qa_id, other_qa_id, phrase, answer, url, reason, created_at) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (kind, qa_id, other_qa_id, phrase, answer, url, reason, time.time()),
+        )
+        return cur.lastrowid
+
+    def open_proposals(self, limit: int = 20) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT * FROM kb_proposal WHERE status='open' ORDER BY id LIMIT ?", (limit,)
+        ).fetchall()
+
+    def get_proposal(self, pid: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM kb_proposal WHERE id=?", (pid,)).fetchone()
+
+    def close_proposal(self, pid: int, status: str) -> None:
+        self.db.execute("UPDATE kb_proposal SET status=? WHERE id=?", (status, pid))
 
     def add_phrase(self, qa_id: int, text: str) -> bool:
         with self._lock:
