@@ -105,3 +105,13 @@ LLM_EXTRA = os.environ.get("WXBOT_LLM_EXTRA", "")
 # for what is left of the 4 s.
 LLM_TIMEOUT = float(os.environ.get("WXBOT_LLM_TIMEOUT", "8"))
 RAG_CACHE_DAYS = float(os.environ.get("WXBOT_RAG_CACHE_DAYS", "7"))
+
+# Admin-only natural language assistant (wxbot/admin_nlp.py). Never runs for normal users.
+# Optional WXBOT_ADMIN_LLM_* overrides let the admin assistant use a separate free model/provider
+# (e.g. Zhipu GLM-Flash or Alibaba Cloud Qwen) while leaving student RAG on WXBOT_LLM_*.
+ADMIN_NLP = os.environ.get("WXBOT_ADMIN_NLP", "1") != "0"
+ADMIN_LLM_BASE = os.environ.get("WXBOT_ADMIN_LLM_BASE", "").rstrip("/")
+ADMIN_LLM_KEY = os.environ.get("WXBOT_ADMIN_LLM_KEY", "")
+ADMIN_LLM_MODEL = os.environ.get("WXBOT_ADMIN_LLM_MODEL", "")
+ADMIN_LLM_EXTRA = os.environ.get("WXBOT_ADMIN_LLM_EXTRA", "")
+ADMIN_LLM_TIMEOUT = float(os.environ.get("WXBOT_ADMIN_LLM_TIMEOUT", "12"))

@@ -196,6 +196,8 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_LLM_EXTRA` | 无 | 请求里额外加的 JSON，比如 Groq 的 gpt-oss 用 `'{"reasoning_effort": "low"}'`（要加单引号） |
 | `WXBOT_LLM_TIMEOUT` | `8` | 规则答不上的问题最多等模型几秒 |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
+| `WXBOT_ADMIN_NLP` | `1` | 仅对管理员开启自然语言问指令与口语增删改补解析（`0` 关闭大模型解析） |
+| `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | 默认复用 `WXBOT_LLM_*` | 可选：单独为管理员助手指定另一个 OpenAI 兼容模型（如智谱 GLM-Flash 或千问） |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 

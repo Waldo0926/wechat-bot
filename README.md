@@ -256,6 +256,8 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `'{"reasoning_effort": "low"}'` for Groq's gpt-oss (in single quotes) |
 | `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
+| `WXBOT_ADMIN_NLP` | `1` | admin-only natural-language command help and edit/delete parser (`0` disables the LLM fallback) |
+| `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | falls back to `WXBOT_LLM_*` | optional separate OpenAI-compatible model for the admin assistant only |
 
 See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
 

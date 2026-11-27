@@ -6,6 +6,18 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-11-27
 
 ### Added / 新增
+- **Admin-only natural-language help and management assistant (`wxbot/admin_nlp.py`).** Admins can ask in plain
+  Chinese what commands exist or how to use a feature (e.g. "有哪些指令", "怎么拉黑一个人"), check pending/blacklist/stats,
+  and request Q&A edits, partial updates, appends, deletions or moderation actions in everyday wording. Fast rules
+  handle common intents directly; when `WXBOT_LLM_KEY` (or optional `WXBOT_ADMIN_LLM_*`) is configured, an LLM
+  translates flexible admin requests against matching KB rows. Every write action previews the change and waits for
+  `1` to confirm (with `撤销` undo support, including restoring a deleted Q&A). Strictly gated to admin IDs; normal
+  users and the student-facing rule/RAG answering path are unchanged. /
+  **仅对管理员生效的自然语言指令问答与口语管理助手（`wxbot/admin_nlp.py`）**。管理员可以直接问“有哪些指令”“怎么拉黑一个人”
+  获得专属说明，也可以直接用大白话查看待答/黑名单或增删改补问答（如“把 #12 删掉”“给 #12 补充一句…”“把学生证那条里的
+  RM50 改成 RM80 并去掉旧网址”）。常见请求由规则即时识别，复杂局部修改会复用现有免费模型（也支持 `WXBOT_ADMIN_LLM_*`
+  单独指定模型）解析；所有写操作都会先给出修改前后预览并等回 `1` 确认，确认后仍支持「撤销」（含恢复刚删掉的问答）。
+  严格限制仅管理员 ID 触发，普通用户和对外问答/RAG 路径完全不变。
 - **Per-user no-forward (`不转`) and mute (`拉黑`) moderation rules.** The owner can reply `不转 <pending id>` to stop
   forwarding a specific user (the bot still answers what it knows, drops all mentions of the owner or human handoff,
   and gives self-service links on misses) or `拉黑 <pending id>` to ignore all messages from that user silently across
