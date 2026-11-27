@@ -156,17 +156,19 @@ class MPServer:
             self.done[key] = (time.time(), "")     # a WeChat retry must not deliver it a second time
         task.add_done_callback(done)
 
-    def welcome(self) -> str:
+    def welcome(self, allow_forward: bool = True) -> str:
         custom = self.kb.kv_get("mp_welcome")
-        return f"{custom}\n\n{intro_short()}" if custom else f"{default_welcome()}\n\n{intro()}"
+        return (f"{custom}\n\n{intro_short(allow_forward=allow_forward)}" if custom
+                else f"{default_welcome()}\n\n{intro(allow_forward=allow_forward)}")
 
     async def answer_text(self, user: str, text: str, first: bool = False) -> str:
         """first: this person has never messaged or followed since the bot took over, so they
         have not seen the 关注语 - it goes ahead of the answer."""
+        allow_forward = self.brain.is_admin(user) or self.kb.user_mode(user) != "no_forward"
         if is_greeting(text):
             # "1" after a 稍等 is a request for the queued answer, not for the introduction again.
             queued = take_queued(self.kb, user)
-            return "\n\n".join(queued) if queued else self.welcome()
+            return "\n\n".join(queued) if queued else self.welcome(allow_forward=allow_forward)
         outs = await self.brain.handle(user, text)
         mine = [o.text for o in outs if o.to == user]
         others = [o for o in outs if o.to != user]
@@ -176,7 +178,7 @@ class MPServer:
         reply = "\n\n".join(queued + mine)
         if first:
             custom = self.kb.kv_get("mp_welcome") or default_welcome()
-            return welcome_then(custom, reply) if reply else self.welcome()
+            return welcome_then(custom, reply) if reply else self.welcome(allow_forward=allow_forward)
         return reply
 
     async def handle(self, request: web.Request) -> web.Response:
@@ -197,10 +199,13 @@ class MPServer:
         key = f.get("MsgId") or f"{openid}:{f.get('CreateTime')}:{f.get('Event', '')}"
 
         async def make() -> str:
+            if not self.brain.is_admin(user) and self.kb.user_mode(user) == "muted":
+                return ""
             if mtype == "event":
                 if f.get("Event") == "subscribe":
                     self.kb.touch_contact(user, None)
-                    return self.welcome()
+                    allow_forward = self.brain.is_admin(user) or self.kb.user_mode(user) != "no_forward"
+                    return self.welcome(allow_forward=allow_forward)
                 return ""
             text = f.get("Content", "") if mtype == "text" else f.get("Recognition", "") if mtype == "voice" else ""
             text = text.strip()

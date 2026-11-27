@@ -240,6 +240,8 @@ class PCWeChat:
         if mid and self._duplicate(mid):
             return
         uid, question = found
+        if not self.brain.is_admin(uid) and self.kb.user_mode(uid) == "muted":
+            return
         room, _ = parse_user(uid)
         log.info("pcwx question from %s", "group" if room else "private chat")
         if room and self._room_busy(room):

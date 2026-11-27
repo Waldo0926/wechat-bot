@@ -80,6 +80,15 @@ CREATE TABLE IF NOT EXISTS log (
     route TEXT NOT NULL,          -- qa | hub | article | miss | command
     detail TEXT
 );
+-- Per-user moderation rules set by the owner: 'no_forward' (bot answers, never forwards to owner)
+-- or 'muted' (bot ignores every message silently). Keyed by person_key() so one MonashGuide wxid
+-- covers private chats and every group. Kept outside contact so 「删除我的数据」 cannot clear it.
+CREATE TABLE IF NOT EXISTS user_rule (
+    person TEXT PRIMARY KEY,
+    mode TEXT NOT NULL,           -- no_forward | muted
+    sample TEXT,
+    created_at REAL NOT NULL
+);
 -- take_outbox runs on every 公众号 message, open_pending on every miss; the log only grows.
 CREATE INDEX IF NOT EXISTS outbox_by_user ON outbox(user_id, delivered_at);
 CREATE INDEX IF NOT EXISTS pending_by_status ON pending(status);
@@ -260,6 +269,13 @@ _SQUEEZE = re.compile(r"[\W_]+")
 def squeeze(text: str) -> str:
     """Lower case with no spaces or punctuation: how two phrasings are compared word for word."""
     return _SQUEEZE.sub("", text.lower())
+
+
+def person_key(user_id: str) -> str:
+    """Stable per-person identity across private and group chats on MonashGuide (pc:<room>|<wxid> -> pc:<wxid>)."""
+    if user_id.startswith("pc:") and "|" in user_id:
+        return "pc:" + user_id.split("|", 1)[1]
+    return user_id
 
 
 # "A不A" and "有没有" ask a question; they deny nothing.
@@ -672,6 +688,54 @@ class KB:
 
     def close_pending(self, pid: int, status: str, qa_id: int | None = None) -> None:
         self.db.execute("UPDATE pending SET status=?, qa_id=? WHERE id=?", (status, qa_id, pid))
+
+    def close_user_pending(self, user_id: str) -> int:
+        """Mark every open pending question from this person as ignored (across groups for pcwx)."""
+        key = person_key(user_id)
+        if key.startswith("pc:"):
+            wxid = key[3:]
+            rows = self.db.execute(
+                "SELECT id, user_id FROM pending WHERE status='open' AND (user_id=? OR user_id LIKE ?)",
+                (key, f"pc:%|{wxid}"),
+            ).fetchall()
+            ids = [r["id"] for r in rows if person_key(r["user_id"]) == key]
+        else:
+            ids = [r["id"] for r in self.db.execute(
+                "SELECT id FROM pending WHERE status='open' AND user_id=?", (key,)
+            ).fetchall()]
+        if ids:
+            marks = ",".join("?" * len(ids))
+            self.db.execute(f"UPDATE pending SET status='ignored' WHERE id IN ({marks})", ids)
+        return len(ids)
+
+    # -- user rules (no_forward / muted) ----------------------------------------------------------
+    def user_mode(self, user_id: str) -> str | None:
+        row = self.db.execute("SELECT mode FROM user_rule WHERE person=?", (person_key(user_id),)).fetchone()
+        return row["mode"] if row else None
+
+    def set_user_rule(self, user_id: str, mode: str, sample: str = "") -> str:
+        assert mode in {"no_forward", "muted"}
+        key = person_key(user_id)
+        sample = sample.strip()
+        if not sample:
+            existing = self.db.execute("SELECT sample FROM user_rule WHERE person=?", (key,)).fetchone()
+            if existing and existing["sample"]:
+                sample = existing["sample"]
+        self.db.execute(
+            "INSERT INTO user_rule(person, mode, sample, created_at) VALUES (?,?,?,?) "
+            "ON CONFLICT(person) DO UPDATE SET mode=excluded.mode, sample=excluded.sample, created_at=excluded.created_at",
+            (key, mode, sample, time.time()),
+        )
+        return key
+
+    def remove_user_rule(self, user_id: str) -> bool:
+        cur = self.db.execute("DELETE FROM user_rule WHERE person=?", (person_key(user_id),))
+        return cur.rowcount > 0
+
+    def list_user_rules(self) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT person, mode, sample, created_at FROM user_rule ORDER BY created_at, person"
+        ).fetchall()
 
     # -- outbox -------------------------------------------------------------------------------------
     def queue_outbox(self, user_id: str, text: str) -> None:

@@ -122,8 +122,15 @@ REPLY = {
 }
 
 
-def reply(kind: str, **more: object) -> str:
-    return REPLY[kind].format(owner=config.OWNER_NAME, site=config.HUB_SITE, **more)
+REPLY_NO_FORWARD = {
+    "abuse": "我只是个查资料的小助手 🙏 有 Monash 相关的问题可以直接问我",
+    "statement": "这条我没看出要问什么 🙏 想问 Monash 相关的事就直接把问题发给我，比如「学费怎么交」",
+}
+
+
+def reply(kind: str, *, allow_forward: bool = True, **more: object) -> str:
+    template = REPLY[kind] if allow_forward else REPLY_NO_FORWARD.get(kind, REPLY[kind])
+    return template.format(owner=config.OWNER_NAME, site=config.HUB_SITE, **more)
 
 
 def _plain(text: str) -> str:
