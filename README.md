@@ -1,6 +1,6 @@
 # wechat-bot: 马莫百科 Q&A bot
 
-> **Private implementation repository.** This documents my own operational bot and deployment. The separately maintained, public-facing source and documentation are in [mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot). Check that public repository for supported features; do not assume these two copies are synchronized commit by commit. Keep private tokens, chats and deployment values out of public issues.
+> This is the repository the bot is deployed from, with the latest features. [mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot) is an earlier public copy and may be behind. Keep tokens, chats and deployment values out of issues.
 
 
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
@@ -169,7 +169,7 @@ read by hand against their passages. The current numbers are in [docs/EVAL.md](d
   builds it, `python -m wxbot search 问题` shows the top 5. See [docs/OPERATIONS.md](docs/OPERATIONS.md) §10.
 - Nightly backup of the knowledge base, and an export of the taught answers that leaves out user data.
 - Students' questions are kept for `WXBOT_LOG_DAYS` (90) and then deleted, and anyone can send `删除我的数据` to delete
-  everything stored about them (the introduction does not mention it; the owner decided users need not be told).
+  everything stored about them.
 
 ### Owner commands (sent to the ClawBot chat, or to MonashGuide from the owner's WeChat)
 
@@ -307,6 +307,9 @@ Everything else (first install, nginx, certificate, 公众号 setup, QR login, t
 See [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md) and the [open issues](https://github.com/Waldo0926/wechat-bot/issues).
 Maintainers and AI agents: read [AGENTS.md](AGENTS.md) first.
 
-No licence has been chosen yet (private repository).
-
 Alert cooldowns begin only after successful delivery. Failed sends use a 60-second backoff on the next matching log event; duplicate in-flight alerts are suppressed. Messages contain fixed summaries, not raw logs. If there are no reachable ClawBot admins, alerts use the existing MonashGuide fallback or report delivery failure.
+
+## License
+
+Copyright (c) 2026 Waldo (github.com/Waldo0926). All rights reserved. The source is public for portfolio review and code
+inspection only; see [LICENSE](LICENSE).

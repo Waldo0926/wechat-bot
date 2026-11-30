@@ -13,7 +13,7 @@ notes do not carry over, so what a newcomer needs is written here. Start with [R
   once after a deploy, and rely on `wxbot/alerts.py`, which pushes real problems to the owner's WeChat.
 - Check CI/test results before merging; "the watch finished" does not mean "passed".
 - Never commit secrets: `WXBOT_MP_TOKEN`, `data/account.json` (iLink bot token), AppSecret, user openids. `.env` and
-  `data/` are git-ignored. The repository is private.
+  `data/` are git-ignored. The repository is public, so issues and pull requests are public too.
 - Anything outward-facing (changing what the public 公众号 says, sending messages as the owner, rotating the token,
   re-scanning the QR) is the owner's call; propose it, do not do it unprompted.
 

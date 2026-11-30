@@ -3,6 +3,15 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-11-30
+
+### Changed / 变更
+- **Prepared the repository to be public.** Added the All Rights Reserved `LICENSE` used by mumguide-wechat-bot and a
+  License section in both READMEs; the README note now says this is the deployed repository and mumguide-wechat-bot is
+  an earlier public copy; dropped the remark that users need not be told about `删除我的数据`. /
+  **为公开仓库做准备**：加入与 mumguide-wechat-bot 相同的保留所有权利 `LICENSE`，中英文 README 增加许可证一节；
+  README 开头改为说明这是实际部署的仓库，mumguide-wechat-bot 是早期公开副本；删去"不需要告诉用户可以发「删除我的数据」"的说明。
+
 ## 2026-11-27
 
 ### Added / 新增

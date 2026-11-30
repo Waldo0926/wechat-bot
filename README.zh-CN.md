@@ -1,6 +1,6 @@
 # wechat-bot：马莫百科问答机器人
 
-> **私人实现仓库**：这里是我自己运行的公众号机器人代码与部署记录。供同学查看的公开版本在[mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot)。两个仓库不保证每次提交都同步，请以公开版README说明其支持范围；私人令牌、聊天和部署数据不要放进公开Issue。
+> 这是机器人实际部署所用的仓库，功能最新。[mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot) 是早期的公开副本，可能落后于这里。令牌、聊天记录和部署数据不要放进 issue。
 
 
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
@@ -115,7 +115,7 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 - 出问题时机器人自己把提醒推到作者的 ClawBot（同类问题限频），ClawBot 掉线时改走 MonashGuide，不用盯日志。等了超过一天的待答问题每天提醒一次；`GET /health`（作者收不到消息时回 503）给外部监控用。
 - 可选 RAG 模式用的片段索引：教过的问答、马莫百科推文、Monash Hub 的中文指南和 FAQ 切成短片段，用词语重叠加本地向量模型（onnxruntime 跑 bge-small-zh，只用 CPU）检索，再用倒数排名融合（RRF）合并。`python -m wxbot index` 建索引，`python -m wxbot search 问题` 显示前 5 条。见[运维手册](docs/OPERATIONS.zh-CN.md)第 10 节。
 - 每晚自动备份知识库；可以单独导出教过的问答（不含用户数据）。
-- 同学的提问保留 `WXBOT_LOG_DAYS`（90）天后删除，任何人发「删除我的数据」都能删掉自己的全部记录（介绍里不提，作者决定不需要告诉用户）。
+- 同学的提问保留 `WXBOT_LOG_DAYS`（90）天后删除，任何人发「删除我的数据」都能删掉自己的全部记录。
 
 ### 作者命令（发给 ClawBot 对话，或者用作者自己的微信发给 MonashGuide）
 
@@ -244,6 +244,8 @@ docs/           运维手册（中文 / English）
 
 见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md) 和[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues)。维护者和 AI 助手：先读 [AGENTS.md](AGENTS.md)。
 
-还没有选择开源许可证（私有仓库）。
-
 告警只有成功发送后才开始正常冷却；发送失败时等待 60 秒，在下一条同类日志出现时重试，并抑制发送中的重复项。消息只含固定摘要，不附原始日志。没有可达 ClawBot 管理员时使用已有 MonashGuide 兜底，否则明确记为发送失败。
+
+## 许可证
+
+Copyright (c) 2026 Waldo (github.com/Waldo0926)，保留所有权利。源码公开只供作品展示和代码查看，见 [LICENSE](LICENSE)。
