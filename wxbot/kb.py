@@ -636,6 +636,19 @@ class KB:
             self._invalidate()
         return True
 
+    def set_phrases(self, qa_id: int, phrases: list[str]) -> bool:
+        """Replace all phrasings of a Q&A pair (used when fixing an auto-guessed first phrasing)."""
+        clean = list(dict.fromkeys(p.strip() for p in phrases if p.strip()))
+        if not clean:
+            return False
+        with self._lock:
+            if not self.db.execute("SELECT 1 FROM qa WHERE id=?", (qa_id,)).fetchone():
+                return False
+            self.db.execute("DELETE FROM qa_phrase WHERE qa_id=?", (qa_id,))
+            self.db.executemany("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", [(qa_id, p) for p in clean])
+            self._invalidate()
+        return True
+
     def delete_phrase(self, qa_id: int, text: str) -> bool:
         """Drop one phrasing. The first one stays, since import-qa uses it to recognise the pair."""
         with self._lock:
@@ -665,6 +678,26 @@ class KB:
 
     def phrases(self, qa_id: int) -> list[str]:
         return [r["text"] for r in self.db.execute("SELECT text FROM qa_phrase WHERE qa_id=? ORDER BY id", (qa_id,))]
+
+    def search_qa_full(self, text: str, limit: int = 5) -> list[int]:
+        """Find existing Q&A ids related to `text` by searching BOTH phrasings and answers."""
+        q = tokens(self.rewrite(text))
+        if not q:
+            return []
+        scores: list[tuple[float, int]] = []
+        for r in self.db.execute("SELECT id, answer FROM qa").fetchall():
+            blob = " ".join(self.phrases(r["id"])) + " " + (r["answer"] or "")
+            doc = tokens(self.rewrite(blob))
+            common = q & doc
+            if not common:
+                continue
+            # Prefer matches covering rare/long terms (e.g. 续签, i-kad, 宿舍).
+            weight = sum(2.0 if len(t) >= 2 else 0.5 for t in common)
+            denom = sum(2.0 if len(t) >= 2 else 0.5 for t in q) or 1.0
+            if weight >= 2.0:
+                scores.append((weight / denom, r["id"]))
+        scores.sort(reverse=True)
+        return [qa_id for _, qa_id in scores[:limit]]
 
     def hit(self, qa_id: int) -> None:
         self.db.execute("UPDATE qa SET hits=hits+1 WHERE id=?", (qa_id,))

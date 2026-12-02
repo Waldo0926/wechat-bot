@@ -542,13 +542,13 @@ class Brain:
             if mamo.ARTICLE_URL.fullmatch(text):
                 return [Out(user_id, await self._command("收录", text))]
             # Admin-only natural language help & management intents (rules + optional LLM, writes confirm with 1).
-            reply = await self._admin_natural(user_id, text)
+            reply = await self._admin_natural(user_id, text, quoted=quoted)
             if reply is not None:
                 self.kb.log(user_id, text, "command")
                 outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
                 return outs
             # Not a command: knowledge he is telling the bot, or the answer to a waiting question (teach.py).
-            reply = await self._owner_note(user_id, text)
+            reply = await self._owner_note(user_id, text, quoted=quoted)
             if reply is not None:
                 self.kb.log(user_id, text, "command")
                 outs, self._deferred = [Out(user_id, reply)] + self._deferred, []
@@ -810,7 +810,7 @@ class Brain:
         return qa_id
 
     # -- what the owner says without a command (teach.py) --------------------------------------------
-    async def _owner_note(self, user_id: str, text: str) -> str | None:
+    async def _owner_note(self, user_id: str, text: str, quoted: str = "") -> str | None:
         """Knowledge in a plain message from the owner, or the answer to a waiting question. None when the
         message is a question (he is trying the bot), a greeting or a thanks: those go on as before."""
         low = text.lower().strip(" !！。.~")
@@ -836,6 +836,12 @@ class Brain:
                 # He was just told about it, and this may well be his reply. A wrong guess would send the
                 # line to a stranger, so one digit settles it.
                 return self._ask_which(user_id, text, note, waiting)
+        # When an LLM is configured, check existing Q&As (phrasings + answers + RAG) so a plain note
+        # either enriches a related Q&A or gets clean student phrasings instead of a 15-char prefix.
+        if self.http is not None and admin_nlp.llm_configured():
+            smart = await admin_nlp.analyze_owner_note(self.http, self.kb, text, quoted=quoted, rag_inst=self.rag)
+            if smart is not None:
+                return await self._present_admin_intent(user_id, smart, raw_text=text)
         return self._remember(user_id, note)
 
     def _ask_which(self, user_id: str, text: str, note: teach.Note | None, waiting: list) -> str:
@@ -857,8 +863,20 @@ class Brain:
         between replacing its answer, adding to it and keeping both."""
         kb = self.kb
         found = kb.match_qa(note.question, limit=2)
+        qa_id = None
         if found and found[0].score >= config.QA_STRONG and clear_lead(found, config.QA_MARGIN):
             qa_id = found[0].id
+        elif note.guessed:
+            # A guessed phrasing is just the first clause; also check full answer text so supplements to an
+            # existing topic (e.g. "续签包括了续 i-Kad...") still find #11「签证怎么续签」 even without an LLM.
+            by_ans = kb.match_qa(note.answer, limit=2)
+            if by_ans and by_ans[0].score >= config.QA_WEAK:
+                qa_id = by_ans[0].id
+            else:
+                full_hits = kb.search_qa_full(note.answer, limit=1)
+                if full_hits:
+                    qa_id = full_hits[0]
+        if qa_id is not None:
             row = kb.get_qa(qa_id)
             if squeeze(row["answer"]) == squeeze(note.answer):
                 return f"#{qa_id} 已经是这个答案了，没有改动"
@@ -875,19 +893,22 @@ class Brain:
             self.kb.add_phrase(qa_id, phrase)
         self._sync_qa(qa_id, check_merges=True)
         self._undo[user_id] = ("delete", qa_id)
-        hint = (f"\n\n问法是我从这句话里取的，不合适就发「也问 {qa_id} 更好的问法」，记错了回「撤销」" if note.guessed
+        hint = (f"\n\n问法是我从这句话里取的，不合适就发「把 #{qa_id} 的问法改成 …」，记错了回「撤销」" if note.guessed
                 else "\n\n记错了回「撤销」")
         return (f"✅ 记住了 #{qa_id}\n问：{note.question}\n答：{note.answer}"
                 + (f"\n🔗 {note.url}" if note.url else "") + hint)
 
     # -- admin natural-language assistant (admin_nlp.py) ---------------------------------------------
-    async def _admin_natural(self, user_id: str, text: str) -> str | None:
+    async def _admin_natural(self, user_id: str, text: str, quoted: str = "") -> str | None:
         """Interpret natural-language admin help or management requests. Only ever called for admins."""
         intent = admin_nlp.rule_intent(text)
         if intent is None:
-            intent = await admin_nlp.llm_intent(self.http, self.kb, text)
+            intent = await admin_nlp.llm_intent(self.http, self.kb, text, quoted=quoted, rag_inst=self.rag)
         if intent is None:
             return None
+        return await self._present_admin_intent(user_id, intent, raw_text=text)
+
+    async def _present_admin_intent(self, user_id: str, intent: dict, *, raw_text: str = "") -> str | None:
         act = intent["action"]
         if act == "help":
             return ADMIN_HELP if intent.get("topic") == "all" else intent["reply"]
@@ -902,6 +923,19 @@ class Brain:
             body = row["answer"] if len(row["answer"]) <= 150 else row["answer"][:150] + "…"
             self._choice[user_id] = {"kind": "admin_delete_qa", "id": qa_id, "at": time.time()}
             return f"确定要删除 #{qa_id} 吗？\n问：{first}\n答：{body}\n\n回 1：确认删除\n回 0：取消"
+        if act == "confirm_set_phrases":
+            qa_id = intent["id"]
+            row = self.kb.get_qa(qa_id)
+            if not row:
+                return f"没有 #{qa_id} 这组问答"
+            old_phrases = self.kb.phrases(qa_id)
+            new_phrases = intent["phrases"]
+            replace = intent.get("replace", True)
+            final = new_phrases if replace else list(dict.fromkeys(old_phrases + new_phrases))
+            self._choice[user_id] = {"kind": "admin_set_phrases", "id": qa_id, "phrases": final, "at": time.time()}
+            return (f"确认修改 #{qa_id} 的触发问法？\n"
+                    f"原问法：{' / '.join(old_phrases)}\n"
+                    f"新问法：{' / '.join(final)}\n\n回 1：确认修改\n回 0：取消")
         if act in ("confirm_append_qa", "confirm_update_qa"):
             qa_id = intent["id"]
             row = self.kb.get_qa(qa_id)
@@ -909,18 +943,35 @@ class Brain:
                 return f"没有 #{qa_id} 这组问答"
             new_ans = (f"{row['answer']}\n{intent['addition']}" if act == "confirm_append_qa" else intent["answer"])
             url = intent.get("url")
+            add_phrases = intent.get("add_phrases") or []
+            alt_phrases = intent.get("alt_phrases") or []
             first = (self.kb.phrases(qa_id) or [""])[0]
             old = row["answer"] if len(row["answer"]) <= 150 else row["answer"][:150] + "…"
-            preview = new_ans if len(new_ans) <= 200 else new_ans[:200] + "…"
-            self._choice[user_id] = {"kind": "admin_update_qa", "id": qa_id, "answer": new_ans, "url": url,
-                                     "at": time.time()}
-            return (f"确认修改 #{qa_id}「{first}」？\n原答案：{old}\n改后：{preview}"
-                    + (f"\n🔗 {url}" if url else "") + "\n\n回 1：确认修改\n回 0：取消")
+            preview = new_ans if len(new_ans) <= 240 else new_ans[:240] + "…"
+            self._choice[user_id] = {
+                "kind": "admin_update_qa", "id": qa_id, "answer": new_ans, "url": url,
+                "add_phrases": add_phrases, "alt_phrases": alt_phrases, "raw_text": raw_text, "at": time.time(),
+            }
+            extra_p = f"\n同时补充问法：{' / '.join(add_phrases)}" if add_phrases else ""
+            alt_opt = "\n回 2：不改旧条，另存为一条新问答" if alt_phrases else ""
+            return (f"确认修改 #{qa_id}「{first}」？\n原答案：{old}\n改后：{preview}{extra_p}"
+                    + (f"\n🔗 {url}" if url else "") + f"\n\n回 1：确认修改{alt_opt}\n回 0：取消")
         if act == "confirm_add_qa":
-            self._choice[user_id] = {"kind": "admin_add_qa", "question": intent["question"],
-                                     "answer": intent["answer"], "url": intent.get("url"), "at": time.time()}
-            return (f"确认新增这条问答？\n问：{intent['question']}\n答：{intent['answer']}"
-                    + (f"\n🔗 {intent['url']}" if intent.get("url") else "") + "\n\n回 1：确认记住\n回 0：取消")
+            phrases = intent.get("phrases") or [intent["question"]]
+            related_id = intent.get("related_id")
+            rel_row = self.kb.get_qa(related_id) if related_id else None
+            self._choice[user_id] = {
+                "kind": "admin_add_qa", "question": phrases[0], "phrases": phrases,
+                "answer": intent["answer"], "url": intent.get("url"),
+                "related_id": related_id if rel_row else None, "at": time.time(),
+            }
+            rel_opt = ""
+            if rel_row:
+                rel_first = (self.kb.phrases(related_id) or [""])[0]
+                rel_opt = f"\n回 2：改为补充到相近的 #{related_id}「{rel_first}」后面"
+            return (f"确认新增这条问答？\n问法：{' / '.join(phrases)}\n答：{intent['answer']}"
+                    + (f"\n🔗 {intent['url']}" if intent.get("url") else "")
+                    + f"\n\n回 1：确认记住{rel_opt}\n回 0：取消")
         if act == "confirm_cmd":
             self._choice[user_id] = {"kind": "admin_cmd", "cmd": intent["cmd"], "rest": intent["rest"],
                                      "at": time.time()}
@@ -947,7 +998,26 @@ class Brain:
             self._sync_qa(qa_id)
             self._undo[user_id] = ("recreate", phrases, row["answer"], row["url"])
             return f"🗑 #{qa_id} 已删除\n\n删错了回「撤销」可以恢复"
+        if choice["kind"] == "admin_set_phrases":
+            if n != 1:
+                return "好，已取消"
+            qa_id = choice["id"]
+            if not kb.get_qa(qa_id):
+                return f"#{qa_id} 已经不在了"
+            old_phrases = kb.phrases(qa_id)
+            kb.set_phrases(qa_id, choice["phrases"])
+            self._sync_qa(qa_id)
+            self._undo[user_id] = ("restore_phrases", qa_id, old_phrases)
+            return f"✅ #{qa_id} 的触发问法已更新为：{' / '.join(choice['phrases'])}\n\n改错了回「撤销」"
         if choice["kind"] == "admin_update_qa":
+            if n == 2 and choice.get("alt_phrases"):
+                phrases = choice["alt_phrases"]
+                qa_id = kb.add_qa(phrases[0], choice.get("raw_text") or choice["answer"], choice["url"])
+                for p in phrases[1:]:
+                    kb.add_phrase(qa_id, p)
+                self._sync_qa(qa_id, check_merges=True)
+                self._undo[user_id] = ("delete", qa_id)
+                return f"✅ 另存为新问答 #{qa_id}\n问法：{' / '.join(phrases)}\n\n记错了回「撤销」"
             if n != 1:
                 return "好，已取消"
             qa_id = choice["id"]
@@ -955,16 +1025,37 @@ class Brain:
             if not row:
                 return f"#{qa_id} 已经不在了"
             kb.update_qa(qa_id, choice["answer"], choice["url"])
+            have = {squeeze(x) for x in kb.phrases(qa_id)}
+            added_p = []
+            for p in choice.get("add_phrases") or []:
+                if squeeze(p) not in have:
+                    kb.add_phrase(qa_id, p)
+                    have.add(squeeze(p))
+                    added_p.append(p)
             self._sync_qa(qa_id)
             self._undo[user_id] = ("restore", qa_id, row["answer"], row["url"])
-            return f"✅ #{qa_id} 已更新\n答：{choice['answer']}\n\n改错了回「撤销」"
+            extra = f"\n同时补充了问法：{' / '.join(added_p)}" if added_p else ""
+            return f"✅ #{qa_id} 已更新\n答：{choice['answer']}{extra}\n\n改错了回「撤销」"
         if choice["kind"] == "admin_add_qa":
+            if n == 2 and choice.get("related_id"):
+                qa_id = choice["related_id"]
+                row = kb.get_qa(qa_id)
+                if not row:
+                    return f"#{qa_id} 已经不在了"
+                merged = f"{row['answer']}\n{choice['answer']}"
+                kb.update_qa(qa_id, merged, choice["url"])
+                self._sync_qa(qa_id)
+                self._undo[user_id] = ("restore", qa_id, row["answer"], row["url"])
+                return f"✅ 已补充到 #{qa_id} 后面\n答：{merged}\n\n改错了回「撤销」"
             if n != 1:
                 return "好，已取消"
-            qa_id = kb.add_qa(choice["question"], choice["answer"], choice["url"])
+            phrases = choice.get("phrases") or [choice["question"]]
+            qa_id = kb.add_qa(phrases[0], choice["answer"], choice["url"])
+            for p in phrases[1:]:
+                kb.add_phrase(qa_id, p)
             self._sync_qa(qa_id, check_merges=True)
             self._undo[user_id] = ("delete", qa_id)
-            return f"✅ 记住了 #{qa_id}\n问：{choice['question']}\n答：{choice['answer']}\n\n记错了回「撤销」"
+            return f"✅ 记住了 #{qa_id}\n问法：{' / '.join(phrases)}\n答：{choice['answer']}\n\n记错了回「撤销」"
         if choice["kind"] == "admin_cmd":
             if n != 1:
                 return "好，已取消"
@@ -977,6 +1068,7 @@ class Brain:
             if n in (1, 2) and row:
                 answer = note.answer if n == 1 else f"{row['answer']}\n{note.answer}"
                 kb.update_qa(qa_id, answer, note.url)
+                self._sync_qa(qa_id)
                 self._undo[user_id] = ("restore", qa_id, row["answer"], row["url"])
                 return (f"✅ #{qa_id} 的答案" + ("换成新的了" if n == 1 else "后面加上了这句") + f"\n答：{answer}"
                         "\n\n不对就回「撤销」")
@@ -996,15 +1088,28 @@ class Brain:
         if not last:
             return "没有可以撤销的（只能撤销刚才自动记下或者改过的那一条）"
         if last[0] == "delete":
-            return f"🗑 已撤销，#{last[1]} 删掉了" if self.kb.delete_qa(last[1]) else f"#{last[1]} 已经不在了"
+            ok = self.kb.delete_qa(last[1])
+            if ok:
+                self._sync_qa(last[1])
+            return f"🗑 已撤销，#{last[1]} 删掉了" if ok else f"#{last[1]} 已经不在了"
         if last[0] == "recreate":
             _, phrases, answer, url = last
             qa_id = self.kb.add_qa(phrases[0] if phrases else "", answer, url)
             for p in phrases[1:]:
                 self.kb.add_phrase(qa_id, p)
+            self._sync_qa(qa_id)
             return f"↩️ 已恢复删除的问答（新编号 #{qa_id}）"
+        if last[0] == "restore_phrases":
+            _, qa_id, old_phrases = last
+            ok = self.kb.set_phrases(qa_id, old_phrases)
+            if ok:
+                self._sync_qa(qa_id)
+            return f"↩️ #{qa_id} 的问法恢复成原来的了" if ok else f"#{qa_id} 已经不在了"
         _, qa_id, answer, url = last
-        return f"↩️ #{qa_id} 恢复成原来的答案了" if self.kb.update_qa(qa_id, answer, url) else f"#{qa_id} 已经不在了"
+        ok = self.kb.update_qa(qa_id, answer, url)
+        if ok:
+            self._sync_qa(qa_id)
+        return f"↩️ #{qa_id} 恢复成原来的答案了" if ok else f"#{qa_id} 已经不在了"
 
     def _ignore(self, rest: str) -> str:
         """「忽略 12」, 「忽略 12 13 14」, 「忽略 12-20」 or 「忽略 全部」: any number of waiting questions at once."""

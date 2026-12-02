@@ -247,3 +247,47 @@ def test_auto_digest_schedule_timing():
     assert bot.auto_digest_due(at_22, "", hour=22)
     assert not bot.auto_digest_due(at_2230, str(int(at_22)), hour=22)
     assert bot.auto_digest_due(next_22, str(int(at_22)), hour=22)
+
+
+def test_au_only_tavily_snippet_is_rejected_for_malaysia_question(tmp_path, monkeypatch):
+    async def no_hub(http, q, *a, **kw):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(hub, "key_dates", no_hub)
+    monkeypatch.setattr(config, "LLM_KEY", "llm-fake")
+    monkeypatch.setattr(config, "TAVILY_KEY", "tvly-fake")
+    monkeypatch.setattr(config, "AUTO_KB", True)
+
+    async def fake_tavily(request):
+        return web.json_response({"results": [
+            {"url": "https://www.monash.edu/esolutions/contact",
+             "title": "Contact eSolutions",
+             "content": "## Protect yourself from scams\nIf you can't reach us by phone, submit an online form.",
+             "score": 0.7},
+        ]})
+
+    app = web.Application()
+    app.router.add_post("/search", fake_tavily)
+
+    async def go():
+        async with TestServer(app) as srv, aiohttp.ClientSession() as http:
+            monkeypatch.setattr(websearch, "TAVILY_URL", f"http://127.0.0.1:{srv.port}/search")
+            replies = [
+                json.dumps(["Monash ticket response time"]),
+                "[1] If you can't reach us by phone, submit an online form.",
+            ]
+
+            async def fake_chat(h, messages, **kw):
+                return llm.Reply(replies.pop(0), 10, 10, 0.1)
+            monkeypatch.setattr(llm, "chat", fake_chat)
+
+            kb = KB(tmp_path / "kb.sqlite")
+            b = Brain(kb, http=http, admins={ADMIN})
+            outs = await b.handle(USER, "这个工单等了一周还没消息正常吗")
+            # AU-only contact page must NOT be sent or auto-saved; high-risk question forwards to owner.
+            assert config.OWNER_NAME in outs[0].text
+            assert not kb.auto_qa_since(0)
+            assert not kb.open_proposals()
+
+    asyncio.run(go())
+
