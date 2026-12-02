@@ -54,6 +54,18 @@ def test_only_mentions_and_private_messages_are_questions(pc):
     assert pc.question_of(group_msg("@马莫百科 ")) == (f"pc:{ROOM}|{ASKER}", "你好")
 
 
+def test_pcwx_parses_type_49_quote_replies(pc):
+    quote_xml = (
+        "<msg><appmsg><title>为什么 116 是这样问呢</title><type>57</type>"
+        "<refermsg><content>✅ 记住了 #116\n问：非一年签证</content></refermsg></appmsg></msg>"
+    )
+    msg = {"StrTalker": ASKER, "StrContent": quote_xml, "Type": "49", "IsSender": "0", "MsgSvrID": "77"}
+    assert pc._message_of(msg) == (f"pc:{ASKER}", "为什么 116 是这样问呢", "✅ 记住了 #116\n问：非一年签证")
+    # Non-quote Type 49 (e.g. a shared link, subtype 5) stays ignored.
+    link_xml = "<msg><appmsg><title>某篇文章</title><type>5</type></appmsg></msg>"
+    assert pc._message_of({**msg, "StrContent": link_xml}) is None
+
+
 def test_user_ids_round_trip():
     assert pcwx.parse_user(pcwx.user_id(ROOM, ASKER)) == (ROOM, ASKER)
     assert pcwx.parse_user(pcwx.user_id(None, ASKER)) == (None, ASKER)

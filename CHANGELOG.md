@@ -12,6 +12,27 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   **为公开仓库做准备**：加入与 mumguide-wechat-bot 相同的保留所有权利 `LICENSE`，中英文 README 增加许可证一节；
   README 开头改为说明这是实际部署的仓库，mumguide-wechat-bot 是早期公开副本；删去"不需要告诉用户可以发「删除我的数据」"的说明。
 
+## 2026-12-02
+
+### Fixed / 修复
+- **Smarter admin knowledge intake, phrase editing, PCWeChat quote replies, and AU-only web filtering.**
+  - Plain knowledge statements from the owner now search existing Q&As across phrasings, answers and RAG before saving,
+    asking whether to merge/supplement an existing Q&A (with suggested new phrasings) or save a new Q&A with clean
+    student questions instead of truncating the first 15 characters.
+  - Added direct phrase replacement (`把 #编号 的问法改成 …`, `confirm_set_phrases` with `撤销` undo) and grounded the
+    admin LLM prompt with the exact real command list so it never invents fake commands like `改 116 触发词 …`.
+  - PCWeChat (`wxbot/pcwx.py`) now parses WeChat quote-reply messages (`Type=49`, `<type>57</type>`) and forwards the
+    quoted text to `Brain.handle`.
+  - Official Tavily fallback now strips Markdown headings, filters low-score hits, and rejects Australia-only `monash.edu`
+    snippets for Malaysia questions so unrelated AU contact/scam pages are never auto-saved or proposed as `update_qa`. /
+  **修复管理员口语补充盲目新建、编造假命令、微信引用消息无响应、以及澳洲官网杂讯污染汇总。**
+  - 管理员直接发一段知识时，会先跨问法、答案正文与 RAG 搜相关旧问答，优先建议融合补充到对应旧条（并顺带加触发问法），
+    或生成干净的学生问法再等确认，不再截断前 15 个字直接硬建新条。
+  - 新增直接修改触发问法（`把 #编号 的问法改成 …` 及口语解析，支持「撤销」），并在管理员提示词中写死真实命令表，
+    杜绝模型编造 `同义词 116 …` / `改 116 触发词 …` 等假命令。
+  - `wxbot/pcwx.py` 支持解析微信引用回复（`Type=49` / `<type>57</type>`），引用机器人消息追问不再石沉大海。
+  - Tavily 官网补查自动清理 Markdown 标题符号、过滤低分结果，并拒绝用纯澳洲 `monash.edu` 片段回复马来西亚提问或写入自动知识库/优化建议。
+
 ## 2026-11-27
 
 ### Added / 新增

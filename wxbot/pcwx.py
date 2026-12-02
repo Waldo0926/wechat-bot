@@ -21,6 +21,7 @@ import hmac
 import logging
 import re
 import time
+import xml.etree.ElementTree as ET
 from typing import Any, Awaitable, Callable
 
 import aiohttp
@@ -96,6 +97,25 @@ def named(text: str, names: list[str]) -> bool:
 
 def strip_mentions(text: str) -> str:
     return _MENTION.sub(" ", text).strip()
+
+
+def parse_quote(content: str) -> tuple[str, str] | None:
+    """Parse PC WeChat Type 49 / subtype 57 (quote-reply) XML into (reply text, quoted text)."""
+    idx = content.find("<msg")
+    if idx < 0:
+        idx = content.find("<appmsg")
+    if idx < 0:
+        return None
+    try:
+        root = ET.fromstring(content[idx:])
+    except ET.ParseError:
+        return None
+    appmsg = root if root.tag == "appmsg" else root.find("appmsg")
+    if appmsg is None or (appmsg.findtext("type") or "").strip() != "57":
+        return None
+    title = (appmsg.findtext("title") or "").strip()
+    quoted = (appmsg.findtext("refermsg/content") or "").strip()
+    return (title, quoted) if title else None
 
 
 class PCWeChat:
@@ -207,12 +227,29 @@ class PCWeChat:
         self.room_stamps[room] = stamps
         return len(stamps) > ROOM_LIMIT
 
+    def _extract_text_and_quote(self, msg: dict[str, Any]) -> tuple[str, str] | None:
+        mtype = str(msg.get("Type") or "")
+        raw = str(msg.get("StrContent") or "").strip()
+        if mtype == "1":
+            return raw, ""
+        if mtype == "49":
+            return parse_quote(raw)
+        return None
+
     def question_of(self, msg: dict[str, Any]) -> tuple[str, str] | None:
         """(user id, question) for a message the bot should answer, else None."""
-        if str(msg.get("IsSender")) == "1" or str(msg.get("Type")) != "1":
+        found = self._message_of(msg)
+        return (found[0], found[1]) if found else None
+
+    def _message_of(self, msg: dict[str, Any]) -> tuple[str, str, str] | None:
+        """(user id, question, quoted) for a text or quote-reply message the bot should answer, else None."""
+        if str(msg.get("IsSender")) == "1":
             return None
+        parsed = self._extract_text_and_quote(msg)
+        if not parsed:
+            return None
+        text, quoted = parsed
         talker = str(msg.get("StrTalker") or "")
-        text = str(msg.get("StrContent") or "").strip()
         if not talker or talker in SKIP_TALKERS or talker.startswith("gh_") or talker.endswith("@openim"):
             return None
         if talker.endswith("@chatroom"):
@@ -227,11 +264,11 @@ class PCWeChat:
                 return None
             if not at_me or not sender or sender == self.me:
                 return None
-            return user_id(talker, sender), strip_mentions(text) or "你好"
-        return user_id(None, talker), text
+            return user_id(talker, sender), strip_mentions(text) or "你好", quoted
+        return user_id(None, talker), text, quoted
 
     async def process(self, msg: dict[str, Any]) -> None:
-        found = self.question_of(msg)
+        found = self._message_of(msg)
         if not found:
             log.info("pcwx skipped: type=%s sender_is_me=%s talker=%s", msg.get("Type"), msg.get("IsSender"),
                      str(msg.get("StrTalker") or "")[:8])
@@ -239,7 +276,7 @@ class PCWeChat:
         mid = str(msg.get("MsgSvrID") or msg.get("localId") or "")
         if mid and self._duplicate(mid):
             return
-        uid, question = found
+        uid, question, quoted = found
         if not self.brain.is_admin(uid) and self.kb.user_mode(uid) == "muted":
             return
         room, _ = parse_user(uid)
@@ -248,7 +285,7 @@ class PCWeChat:
             log.info("pcwx: %s over %d answers/min, skipping", room[:12], ROOM_LIMIT)
             return
         self.kb.touch_contact(uid, None)
-        outs = await self.brain.handle(uid, question)
+        outs = await self.brain.handle(uid, question, quoted=quoted)
         await self.route(outs)
 
     async def callback(self, request: web.Request) -> web.Response:

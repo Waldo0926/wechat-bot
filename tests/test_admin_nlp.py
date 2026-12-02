@@ -165,3 +165,58 @@ def test_admin_llm_override_settings(monkeypatch):
     opts2 = admin_nlp._admin_llm_opts()
     assert opts2["base"] == "https://open.bigmodel.cn/api/paas/v4" and opts2["model"] == "glm-5.3-flash"
     assert "管理命令" in brain_mod.ADMIN_HELP
+
+
+def test_smart_owner_note_finds_existing_qa_and_enriches_with_phrases(b, monkeypatch):
+    # Reproduces the exact screenshot case: #1 is "签证怎么续签", owner sends a plain paragraph about i-Kad renewal.
+    visa_id = b.kb.add_qa("签证怎么续签", "提前三个月在 SORS 提交续签申请。")
+    monkeypatch.setattr(config, "LLM_KEY", "fake-key")
+    b.http = object()
+
+    seen_prompts = []
+
+    async def fake_chat(http, messages, **kw):
+        seen_prompts.append(messages[-1]["content"])
+        return llm.Reply(json.dumps({
+            "action": "confirm_update_qa",
+            "id": visa_id,
+            "answer": "提前三个月在 SORS 提交续签申请。续签包括了续 i-Kad，续签费用已包含工本费，完成后会通知领取。",
+            "add_phrases": ["续 i-Kad", "续签包括 i-Kad 吗"],
+            "alt_phrases": ["续 i-Kad 怎么办理", "续签包括 i-Kad 吗"],
+            "url": None,
+        }), 10, 20, 0.2)
+    monkeypatch.setattr(llm, "chat", fake_chat)
+
+    preview = say(b, ADMIN, "续签包括了续 i-Kad，在续签完成后一段时间才会通知取 i-Kad，续签费用里已包括了工本费")[0].text
+    # Context snapshot included existing #1 via phrasing/full-text search!
+    assert "签证怎么续签" in seen_prompts[0]
+    assert f"确认修改 #{visa_id}" in preview and "续 i-Kad" in preview and "回 2：不改旧条" in preview
+    assert b.kb.count("qa") == 1                                      # did NOT blindly create #2
+
+    # Confirm with 1 -> updates #1 AND adds new trigger phrasings!
+    done = say(b, ADMIN, "1")[0].text
+    assert f"#{visa_id} 已更新" in done and "续 i-Kad" in b.kb.phrases(visa_id)
+    assert b.kb.count("qa") == 1
+
+
+def test_smart_owner_note_without_llm_still_catches_existing_topic_by_full_text(b):
+    # Even with http=None (no LLM), a guessed note sharing topic words with an existing Q&A asks before creating new.
+    b.kb.add_qa("签证怎么续签", "提前三个月在 SORS 上提交续签申请。")
+    out = say(b, ADMIN, "续签包括了续 i-Kad，在续签完成后会通知领取")[0].text
+    assert "像是同一件事" in out and "回 2：接在现有答案后面" in out
+    assert b.kb.count("qa") == 1
+
+
+def test_admin_can_fix_phrases_directly_by_rule_or_quote_and_undo(b):
+    qa_id = b.kb.add_qa("非一年签证的同学也需要跟续学生", "需要跟学生签证一样提前在 SORS 续 i-Kad。")
+
+    # Direct rule command to replace ugly auto-guessed phrasing.
+    preview = say(b, ADMIN, f"把 #{qa_id} 的问法改成 怎么续 i-Kad / i-Kad 怎么续签")[0].text
+    assert "原问法：非一年签证的同学也需要跟续学生" in preview and "新问法：怎么续 i-Kad / i-Kad 怎么续签" in preview
+    assert "已更新" in say(b, ADMIN, "1")[0].text
+    assert b.kb.phrases(qa_id) == ["怎么续 i-Kad", "i-Kad 怎么续签"]
+
+    # Undo restores original phrasing.
+    assert "恢复成原来的了" in say(b, ADMIN, "撤销")[0].text
+    assert b.kb.phrases(qa_id) == ["非一年签证的同学也需要跟续学生"]
+

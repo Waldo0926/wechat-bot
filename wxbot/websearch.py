@@ -131,6 +131,16 @@ def _prefer_malaysia(url: str) -> int:
     return 2
 
 
+_ASKS_AU = re.compile(r"澳洲|澳大利亚|墨尔本|clayton|caulfield|australia|coe|oshc", re.I)
+_MD_HEADING = re.compile(r"(?m)^#{1,6}\s+")
+_TAVILY_MIN_SCORE = 0.45
+
+
+def _is_malaysia_or_global_url(url: str | None) -> bool:
+    low = (url or "").lower()
+    return any(p in low for p in ("monash.edu.my", "/malaysia", "/policy-bank"))
+
+
 async def tavily_search(http: aiohttp.ClientSession, query: str, *, domains: list[str] | None = None,
                         max_results: int = 4, timeout: float | None = None) -> list[Hit]:
     """Search official Monash websites via Tavily and return Hit objects compatible with rag.ground()."""
@@ -155,20 +165,22 @@ async def tavily_search(http: aiohttp.ClientSession, query: str, *, domains: lis
     except Exception as exc:
         log.warning("tavily failed: %s", exc)
         return []
-    results = [r for r in (data.get("results") or []) if isinstance(r, dict) and r.get("content") and r.get("url")]
+    results = [r for r in (data.get("results") or [])
+               if isinstance(r, dict) and r.get("content") and r.get("url")
+               and (r.get("score") is None or float(r.get("score") or 0.0) >= _TAVILY_MIN_SCORE)]
     results.sort(key=lambda r: _prefer_malaysia(str(r["url"])))
     hits: list[Hit] = []
     for idx, r in enumerate(results[:max_results], 1):
         url = str(r["url"]).strip()
         title = str(r.get("title") or url).strip()[:120]
-        content = str(r.get("content") or "").strip()
+        content = _MD_HEADING.sub("", str(r.get("content") or "")).strip()
         hits.append(Hit(id=-idx, source="hub_guide", ref_id=f"web-{idx}", url=url, title=title,
                         text=f"{title}\n{content}", score=float(r.get("score") or 0.0)))
     return hits
 
 
 async def _quote_from_hits(http: aiohttp.ClientSession, question: str, hits: list[Hit],
-                           timeout: float) -> tuple[str | None, str, Hit | None]:
+                           timeout: float, *, reject_au_only: bool = False) -> tuple[str | None, str, Hit | None]:
     """Run the exact same verbatim quote extraction & verification as rag.py on `hits`."""
     if not hits or not config.LLM_KEY:
         return None, "no hits", None
@@ -180,6 +192,10 @@ async def _quote_from_hits(http: aiohttp.ClientSession, question: str, hits: lis
     found, why = rag.quotes(reply.text, hits)
     if not found:
         return None, why, None
+    if reject_au_only and not _ASKS_AU.search(question):
+        # Do not answer Malaysia students with Australia-only web snippets (e.g. monash.edu contact/scam pages).
+        if all(rag.campus(hits[n - 1], q) == "au" for n, q in found):
+            return None, "au_only", None
     first_hit = hits[found[0][0] - 1]
     return rag.render(found, hits), why, first_hit
 
@@ -225,11 +241,12 @@ async def official_fallback(http: aiohttp.ClientSession | None, kb: KB, rag_inst
     left = timeout - (time.monotonic() - start)
     if left < 1.0:
         return None
-    text, why, first_hit = await _quote_from_hits(http, question, web_hits, timeout=left)
+    text, why, first_hit = await _quote_from_hits(http, question, web_hits, timeout=left, reject_au_only=True)
     if not text:
         return None
-    return WebAnswer(text=text, route="web_rag", detail=f"tavily {why}",
-                     url=first_hit.url if first_hit else None, auto_source="auto_web")
+    url = first_hit.url if first_hit else None
+    auto_src = "auto_web" if _is_malaysia_or_global_url(url) else None
+    return WebAnswer(text=text, route="web_rag", detail=f"tavily {why}", url=url, auto_source=auto_src)
 
 
 _LIFE_SYS = (
@@ -312,7 +329,7 @@ def record_auto_learn(kb: KB, question: str, got: WebAnswer,
     top = (kb.match_qa(question, limit=1) or [None])[0]
     if top and top.score >= config.QA_STRONG:
         return None
-    if top and top.score >= config.QA_NEAR and got.auto_source == "auto_web":
+    if top and top.score >= config.QA_WEAK and got.auto_source == "auto_web":
         old = kb.get_qa(top.id)
         if old and old["source"] == "owner":
             main_q = (kb.phrases(top.id) or [""])[0]
