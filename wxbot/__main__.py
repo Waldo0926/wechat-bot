@@ -151,6 +151,10 @@ def main() -> None:
     ev.add_argument("--gap", type=float, default=0.0,
                     help="seconds to wait after each model call (free tiers limit tokens per minute; Groq: 15)")
     ev.add_argument("--questions", default=None, help="question file (default eval/questions.jsonl)")
+    ev.add_argument("--variants", action="store_true",
+                    help="also ask every answerable question reworded (wxbot/metamorphic.py)")
+    ev.add_argument("--baseline", action="store_true",
+                    help="no rules, no model: reply with the top retrieved link only, as a floor to compare with")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
                     help="report file; copy it to docs/EVAL.md in the repository")
     args = p.parse_args()
@@ -191,11 +195,12 @@ def main() -> None:
     elif args.cmd == "eval":
         from . import evaluate
         model = args.model or (config.LLM_MODEL if args.mode == "rag" else None)
-        name = args.name or (f"rag {model}" if args.mode == "rag" else "rule")
+        name = args.name or ("baseline top1" if args.baseline else f"rag {model}" if args.mode == "rag" else "rule")
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
-        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap))
+        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap,
+                                      variants=args.variants, baseline=args.baseline))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 
