@@ -105,6 +105,10 @@ LLM_EXTRA = os.environ.get("WXBOT_LLM_EXTRA", "")
 # for what is left of the 4 s.
 LLM_TIMEOUT = float(os.environ.get("WXBOT_LLM_TIMEOUT", "8"))
 RAG_CACHE_DAYS = float(os.environ.get("WXBOT_RAG_CACHE_DAYS", "7"))
+# When no quote of a model reply could be sent, ask once more in the background with the reasons, and cache
+# what comes back for the next time the question is asked (wxbot/rag.py, Rag._retry). The student who asked
+# is not kept waiting: they already got the rules' answer or the forward to the owner.
+RAG_RETRY = os.environ.get("WXBOT_RAG_RETRY", "1") == "1"
 
 # Admin-only natural language assistant (wxbot/admin_nlp.py). Never runs for normal users.
 # Optional WXBOT_ADMIN_LLM_* overrides let the admin assistant use a separate free model/provider

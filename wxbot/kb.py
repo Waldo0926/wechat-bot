@@ -399,7 +399,8 @@ class KB:
         self.db.execute("PRAGMA secure_delete=ON")
         self.db.executescript(SCHEMA)
         self._migrate()
-        self._lock = threading.Lock()
+        # Reentrant, so that phrase_conflicts can hold it across a trial insert and the matching it runs.
+        self._lock = threading.RLock()
         self._qa_index: _Index | None = None
         self._qa_bare: _Index | None = None
         self._qa_context: dict[int, set[tuple[str, str]]] = {}
@@ -635,6 +636,49 @@ class KB:
             self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, text))
             self._invalidate()
         return True
+
+    def phrase_conflicts(self, qa_id: int, phrase: str, extra: list[str] | None = None) -> list[tuple[str, int]]:
+        """What adding `phrase` to pair `qa_id` would take from other pairs: (question, the pair it goes to now)
+        for every question whose best match would become `qa_id`. The questions tried are every phrasing of
+        the other pairs, plus `extra` (real questions they answered). The phrasing is inserted inside a
+        savepoint and rolled back, so the real matching is what decides, not a copy of it.
+
+        After LPR (Zhang, Tian et al., ISSTA 2024): a model may suggest a change, but a check that knows what
+        must stay true decides whether it is kept.
+        """
+        with self._lock:
+            probes = [(r["text"], r["qa_id"]) for r in self.db.execute(
+                "SELECT text, qa_id FROM qa_phrase WHERE qa_id!=? ORDER BY id", (qa_id,))]
+            seen = {q for q, _ in probes}
+            probes += [(q, -1) for q in (extra or []) if q not in seen and squeeze(q) != squeeze(phrase)]
+
+            def top(q: str) -> int | None:
+                m = self.match_qa(q, limit=1)
+                return m[0].id if m else None
+            before = {q: top(q) for q, _ in probes}
+            self.db.execute("SAVEPOINT phrase_trial")
+            try:
+                self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, phrase))
+                self._invalidate()
+                after = {q: top(q) for q, _ in probes}
+            finally:
+                self.db.execute("ROLLBACK TO phrase_trial")
+                self.db.execute("RELEASE phrase_trial")
+                self._invalidate()
+        return [(q, before[q]) for q, _ in probes
+                if after[q] == qa_id and before[q] not in (None, qa_id)]
+
+    def answered_by_others(self, qa_id: int, days: float = 30, limit: int = 200) -> list[str]:
+        """Questions students asked in the last `days` that a pair other than `qa_id` answered for sure."""
+        rows = self.db.execute(
+            "SELECT question, detail FROM log WHERE at>? AND route='qa' ORDER BY at DESC LIMIT ?",
+            (time.time() - days * 86400, limit * 3)).fetchall()
+        out = []
+        for r in rows:
+            m = re.match(r"qa#(\d+)", r["detail"] or "")
+            if m and int(m.group(1)) != qa_id and "(weak)" not in (r["detail"] or "") and r["question"] not in out:
+                out.append(r["question"])
+        return out[:limit]
 
     def set_phrases(self, qa_id: int, phrases: list[str]) -> bool:
         """Replace all phrasings of a Q&A pair (used when fixing an auto-guessed first phrasing)."""

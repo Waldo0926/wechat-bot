@@ -349,6 +349,8 @@ def record_auto_learn(kb: KB, question: str, got: WebAnswer,
     if got.route == "rag_rewrite" and got.cited_qa_id:
         existing_phrases = [squeeze(p) for p in kb.phrases(got.cited_qa_id)]
         if squeeze(question) not in existing_phrases:
+            # Checked against the other pairs at 22:00 (Brain.auto_digest), not here: the check takes about a
+            # second over a real knowledge base, and a student is waiting for this reply.
             main_q = (kb.phrases(got.cited_qa_id) or [""])[0]
             kb.add_proposal(
                 "add_phrase", got.cited_qa_id,

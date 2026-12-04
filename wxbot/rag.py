@@ -17,6 +17,11 @@ So the model does not write: it quotes. What is sent:
 - not a table row (its header is not shown) nor a sentence whose years are all past;
 - under them the pages they come from with links, and a line saying they are excerpts.
 When the model says the passages do not answer, or no quote survives, the question goes to the owner.
+
+A reply whose quotes were all dropped is not wasted (after LPO, Xu et al., ASPLOS 2026, where a verifier's
+answer goes back to the model that proposed the candidate): the reasons are sent back once, in the background,
+and if the second reply has quotes that pass the same checks, they are cached for the next person who asks.
+The check itself does not change, so nothing gets through on the second try that would not on the first.
 """
 from __future__ import annotations
 
@@ -239,6 +244,52 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
     return bare, ""
 
 
+# What the model is told about a quote that was not sent (the keys are _why_not's reasons).
+WHY_ZH = {
+    "not found": "资料里找不到这句原文，可能改了字或者标错了资料编号",
+    "too long": "这一段太长，不是一句话",
+    "needs context": "这句要看前后文才读得懂（比如以“此”“该”开头，或者以冒号、“并且”结尾）",
+    "a question": "这是个问句，不是回答",
+    "list item": "这是某个条件下面的列表项，单独拿出来会被看错",
+    "table row": "这是表格里的一行，没有表头看不懂",
+    "past year": "说的是往年的日期或规定",
+    "retired service": "提到的服务已经停用了",
+}
+
+
+def _parse(reply: str) -> list[tuple[int, str]]:
+    out = []
+    for line in reply.strip().splitlines():
+        m = _LINE.match(line)
+        if m:
+            quote = m.group(2).strip(_QUOTE_MARKS)
+            out.append((int(m.group(1)), re.sub(r"\s*[\[【]\d{1,2}[\]】]$", "", quote).strip(_QUOTE_MARKS)))
+    return out
+
+
+def rejected(reply: str, hits: list[Hit]) -> list[tuple[int, str, str]]:
+    """(passage number, quote, reason) for every quote in a reply that would not be sent."""
+    out = []
+    for n, quote in _parse(reply):
+        _, why = _why_not(n, quote, hits)
+        if why:
+            out.append((n, quote, why))
+    return out
+
+
+def retry_messages(question: str, hits: list[Hit], reply: str, why: str) -> list[dict]:
+    """The first prompt, the model's reply, and what was wrong with it."""
+    if why == "uncited":
+        said = "你上一次的回答没有按格式写，程序找不到任何“[资料编号] 原句”这样的行。"
+    else:
+        lines = [f"· [{n}] {q[:60]}：{WHY_ZH.get(w, w)}" for n, q, w in rejected(reply, hits)[:MAX_QUOTES]]
+        said = "你上一次摘的句子都不能发出去：\n" + "\n".join(lines)
+    feedback = (said + "\n请重新摘。只能用资料里一字不改、单独拿出来也读得懂的完整句子，避开上面这些问题，"
+                "格式还是每行“[资料编号] 原句”。资料里确实没有这样的句子，就只回答：这个我不确定。")
+    return messages(question, hits) + [{"role": "assistant", "content": reply[:800]},
+                                       {"role": "user", "content": feedback}]
+
+
 def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
     """[(passage number, sentence)] for the quotes found word for word in the passage they name, each as the
     whole sentence it is in, and "ok" ("ok cut N" when N quotes were left out), or ([], why) when nothing can
@@ -248,12 +299,7 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
     if not text or "不确定" in text and len(text) < 40:
         return [], "unsure"
     found, bad, lean = [], [], []
-    for line in text.splitlines():
-        m = _LINE.match(line)
-        if not m:
-            continue
-        n, quote = int(m.group(1)), m.group(2).strip(_QUOTE_MARKS)
-        quote = re.sub(r"\s*[\[【]\d{1,2}[\]】]$", "", quote).strip(_QUOTE_MARKS)
+    for n, quote in _parse(text):
         whole, why = _why_not(n, quote, hits)
         if why == "not found":
             bad.append(quote)
@@ -329,12 +375,14 @@ def ground(reply: str, hits: list[Hit]) -> tuple[str | None, str]:
 
 class Rag:
     def __init__(self, kb: KB, http: aiohttp.ClientSession, retriever: Retriever, model: str | None = None,
-                 cache: bool = True):
+                 cache: bool = True, retry: bool | None = None):
         self.kb = kb
         self.http = http
         self.retriever = retriever
         self.model = model or config.LLM_MODEL
         self.cache = cache          # off for eval, which must call the model every time
+        # A retry only fills the cache, so without one there is nothing for it to do.
+        self.retry = cache and (config.RAG_RETRY if retry is None else retry)
         kb.db.executescript(SCHEMA)
 
     async def warm(self) -> None:
@@ -372,9 +420,30 @@ class Rag:
             log.info("rag: %s quoted nothing: %r", self.model, reply.text[:160])
         if self.cache:
             self._store(key, text, detail)
+        if text is None and self.retry and why in ("uncited", "unsupported", "fragment"):
+            spawn(self._retry(key, question, hits, reply.text, why))
         # Both mean the passages do not back an answer: the question goes to the owner (Brain.answer).
         return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens,
                       unsure=why in ("unsure", "unsupported", "fragment"))
+
+    async def _retry(self, key: str, question: str, hits: list[Hit], first: str, why: str) -> str | None:
+        """Ask once more with the reasons the first quotes were dropped. Only a reply that passes the same
+        checks replaces the cached "nothing"; anything else leaves the cache as it is."""
+        ids = ",".join(str(h.id) for h in hits)
+        try:
+            reply = await llm.chat(self.http, retry_messages(question, hits, first, why),
+                                   timeout=HARD_TIMEOUT_S, model=self.model)
+        except (llm.LLMError, TimeoutError) as exc:
+            log.info("rag: retry for %s failed: %s", ids, str(exc) or type(exc).__name__)
+            return None
+        text, why2 = ground(reply.text, hits)
+        if text is None:
+            log.info("rag: retry for %s still has nothing to send (%s, first %s)", ids, why2, why)
+            return None
+        tokens = reply.prompt_tokens + reply.completion_tokens
+        self._store(key, text, f"chunks {ids} {why2} {tokens}t {reply.seconds:.1f}s retry after {why}")
+        log.info("rag: retry for %s found quotes after %s", ids, why)
+        return text
 
     async def answer(self, question: str, timeout: float) -> Result:
         start = time.monotonic()

@@ -256,12 +256,13 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `'{"reasoning_effort": "low"}'` for Groq's gpt-oss (in single quotes) |
 | `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
+| `WXBOT_RAG_RETRY` | `1` | when none of the model's quotes could be sent, tell it why and ask once more in the background; a reply that passes the same checks is cached for the next person who asks |
 | `WXBOT_ADMIN_NLP` | `1` | admin-only natural-language command help and edit/delete parser (`0` disables the LLM fallback) |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | falls back to `WXBOT_LLM_*` | optional separate OpenAI-compatible model for the admin assistant only |
 | `WXBOT_TAVILY_KEY` | none | Tavily API key: turns on LLM query rewriting + official-site search (`WXBOT_TAVILY_DOMAINS`, default `monash.edu.my,monash.edu`) through the same verbatim quote check when local KB/RAG misses |
 | `WXBOT_QUERY_REWRITE` | `0` | `1` enables LLM query rewriting to re-search local RAG even without a Tavily key |
 | `WXBOT_AI_LIFE` | `0` | `1` enables low-risk everyday life/general AI fallback with disclaimer (no auto-forward). Only questions that read as everyday life, or are about nothing the bot covers, get it; anything about study, visas or fees goes to the owner, judged together with what the same person sent in the last 90 s. `tests/test_metamorphic.py` checks this against reworded questions |
-| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | auto-save verified Layer 2/3 answers into KB + RAG chunks, queue optimisation/merge proposals for owner approval, and send a nightly summary at 22:00 |
+| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | auto-save verified Layer 2/3 answers into KB + RAG chunks, queue optimisation/merge proposals for owner approval, and send a nightly summary at 22:00. The summary also drops suggested phrasings that would take questions other pairs answer now, and lists taught answers whose amounts, times or years differ from the official page on the same thing (about 30 a night, in turn) |
 
 See [.env.example](.env.example). Secrets (the token, `data/account.json`) never go in git.
 
