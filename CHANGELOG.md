@@ -3,6 +3,36 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-06
+
+What the first misses export showed (225 distinct questions of the last 90 days, read one by one). /
+第一次导出答不上的问题（最近 90 天，225 个不同的问题，逐条看过）后发现并修掉的：
+
+### Fixed / 修复
+- **More ways of saying thanks are taken as the end of the chat.** "好嘟感谢学长", "OK谢谢，不好意思",
+  "非常感谢你的耐心回答", "感谢，我的问题已经解决了", "神医[强]", "[Worship]", "没关系 早点休息" and others still went to the
+  owner. WeChat's emoji with English names ("[Worship]", "[Lol]") are now read as emoji. /
+  **更多道谢的说法会被当成结束语。** "好嘟感谢学长"、"OK谢谢，不好意思"、"非常感谢你的耐心回答"、"感谢，我的问题已经解决了"、
+  "神医[强]"、"[Worship]"、"没关系 早点休息" 等以前还会转给作者。英文名字的微信表情（"[Worship]"、"[Lol]"）也当表情处理。
+- **Small talk no longer gets an AI answer.** All ten AI life answers in the export went to remarks made to the
+  owner, not questions, and each was saved into the knowledge base as a question and answer. A message now has to
+  ask something, or be about everyday life, before the AI may answer it. The ten saved pairs are still there and
+  are for the owner to delete. /
+  **闲聊不再触发 AI 回答。** 导出里 10 条 AI 生活回答全是跟作者聊天的话，不是问题，而且每条都被存成了一条问答。现在消息要
+  真的在问什么，或者是生活类的，AI 才会回答。已经存进去的 10 条还在，需要作者自己删。
+- **Topic words the bot did not know.** Panopto, elective, prerequisite, prohibition, MPU, MDAC, iKad, 寒假, 暑假,
+  选修, 必修, 辅修, 先修, 互斥 and IT部门 now count as about study, so these questions go to the owner instead of
+  being treated as unrelated. /
+  **补上不认识的主题词。** Panopto、elective、prerequisite、prohibition、MPU、MDAC、iKad、寒假、暑假、选修、必修、辅修、
+  先修、互斥、IT部门 现在算作学习相关，这些问题会转给作者，不会被当成无关的话。
+- **Better first guesses in `misses-export`.** "2001" in "1001 明年学2001" was taken as a year, "开学" inside
+  "开学生证明" as a date, every message with "学校" as a policy question, and Panopto or 寒假 as out of scope. New
+  causes: thanks and greetings, follow-ups that need the message before, places and maps, accounts and systems,
+  unit rules, and remarks that are not questions. Mixed Chinese and English is now the last guess, not the first. /
+  **`misses-export` 的自动归类更准了。** 以前 "1001 明年学2001" 里的 2001 被当成年份，"开学生证明" 里的 "开学" 被当成日期，
+  带 "学校" 的都算政策类，Panopto、寒假算超出范围。新加的原因：道谢和打招呼、要看上一句才懂的追问、问地点和地图、
+  账号和系统操作、选课和单元规则、不是问题的闲聊。"中英混写" 改成最后才考虑。
+
 ## 2026-12-05
 
 ### Added / 新增
@@ -37,6 +67,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   **可能过期的问答。** `wxbot/crosscheck.py` 把教过的问答里的金额、百分比、时长和年份，跟官网（Hub 的指南和 FAQ）上最接近的一句比较，
   每晚轮流查约 30 条，不一样的列在 22:00 汇总里，每处只提一次，不会自动改任何东西。拿两个本该一致的来源互相比对，
   是差分测试的思路（DLLens，TOSEM 2025）。
+
+### Fixed / 修复
+- `eval` no longer saves answers into the live knowledge base: with Tavily or the AI life answer on, a test question
+  that reached them was stored as a new Q&A. It also leaves those two layers out unless `--web` is given, so runs stay
+  comparable with the older ones and do not use up the Tavily quota. The judge's token limit and extra fields can now
+  be set (`WXBOT_JUDGE_MAX_TOKENS`, `WXBOT_JUDGE_EXTRA`) for a reasoning model. /
+  `eval` 不会再把回答存进线上知识库：开着 Tavily 或 AI 生活回答时，走到这两层的评测题会被存成新的问答。评测默认也不走这两层，
+  加 `--web` 才走，这样结果能和以前的比，也不会用光 Tavily 的额度。裁判的 token 上限和额外参数可以设置了
+  （`WXBOT_JUDGE_MAX_TOKENS`、`WXBOT_JUDGE_EXTRA`），方便用推理模型当裁判。
 
 ## 2026-12-04
 

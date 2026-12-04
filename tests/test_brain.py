@@ -173,13 +173,19 @@ def test_thanks_and_goodbyes_get_a_short_reply_and_never_reach_the_owner(b):
              # Forwarded to the owner before this change (2026-10-24).
              "OK, OK, 谢谢": "不客气", "行吧 谢谢学长": "不客气", "谢谢呀ww！": "不客气", "哇谢谢！": "不客气",
              "[社会社会]感激不尽": "不客气", "进去了，我看到了谢谢": "不客气", "谢谢☺️": "不客气", "欧克欧克": "好的",
-             "真的啊": "好的", "一样的诶": "好的", "不重要啊": "好的"}
+             "真的啊": "好的", "一样的诶": "好的", "不重要啊": "好的",
+             # Still forwarded in November, found with the misses export (2026-12).
+             "好嘟感谢学长": "不客气", "OK谢谢，不好意思": "不客气", "非常感谢你的耐心回答": "不客气",
+             "感谢，我的问题已经解决了": "不客气", "嗯嗯确实好了谢谢": "不客气", "好的 麻烦您了": "不客气",
+             "神医[强]": "不客气", "[Worship]": "好的", "不客氣～": "好的", "好滴都了解了": "好的", "有了可以了": "好的",
+             "没关系 早点休息": "拜拜", "hh": "好的"}
     for q, start in cases.items():
         b.recent.clear()                         # not the rate limit's business here
         out = say(b, USER, q)
         assert len(out) == 1 and out[0].to == USER and out[0].text.startswith(start), q
     assert not b.kb.open_pending()
-    for q in ["好的，学费怎么交", "谢谢，那签证怎么续签", "可以吗", "我去哪交学费", "你好", "学长好，谢谢", "好了吗"]:
+    for q in ["好的，学费怎么交", "谢谢，那签证怎么续签", "可以吗", "我去哪交学费", "你好", "学长好，谢谢", "好了吗",
+              "麻烦问一下签证怎么续", "我的问题是选课失败了", "已经交了护照还是不能选课", "不好意思打扰一下 宿舍怎么申请"]:
         assert brain_mod.sign_off(q) is None, q
 
 

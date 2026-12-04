@@ -100,8 +100,17 @@ SYMPTOMS = {
     "ai_life": "AI 生活回答",
 }
 
-_YEAR_OR_DATE = re.compile(r"20\d\d|什么时候|几号|几月|截止|deadline|due|开学|放假|哪天", re.I)
+# The first export (225 questions, 2026-12) got these wrong: "2001" in "1001 明年学2001" is a unit, not a year;
+# "开学" is in "开学生证明"; "几号" is in "图书馆在几号Building".
+_YEAR_OR_DATE = re.compile(r"(?<![\d])20[2-3]\d(?![\d])|什么时候|几月|几号(?!楼|building|大楼)|截止|deadline|"
+                           r"(?<![a-z])due(?![a-z])|放假|寒假|暑假|长假|哪天|开学典礼", re.I)
 _MIXED = re.compile(r"[一-鿿].*[a-z]{2,}|[a-z]{2,}.*[一-鿿]", re.I)
+# A message that only makes sense after the one before it: "所以到底计吗？", "但是我是排在两个sem了".
+_FOLLOW_UP = re.compile(r"^(?:所以|那么|那我|那意思|那就|那|但是|但|可是|还是|反正|然后|试过了|就是我|不是就是|这一门)")
+_PLACE = re.compile(r"在哪|哪里|怎么走|哪层|几楼|地图|视图|几号楼|几号building|教室|地址|位置", re.I)
+_UNIT_RULE = re.compile(r"prohibition|prerequisite|互斥|前置|先修|选修|必修|辅修|elective|minor|major|"
+                        r"(?<![\d])[1-5]0\d\d(?![\d])", re.I)
+_SYSTEM = re.compile(r"登录|登陆|log\s?in|okta|panopto|moodle|gmail|邮箱|账号|google\s*chat|wifi|it部门|打印", re.I)
 
 
 def symptom(route: str, detail: str) -> str | None:
@@ -114,23 +123,37 @@ def symptom(route: str, detail: str) -> str | None:
 
 def cause(question: str, route: str, detail: str) -> str:
     """A first guess at why: the reader corrects it. Checked in order, the first that fits is given."""
+    from .brain import is_greeting, sign_off        # brain imports a lot; only needed here
+
     if route == "screened" and detail in ("noise", "chat", "abuse", "ad", "nudge"):
         return "不是问题"
+    if sign_off(question) or is_greeting(question):
+        return "道谢、打招呼或结束语"
     if len(triage.content(question)) < 4:
         return "太短或只说了一半"
+    if _FOLLOW_UP.search(question.strip()):
+        return "接着上一句说的，单看看不懂"
+    if _PLACE.search(question):                     # "市场部在哪层": an office the topic words do not know
+        return "问地点或地图"
     # triage's topic words do not know "sp" or "fail"; the risk check does.
     if not triage.on_topic(question, weak=True) and not websearch.is_high_risk(question):
-        return "超出范围"
+        return "超出范围" if triage.asks(question) else "闲聊，不是问题"
     if triage.has_code(question):
         return "课程或学位代码"
     if re.search(r"澳洲|澳大利亚|墨尔本|clayton|caulfield|australia", question, re.I):
         return "澳洲和马来西亚混在一起"
+    if _UNIT_RULE.search(question):
+        return "选课和单元规则"
+    if _SYSTEM.search(question):
+        return "账号或系统操作"
     if _YEAR_OR_DATE.search(question):
         return "问日期或年份"
+    # is_high_risk also counts any message with "学校" or "Monash" in it, which is right for keeping an AI
+    # guess away but says nothing about why the question failed.
+    if websearch.is_policy(question):
+        return "政策类，知识库没有"
     if _MIXED.search(question):
         return "中英混写"
-    if websearch.is_high_risk(question):
-        return "政策类，知识库没有"
     return "说法和知识库对不上"
 
 

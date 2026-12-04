@@ -23,7 +23,7 @@ from . import config
 
 _UNIT_CODE = re.compile(r"(?<![a-z])[a-z]{3,4}\s?-?\s?\d{4}(?!\d)")
 _DEGREE_CODE = re.compile(r"(?<![a-z0-9])[a-z]\d{4}(?!\d)")
-_WX_EMOJI = re.compile(r"\[[^\[\]]{1,4}\]")
+_WX_EMOJI = re.compile(r"\[[^\[\]]{1,4}\]|\[[A-Za-z]{2,12}\]")
 _LINK = re.compile(r"https?://\S+|www\.\S+")
 
 # Words that place a message in what the bot is for. STRONG ones settle it on their own; the single
@@ -40,9 +40,12 @@ STRONG = (
     "accommodation enrol enroll enrolment timetable lecture tutorial workshop lab tutor lecturer census "
     "intermission deferral extension scholarship orientation library campus student passport insurance "
     "wifi eduroam vpn email ielts pte toefl mufy foundation diploma bachelor master phd credit transfer "
-    "exchange graduation transcript appeal attendance shuttle grab "
+    "exchange graduation transcript appeal attendance shuttle grab panopto elective electives prerequisite "
+    "prerequisites prohibition mpu mdac ikad "
     "申诉 投诉 特殊考虑 缓考 请假 病假 出勤 考勤 签到 学号 学籍 休学 退学 复学 留学 读书 上学 生活费 汇款 换汇 开户 "
-    "手机卡 流量 外卖 快递 超市 交通卡 打车 地铁 巴士 公交 校车 治安 安全 天气 气候 衣服 插座 转换插头 时差"
+    "手机卡 流量 外卖 快递 超市 交通卡 打车 地铁 巴士 公交 校车 治安 安全 天气 气候 衣服 插座 转换插头 时差 "
+    # missed in the 2026-12 misses export, where these questions were counted as out of scope
+    "寒假 暑假 选修 必修 辅修 先修 前置课 互斥 it部门"
 ).split()
 WEAK = tuple("课 住 吃 钱 群 考 学 校 费 签 证 读 班".split())
 _STRONG_ZH = tuple(w for w in STRONG if not w.isascii())
@@ -148,6 +151,11 @@ def on_topic(text: str, weak: bool = False) -> bool:
     if has_code(low) or any(w in low for w in _STRONG_ZH) or _STRONG_EN.search(low):
         return True
     return weak and any(w in low for w in WEAK)
+
+
+def asks(text: str) -> bool:
+    """Whether a message reads as a question or a request at all, not a remark."""
+    return bool(_ASK.search(text))
 
 
 def content(text: str) -> str:
