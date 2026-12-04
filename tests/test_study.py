@@ -1,7 +1,6 @@
 """wxbot/study.py: hand labels for the judge, the failed questions, and two runs side by side."""
 import csv
 import json
-import time
 
 from wxbot import study
 from wxbot.kb import KB
