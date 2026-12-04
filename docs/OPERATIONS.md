@@ -373,6 +373,12 @@ written to `data/eval/EVAL.md` (the `wxbot` user cannot write `docs/`). Run it t
 after the first one: the later file wins, `.env` stays as it is, and the key is not on the command line.
 Human labels go in `eval/labels.jsonl` (`{"id": "q01", "run": "rag glm-4-flash", "correct": 1}` per line); the report
 then shows how often the judge agrees.
+Two more flags. `--baseline` answers with nothing but the link of the top retrieved chunk (no rules, no model): run it
+once with `--name "baseline top1"` so the report shows how much the bot adds over plain retrieval. `--variants` also
+asks every answerable question reworded (synonyms such as 签证 / sp / 准证, the English word, an unrelated remark in
+front; `wxbot/metamorphic.py`) and fills the column for rewordings that still get the expected link. It costs one
+call per rewording, so use it with `--mode rule`, or with `--gap` on a free tier. Rates over few questions (the 7 with
+no answer, the judged ones) show a 95% interval; two runs whose intervals overlap are not told apart by this set.
 
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.

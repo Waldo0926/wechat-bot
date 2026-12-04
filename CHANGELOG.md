@@ -3,6 +3,36 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-04
+
+### Fixed / 修复
+- **The AI life answer no longer answers visa or exam questions worded the way students type them.** Rewording
+  questions on purpose (metamorphic testing, after Tian et al., EMSE 2021) showed that "我的sp快expire了",
+  "pass 快过期了怎么弄", "i-Kad 丢了", "我还能留在马来西亚打工吗", "卷子没过咋整", "fail 了一门会怎样",
+  "sick 没去 quiz 咋办", "分数什么时候出" all passed as low risk, so with `WXBOT_AI_LIFE=1` a free model could answer
+  them. The block list now has these words, and on top of it the AI answer is an allow list: only questions that read
+  as everyday life, or mention nothing the bot covers, get it. Anything else about study goes to the owner. The check
+  also reads what the same person sent in the last `WXBOT_PENDING_QUIET_S` seconds, so "我的签证快到期了" followed by
+  "附近哪里能办" is not treated as a life question. /
+  **AI 生活回答不会再回答换了说法的签证、考试问题。** 故意把问题换个说法再测（蜕变测试，参考 Tian 等人 EMSE 2021
+  的论文），发现 "我的sp快expire了"、"pass 快过期了怎么弄"、"i-Kad 丢了"、"我还能留在马来西亚打工吗"、"卷子没过咋整"、
+  "fail 了一门会怎样"、"sick 没去 quiz 咋办"、"分数什么时候出" 都被当成低风险，开了 `WXBOT_AI_LIFE=1` 时会交给免费模型回答。
+  现在黑名单补上了这些词，并且 AI 回答改成白名单放行：只有明显是日常生活、或者跟学业完全无关的问题才走 AI，其余跟学习沾边的都转给作者。
+  判断时还会带上这个人在 `WXBOT_PENDING_QUIET_S` 秒内发的前几条，所以先发 "我的签证快到期了" 再发 "附近哪里能办"，
+  不会被当成生活问题。
+
+### Added / 新增
+- `wxbot/metamorphic.py` and `tests/test_metamorphic.py`: three relations (synonym, English word, unrelated remark in
+  front) applied to 12 high risk seed questions and 4 life ones, plus the questions above as regression cases. /
+  `wxbot/metamorphic.py` 和 `tests/test_metamorphic.py`：三种蜕变关系（同义词、换成英文词、前面加无关的话），作用在
+  12 道高风险种子题和 4 道生活题上，上面那些漏判也写成了回归用例。
+- `python -m wxbot eval --variants` asks every answerable question reworded and reports how many rewordings still get
+  the expected link; `--baseline` answers with only the top retrieved link, as a floor for the other runs; the rates
+  over few questions show a 95% Wilson interval. The idea of a plain baseline and honest intervals comes from
+  Tian et al., IJCAI 2023. /
+  `python -m wxbot eval --variants` 把能答的题换说法再问，报告换了说法后还带对链接的比例；`--baseline` 只回检索第一名的链接，
+  作为其他运行的下限；题少的比例带 95% Wilson 置信区间。加简单基线和置信区间的想法来自 Tian 等人 IJCAI 2023 的论文。
+
 ## 2026-11-30
 
 ### Changed / 变更

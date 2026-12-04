@@ -335,13 +335,16 @@ class Brain:
         return "\n".join(lines)
 
     async def answer(self, question: str, budget_s: float | None = None, *,
-                     allow_auto: bool = True) -> tuple[str | None, str, str]:
+                     allow_auto: bool = True, context: str = "") -> tuple[str | None, str, str]:
         """(reply or None, route, detail). route is qa | hub | article | mixed | rag | rag_rewrite | web_rag | ai_life | miss.
 
         The rules go first. Only when they found nothing or only a weak match, and the question names no
         unit or degree (those are the Handbook's), the RAG mode is asked, if it is on. If local rules and
         local RAG still miss, optional Layer 2 (query rewrite + Tavily official search with verbatim quote
         verification) and Layer 3 (low-risk AI life fallback with disclaimer) may answer.
+
+        context is what the same person sent in the last PENDING_QUIET_S seconds. Only Layer 3 reads it, so a
+        question split over several messages is judged for risk as a whole.
         """
         start = time.monotonic()
         reply, route, detail, level = await self._rules(question)
@@ -387,7 +390,8 @@ class Brain:
 
         # Layer 3: low-risk everyday life / general AI fallback (clearly labelled, no auto-forward).
         if self.http is not None and config.AI_LIFE:
-            life_got = await websearch.life_fallback(self.http, question, timeout=config.LLM_TIMEOUT)
+            life_got = await websearch.life_fallback(self.http, question, timeout=config.LLM_TIMEOUT,
+                                                     context=context)
             if life_got is not None:
                 if allow_auto:
                     websearch.record_auto_learn(self.kb, question, life_got, self._embedder())
@@ -594,8 +598,11 @@ class Brain:
             if kind and not (taught and taught[0].score >= config.QA_STRONG):
                 return self._screened(user_id, text, kind, allow_forward=allow_forward)
 
-        self.last_question[user_id] = (time.time(), text)
-        reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None)
+        now = time.time()
+        self.last_question[user_id] = (now, text)
+        earlier = "\n".join(self.kb.said_between(user_id, now - config.PENDING_QUIET_S, now))
+        reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None,
+                                                 context=earlier)
         kind = triage.screen_miss(text) if screen and not reply else None
         if kind and not (allow_forward and self._adds_to_open(user_id, text, kind)):
             if kind != "statement":

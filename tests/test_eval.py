@@ -119,3 +119,34 @@ def test_rag_status_reads_the_log_detail():
     assert evaluate.rag_status("hub", "official_faq") == "-"
     assert evaluate.rag_status("rag", "chunks 1,2 ok cut 1 500t 1.5s") == "cut"
     assert evaluate.rag_status("miss", " | rag chunks 1 unsupported 500t 1.5s") == "unsupported"
+
+
+def test_baseline_and_reworded_runs_sit_next_to_the_rules(kb, tmp_path):
+    out = tmp_path / "EVAL.md"
+    rule = asyncio.run(evaluate.main("rule", False, None, False, out, variants=True))
+    base = asyncio.run(evaluate.main("baseline top1", False, None, False, out, baseline=True))
+    results = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))
+    assert results["baseline top1"]["mode"] == "baseline"
+    rows = results["rule"]["rows"]
+    originals = [r for r in rows if not r.get("variant_of")]
+    assert len(originals) == len(evaluate.load_questions())
+    assert any(r.get("mr") == "MR3" for r in rows) and any(r.get("mr") in ("MR1", "MR2") for r in rows)
+    # The headline numbers count the original wording only, so a reworded run is comparable with an old one.
+    assert rule["answered"].endswith(f"/{sum(q['answerable'] for q in evaluate.load_questions())}）")
+    assert rule["reworded"] != "-" and base["reworded"] == "-"
+    # Retrieval alone replies whenever it finds any page, so it leaves fewer unanswerable questions alone.
+    abstained = lambda run: sum(r["reply"] is None for r in results[run]["rows"]
+                                if not r["answerable"] and not r.get("variant_of"))
+    assert abstained("baseline top1") <= abstained("rule")
+    text = out.read_text(encoding="utf-8")
+    assert "| baseline top1 | " in text and "换说法仍带对链接" in text
+
+
+def test_wilson_interval_shows_how_little_seven_questions_say():
+    lo, hi = evaluate.wilson(6, 7)
+    assert 0.45 < lo < 0.55 and 0.95 < hi <= 1.0
+    assert evaluate._pct_ci(1, 7).startswith("14%（1/7，")
+    assert evaluate._pct_ci(0, 0) == "-"
+    old = [{"id": "q1", "answerable": True, "reply": "x", "link_in_reply": True, "retrieval_hit": True,
+            "rag": "-", "seconds": 0.1}]
+    assert evaluate.consistency(old) == "-"        # runs stored before --variants have no rewordings

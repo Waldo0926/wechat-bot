@@ -66,15 +66,49 @@ _HARD_POLICY = re.compile(
     r"录取|offer|雅思|ielts|mufy|预科|出勤|考勤|政策|规定|moodle|wes|allocate|okta",
     re.I,
 )
+# How students actually type the same topics. Found by metamorphic testing (tests/test_metamorphic.py):
+# "我的sp快expire了", "卷子没过咋整", "fail 了一门会怎样" and "sick 没去 quiz 咋办" all passed as low risk
+# before, so with WXBOT_AI_LIFE=1 they could get a free AI answer about a visa or a failed unit.
+_COLLOQUIAL_POLICY = re.compile(
+    # visa and immigration
+    r"(?<![a-z])(?:sp|student\s*pass|i-?kad|immigration|work\s*permit|pass)(?![a-z]).{0,8}?"
+    r"(?:过期|到期|快到|续|丢|补办|expire|expir|renew)|"
+    r"(?<![a-z])(?:sp|student\s*pass|i-?kad|immigration|work\s*permit)(?![a-z])|"
+    r"移民局|学生准证|工签|打工|兼职|part[\s-]?time\s*(?:job|work)|"
+    # failing, resits, results
+    r"没过|不及格|考砸|考挂|挂了|重考|补交|迟交|扣分|分数|出成绩|(?<![a-z])results?(?![a-z])|(?<![a-z])(?:fail|failed|failing|resit|supp|nn)(?![a-z])|"
+    r"late\s*(?:submission|penalty)|"
+    # being sick around assessed work is a special consideration case
+    r"病假|(?<![a-z])mc(?![a-z])|medical\s*cert|"
+    r"(?:生病|病了|发烧|(?<![a-z])(?:sick|ill)(?![a-z])).{0,12}?(?:课|考|quiz|test|作业|assignment|exam|缺|没去|请假)",
+    re.I,
+)
 
 
 def is_high_risk(question: str) -> bool:
     """True for Monash policy/academic/visa/fee questions that must never get an unverified AI guess."""
-    if triage.has_code(question) or _HARD_POLICY.search(question):
+    if triage.has_code(question) or _HARD_POLICY.search(question) or _COLLOQUIAL_POLICY.search(question):
         return True
     if _LIFE_ONLY.search(question):
         return False
     return bool(_HIGH_RISK.search(question))
+
+
+def ai_life_allowed(question: str, context: str = "") -> bool:
+    """Whether a free AI answer may be given. An allow list, not only a block list: a missed word in the
+    block list used to mean an AI answer about a visa. Now the question must read as everyday life, or be
+    about nothing the bot covers at all. Anything that mentions study or the university but is not clearly
+    life goes to the owner instead, which costs one forward and never a wrong procedure.
+
+    context is what the same person sent just before (one question split over several messages): the
+    risk is judged on all of it, so "我的签证" then "快到期了附近哪里能办" is not treated as a life question.
+    """
+    text = f"{context}\n{question}" if context else question
+    if is_high_risk(text):
+        return False
+    if _LIFE_ONLY.search(question):
+        return True
+    return not triage.on_topic(question, weak=True)
 
 
 @dataclass
@@ -257,9 +291,9 @@ _LIFE_SYS = (
 
 
 async def life_fallback(http: aiohttp.ClientSession | None, question: str,
-                        timeout: float = 6.0) -> WebAnswer | None:
+                        timeout: float = 6.0, context: str = "") -> WebAnswer | None:
     """Layer 3: low-risk life/general AI answer with explicit disclaimer (never runs for high-risk topics)."""
-    if not http or not config.AI_LIFE or not config.LLM_KEY or is_high_risk(question):
+    if not http or not config.AI_LIFE or not config.LLM_KEY or not ai_life_allowed(question, context):
         return None
     try:
         res = await llm.chat(

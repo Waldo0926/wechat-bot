@@ -12,6 +12,19 @@ stored run, so models tried on different days end up in one table. What is measu
 - time per question P50 / P95, and the share over 4 s (a 公众号 reply over 4 s arrives with the next message).
 
 Optional human labels in eval/labels.jsonl ({"id", "run", "correct"}) give the judge's agreement with them.
+
+Two additions that make the numbers easier to trust (after Tian et al., "Revisiting the Evaluation of Deep
+Learning-Based Compiler Testing", IJCAI 2023, where a plain baseline beat the methods it was meant to lose to):
+
+- `--baseline`: no rules and no model, only the link of the top retrieved chunk. What the bot does on top of
+  plain retrieval is the gap between this row and the others. It replies whenever retrieval finds any page,
+  so it rarely leaves an unanswerable question alone.
+- `--variants`: every answerable question is also asked reworded (wxbot/metamorphic.py: synonyms, English
+  words, an unrelated remark in front). The column is the share of rewordings that still get the expected
+  link, counted only for questions whose original wording got it.
+
+The rates over a few questions (7 with no answer, about 43 judged) carry a 95% Wilson interval, so that
+"14% against 86%" is read as 1 of 7 against 6 of 7.
 """
 from __future__ import annotations
 
@@ -28,7 +41,7 @@ import asyncio
 
 import aiohttp
 
-from . import config, embed, hub, llm
+from . import config, embed, hub, llm, metamorphic
 from .brain import MP_BUDGET_S, Brain
 from .kb import KB
 from .rag import Rag
@@ -61,6 +74,8 @@ class Row:
     link_in_reply: bool
     rag: str                    # ok | cut | uncited | unsure | unsupported | fragment | timeout | error | no chunks | cached | skipped | - (not asked)
     correct: int | None = None  # the judge's 0/1, None when not judged
+    variant_of: str | None = None   # with --variants: the id of the question this one rewords
+    mr: str | None = None           # and the relation used (metamorphic.py)
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -100,23 +115,39 @@ async def judge(http: aiohttp.ClientSession, q: dict, reply: str) -> int | None:
     return int(m.group(0)) if m else None
 
 
+def _asks(questions: list[dict], variants: bool) -> list[tuple[dict, str, str | None, str]]:
+    """(question, id, relation, text): every question, then with variants its rewordings."""
+    out = []
+    for q in questions:
+        out.append((q, q["id"], None, q["question"]))
+        if variants and q["answerable"]:
+            for k, (mr, text) in enumerate(metamorphic.variants(q["question"]), 1):
+                out.append((q, f"{q['id']}~{k}", mr, text))
+    return out
+
+
 async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use_rag: bool,
-              model: str | None = None, with_judge: bool = False, gap: float = 0.0) -> list[Row]:
+              model: str | None = None, with_judge: bool = False, gap: float = 0.0,
+              variants: bool = False, baseline: bool = False) -> list[Row]:
     retriever = Retriever(kb, embed.load())
-    rag = Rag(kb, http, retriever, model, cache=False) if use_rag else None
+    rag = Rag(kb, http, retriever, model, cache=False) if use_rag and not baseline else None
     brain = Brain(kb, http, set(), rag)
     rows = []
-    for q in questions:
-        hits = retriever.search(q["question"])
+    for q, qid, mr, text in _asks(questions, variants):
+        hits = retriever.search(text)
         start = time.monotonic()
-        # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
-        reply, route, detail = await brain.answer(q["question"], MP_BUDGET_S)
+        if baseline:
+            top = next((h.url for h in hits if h.url), None)
+            reply, route, detail = top, "retrieval" if top else "miss", "top1"
+        else:
+            # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
+            reply, route, detail = await brain.answer(text, MP_BUDGET_S)
         seconds = time.monotonic() - start
         want = _keys(q["expected_urls"])
-        row = Row(q["id"], q["question"], q["answerable"], route, detail, reply, round(seconds, 2),
+        row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
                   bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
-                  rag_status(route, detail))
-        if with_judge and q["answerable"]:
+                  rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr)
+        if with_judge and q["answerable"] and not mr:
             row.correct = await judge(http, q, reply) if reply else 0
         rows.append(row)
         if gap and row.rag not in ("-", "skipped", "cached", "no chunks"):
@@ -130,6 +161,23 @@ def _pct(n: int, d: int) -> str:
     return f"{100 * n / d:.0f}%（{n}/{d}）" if d else "-"
 
 
+def wilson(n: int, d: int, z: float = 1.96) -> tuple[float, float]:
+    """95% Wilson score interval for n successes out of d, as fractions."""
+    if not d:
+        return 0.0, 0.0
+    p = n / d
+    centre = (p + z * z / (2 * d)) / (1 + z * z / d)
+    half = z * ((p * (1 - p) / d + z * z / (4 * d * d)) ** 0.5) / (1 + z * z / d)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def _pct_ci(n: int, d: int) -> str:
+    if not d:
+        return "-"
+    lo, hi = wilson(n, d)
+    return f"{100 * n / d:.0f}%（{n}/{d}，区间 {100 * lo:.0f}% 至 {100 * hi:.0f}%）"
+
+
 def _p(values: list[float], q: float) -> float:
     if not values:
         return 0.0
@@ -137,7 +185,15 @@ def _p(values: list[float], q: float) -> float:
     return values[min(len(values) - 1, int(round(q * (len(values) - 1))))]
 
 
+def consistency(rows: list[dict]) -> str:
+    """Of the rewordings of questions whose own wording got the expected link, the share that still do."""
+    ok = {r["id"] for r in rows if not r.get("variant_of") and r["link_in_reply"]}
+    kept = [r for r in rows if r.get("variant_of") in ok]
+    return _pct(sum(r["link_in_reply"] for r in kept), len(kept)) if kept else "-"
+
+
 def summary(rows: list[dict]) -> dict[str, Any]:
+    all_rows, rows = rows, [r for r in rows if not r.get("variant_of")]
     ans = [r for r in rows if r["answerable"]]
     unans = [r for r in rows if not r["answerable"]]
     judged = [r for r in ans if r.get("correct") is not None]
@@ -147,8 +203,9 @@ def summary(rows: list[dict]) -> dict[str, Any]:
         "retrieval": _pct(sum(r["retrieval_hit"] for r in ans), len(ans)),
         "link": _pct(sum(r["link_in_reply"] for r in ans), len(ans)),
         "answered": _pct(sum(r["reply"] is not None for r in ans), len(ans)),
-        "correct": _pct(sum(r["correct"] for r in judged), len(judged)) if judged else "未评",
-        "abstain": _pct(sum(r["reply"] is None for r in unans), len(unans)),
+        "correct": _pct_ci(sum(r["correct"] for r in judged), len(judged)) if judged else "未评",
+        "abstain": _pct_ci(sum(r["reply"] is None for r in unans), len(unans)),
+        "reworded": consistency(all_rows),
         "uncited": _pct(sum(r["rag"] == "uncited" for r in asked), len(asked)) if asked else "-",
         "unsure": _pct(sum(r["rag"] == "unsure" for r in asked), len(asked)) if asked else "-",
         "cut": _pct(sum(r["rag"] == "cut" for r in asked), len(asked)) if asked else "-",
@@ -184,12 +241,12 @@ def report(results: dict[str, dict], n_questions: int) -> str:
         f"{n_questions} questions: answerable ones have the links that answer them and 1–2 expected points; "
         "a few have no answer in any source, where the right outcome is no reply (the question goes to the owner).",
         "",
-        "| 配置 run | 检索命中@5 | 回答带正确链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 有摘句被删 | 摘句都不能用 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 配置 run | 检索命中@5 | 回答带正确链接 | 换说法仍带对链接 | 答了 | 回答正确（裁判） | 不该答的没答 | 无引用被丢弃 | 说不确定 | 有摘句被删 | 摘句都不能用 | 超时/出错 | P50 | P95 | 超过 4 秒 |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for name, res in results.items():
         s = summary(res["rows"])
-        lines.append(f"| {name} | {s['retrieval']} | {s['link']} | {s['answered']} | {s['correct']} | {s['abstain']} | "
+        lines.append(f"| {name} | {s['retrieval']} | {s['link']} | {s['reworded']} | {s['answered']} | {s['correct']} | {s['abstain']} | "
                      f"{s['uncited']} | {s['unsure']} | {s['cut']} | {s['unsupported']} | {s['timeout']} | {s['p50']} | {s['p95']} | {s['over4']} |")
     lines += ["", "Runs / 每次运行：", ""]
     for name, res in results.items():
@@ -201,7 +258,9 @@ def report(results: dict[str, dict], n_questions: int) -> str:
     lines += [
         "",
         "How to read it / 怎么看：检索命中@5 是前 5 个片段里有没有期望的链接；回答正确由固定的裁判模型对照参考要点打 0/1；"
-        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；“无引用被丢弃”“说不确定”“有摘句被删”“摘句都不能用”“超时/出错”是 RAG 调用模型的结果占比（模型只能摘原句，程序逐字对照它标的资料，对不上的、或者离开上下文会看错的句子不发）；"
+        "“不该答的没答”只看没有答案的题，没回答（转给作者）才算对；括号里第二个范围是 95% 置信区间，题少的时候区间很宽，两次运行的区间重叠就不能说谁更好；"
+        "“换说法仍带对链接”是用 `--variants` 把题目换个说法（同义词、英文词、前面加一句无关的话）再问，原题带对链接的那些题里，换了说法还带对的比例；"
+        "`--baseline` 那一行不用规则也不用模型，只回检索第一名的链接，用来看规则和模型在纯检索之上多做了什么；“无引用被丢弃”“说不确定”“有摘句被删”“摘句都不能用”“超时/出错”是 RAG 调用模型的结果占比（模型只能摘原句，程序逐字对照它标的资料，对不上的、或者离开上下文会看错的句子不发）；"
         "时间是每题从收到到出答案，按公众号的 4 秒预算算，超过 4 秒的回复会在下一条消息时送到。",
         "",
     ]
@@ -209,16 +268,20 @@ def report(results: dict[str, dict], n_questions: int) -> str:
 
 
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
-               questions_path: Path = QUESTIONS, gap: float = 0.0) -> dict[str, Any]:
+               questions_path: Path = QUESTIONS, gap: float = 0.0, *, variants: bool = False,
+               baseline: bool = False) -> dict[str, Any]:
     kb = KB(config.DB_FILE)
     questions = load_questions(questions_path)
     store = config.DATA / "eval" / "results.json"
     results = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
-        rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge, gap=gap)
+        rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge, gap=gap,
+                         variants=variants, baseline=baseline)
+    use_rag = use_rag and not baseline
     results[name] = {
-        "mode": "rag" if use_rag else "rule", "model": (model or config.LLM_MODEL) if use_rag else None,
+        "mode": "baseline" if baseline else "rag" if use_rag else "rule",
+        "model": (model or config.LLM_MODEL) if use_rag else None,
         "embedder": config.EMBED_MODEL if embed.load() else None, "judge": JUDGE_MODEL if with_judge else None,
         "at": time.strftime("%Y-%m-%d %H:%M"),
         "chunks": kb.db.execute("SELECT COUNT(*) FROM chunk").fetchone()[0],
