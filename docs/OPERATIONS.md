@@ -364,7 +364,8 @@ left out, and the log has them with the reason). If it times out often or answer
 (`--mode rag`, any `--model`; the cache is off so every question calls the model; `--gap 15` waits after each call,
 so that a free tier's tokens-per-minute limit does not turn the run into 429 errors), with the same 4 s budget as the
 公众号. `--judge` marks each answer 0/1 against its expected points with a fixed judge (`WXBOT_JUDGE_MODEL`, default
-glm-4-flash, and `WXBOT_JUDGE_BASE` / `WXBOT_JUDGE_KEY`, defaulting to the `WXBOT_LLM_*` ones), so runs with different
+glm-4-flash, and `WXBOT_JUDGE_BASE` / `WXBOT_JUDGE_KEY`, defaulting to the `WXBOT_LLM_*` ones; for a reasoning model
+such as Groq's `openai/gpt-oss-120b` also set `WXBOT_JUDGE_MAX_TOKENS=200` and `WXBOT_JUDGE_EXTRA={"reasoning_effort": "low"}`), so runs with different
 models are comparable. Every run is kept in `data/eval/results.json` under its `--name`, and the report with all runs is
 written to `data/eval/EVAL.md` (the `wxbot` user cannot write `docs/`). Run it through `systemd-run` as above, e.g.
 `... -m wxbot eval --mode rag --judge`, then copy the report into the repository from the laptop:

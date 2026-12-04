@@ -54,6 +54,10 @@ OVER_S = 4.0
 JUDGE_BASE = os.environ.get("WXBOT_JUDGE_BASE", "") or config.LLM_BASE
 JUDGE_KEY = os.environ.get("WXBOT_JUDGE_KEY", "") or config.LLM_KEY
 JUDGE_MODEL = os.environ.get("WXBOT_JUDGE_MODEL", "glm-4-flash")
+# A reasoning model (Groq's openai/gpt-oss-*) spends its output tokens thinking before it says 1 or 0, so it
+# needs more than the 5 tokens glm-4-flash does, and maybe {"reasoning_effort": "low"} in WXBOT_JUDGE_EXTRA.
+JUDGE_MAX_TOKENS = int(os.environ.get("WXBOT_JUDGE_MAX_TOKENS", "5"))
+JUDGE_EXTRA = json.loads(os.environ.get("WXBOT_JUDGE_EXTRA", "") or "{}")
 JUDGE_SYSTEM = (
     "你是评分员，判断一个问答机器人的回答对不对。给你问题、参考要点和机器人的回答。"
     "回答说出了参考要点的意思，并且没有和要点矛盾的错误内容，就算正确；只给链接、没说出要点，算不正确。"
@@ -108,7 +112,8 @@ async def judge(http: aiohttp.ClientSession, q: dict, reply: str) -> int | None:
         got = await llm.chat(http, [{"role": "system", "content": JUDGE_SYSTEM},
                                     {"role": "user", "content": f"问题：{q['question']}\n参考要点：\n{points}\n\n"
                                                                 f"机器人的回答：\n{reply[:1500]}"}],
-                             timeout=30, model=JUDGE_MODEL, max_tokens=5, base=JUDGE_BASE, key=JUDGE_KEY, extra={})
+                             timeout=30, model=JUDGE_MODEL, max_tokens=JUDGE_MAX_TOKENS, base=JUDGE_BASE,
+                             key=JUDGE_KEY, extra=JUDGE_EXTRA)
     except (llm.LLMError, TimeoutError):
         return None
     m = re.search(r"[01]", got.text)
@@ -141,7 +146,9 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
             reply, route, detail = top, "retrieval" if top else "miss", "top1"
         else:
             # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
-            reply, route, detail = await brain.answer(text, MP_BUDGET_S)
+            # allow_auto=False: eval runs on the live knowledge base, and an answer found on the web or by the
+            # AI life layer must not be saved into it as a new Q&A because a test question asked it.
+            reply, route, detail = await brain.answer(text, MP_BUDGET_S, allow_auto=False)
         seconds = time.monotonic() - start
         want = _keys(q["expected_urls"])
         row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),

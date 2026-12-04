@@ -150,3 +150,16 @@ def test_wilson_interval_shows_how_little_seven_questions_say():
     old = [{"id": "q1", "answerable": True, "reply": "x", "link_in_reply": True, "retrieval_hit": True,
             "rag": "-", "seconds": 0.1}]
     assert evaluate.consistency(old) == "-"        # runs stored before --variants have no rewordings
+
+
+def test_eval_never_saves_into_the_knowledge_base(kb, tmp_path, monkeypatch):
+    from wxbot import websearch
+    saved = []
+    monkeypatch.setattr(websearch, "record_auto_learn", lambda *a, **kw: saved.append(a))
+
+    async def fake_answer(self, question, budget_s=None, *, allow_auto=True, context=""):
+        assert allow_auto is False
+        return None, "miss", ""
+    monkeypatch.setattr(evaluate.Brain, "answer", fake_answer)
+    asyncio.run(evaluate.main("rule", False, None, False, tmp_path / "EVAL.md"))
+    assert saved == []
