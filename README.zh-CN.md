@@ -196,12 +196,13 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_LLM_EXTRA` | 无 | 请求里额外加的 JSON，比如 Groq 的 gpt-oss 用 `'{"reasoning_effort": "low"}'`（要加单引号） |
 | `WXBOT_LLM_TIMEOUT` | `8` | 规则答不上的问题最多等模型几秒 |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
+| `WXBOT_RAG_RETRY` | `1` | 模型摘的句子一句都发不出去时，把原因告诉它，在后台再问一次；新回答通过同样的检查才写进缓存，下一个人问时直接用 |
 | `WXBOT_ADMIN_NLP` | `1` | 仅对管理员开启自然语言问指令与口语增删改补解析（`0` 关闭大模型解析） |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | 默认复用 `WXBOT_LLM_*` | 可选：单独为管理员助手指定另一个 OpenAI 兼容模型（如智谱 GLM-Flash 或千问） |
 | `WXBOT_TAVILY_KEY` | 无 | Tavily API 密钥：本地知识库与 RAG 未命中时，自动开启大模型改写检索词 + `monash.edu.my` / `monash.edu` 官网补充检索（仍走逐字原文摘录核对） |
 | `WXBOT_QUERY_REWRITE` | `0` | 设为 `1` 时，即使没配 Tavily 也会在本地 RAG 未命中时用大模型改写检索词重查一次本地知识库 |
 | `WXBOT_AI_LIFE` | `0` | 设为 `1` 时，低风险日常/生活问题走 AI 兜底回答（带免责声明、默认不转人工）。只有明显是日常生活、或者跟机器人负责的内容都无关的问题才会走 AI；沾到学业、签证、学费的都转给作者，而且会连同这个人 90 秒内发的前几条一起判断。`tests/test_metamorphic.py` 用换了说法的问题检查这一点 |
-| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | 自动将通过校验的第二/三层回答补充进知识库并增量更新 RAG，针对已有问答的合并/优化仅生成建议，每晚 22:00 汇总给作者审阅 |
+| `WXBOT_AUTO_KB` / `WXBOT_AUTO_DIGEST_HOUR` | `1` / `22` | 自动将通过校验的第二/三层回答补充进知识库并增量更新 RAG，针对已有问答的合并/优化仅生成建议，每晚 22:00 汇总给作者审阅。汇总时会先自动驳回会抢走别的问答问题的新问法，并列出金额、时长或年份跟官网同一处说法不一样的问答（每晚轮流查约 30 条） |
 
 见 [.env.example](.env.example)。密钥（Token、`data/account.json`）绝不进 git。
 

@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 
-from . import admin_nlp, chunks, config, hub, mamo, teach, triage, websearch
+from . import admin_nlp, chunks, config, crosscheck, hub, mamo, teach, triage, websearch
 from .kb import KB, Match, clear_lead, denies, person_key, squeeze
+from .retrieve import Retriever
 
 if TYPE_CHECKING:
     from .rag import Rag
@@ -273,6 +274,13 @@ def asks_to_join(text: str) -> bool:
 def _can_push(user_id: str) -> bool:
     """A personal 订阅号 can only answer inside the 5s window of a user's own message."""
     return not user_id.startswith("mp:")
+
+
+def _conflict_note(taken: list[tuple[str, int]], show: int = 3) -> str:
+    """What a new phrasing would take from other pairs, for the owner."""
+    lines = "；".join(f"「{q[:24]}」本来答 #{was}" if was > 0 else f"「{q[:24]}」" for q, was in taken[:show])
+    more = f" 等 {len(taken)} 个问题" if len(taken) > show else ""
+    return f"加上这个问法后，{lines}{more}会改成匹配到这一条"
 
 
 class Brain:
@@ -1225,8 +1233,10 @@ class Brain:
     def auto_digest(self, since: float) -> str | None:
         """Nightly summary of Q&As auto-added since `since` and open optimisation proposals."""
         added = self.kb.auto_qa_since(since)
+        dropped = self._drop_conflicting_phrases()
+        stale = self._stale_answers()
         props = self.kb.open_proposals(20)
-        if not added and not props:
+        if not added and not props and not dropped and not stale:
             return None
         lines = ["🌙 今日知识库动态（22:00 汇总）"]
         if added:
@@ -1241,13 +1251,45 @@ class Brain:
         if props:
             lines.append(f"\n【待你确认的优化建议（{len(props)} 条）】")
             lines.extend(self._fmt_proposal(p) for p in props)
+        if dropped:
+            lines.append(f"\n【已自动驳回（{len(dropped)} 条）】")
+            lines.extend(dropped)
+        if stale:
+            lines.append(f"\n【可能过期的问答（{len(stale)} 条，和官网说的不一样）】")
+            for f in stale:
+                link = f"\n  🔗 {f.url}" if f.url else ""
+                lines.append(f"· #{f.qa_id}「{f.ours[:50]}」\n  官网：「{f.theirs[:60]}」{link}")
         hints = []
         if added:
             hints.append("自动补充有不妥可直接说「把 #编号 删掉」或「把 #编号 改成 …」")
+        if stale:
+            hints.append("问答过期了就发「改 编号 新答案」，没过期不用管，同一处不会再提")
         if props:
             hints.append("优化建议回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」跳过")
         lines.append("\n" + "；".join(hints) + "。")
         return "\n".join(lines)
+
+    def _stale_answers(self) -> list[crosscheck.Finding]:
+        """Tonight's share of taught answers compared with the official pages (crosscheck.py)."""
+        if self.rag is not None:
+            retriever = self.rag.retriever
+        elif chunks.built(self.kb):
+            retriever = Retriever(self.kb, None)
+        else:
+            return []
+        return crosscheck.nightly(self.kb, retriever)
+
+    def _drop_conflicting_phrases(self) -> list[str]:
+        """Close the suggested phrasings that would take questions other pairs answer now, with why."""
+        out = []
+        for p in self.kb.open_proposals(50):
+            if p["kind"] != "add_phrase" or not p["phrase"] or not self.kb.get_qa(p["qa_id"]):
+                continue
+            taken = self.kb.phrase_conflicts(p["qa_id"], p["phrase"], self.kb.answered_by_others(p["qa_id"]))
+            if taken:
+                self.kb.close_proposal(p["id"], "rejected")
+                out.append(f"P{p['id']} 给 #{p['qa_id']} 加「{p['phrase'][:20]}」：{_conflict_note(taken, show=2)}")
+        return out
 
     @staticmethod
     def _fmt_proposal(p) -> str:
@@ -1273,6 +1315,11 @@ class Brain:
             kb.close_proposal(p["id"], "rejected")
             return f"P{p['id']} 目标问答 #{qa_id} 已不存在，已跳过"
         if kind == "add_phrase":
+            # Checked again: pairs taught since the proposal was made may now be the ones it takes from.
+            taken = kb.phrase_conflicts(qa_id, p["phrase"], kb.answered_by_others(qa_id)) if p["phrase"] else []
+            if taken:
+                kb.close_proposal(p["id"], "rejected")
+                return f"P{p['id']} 没有采纳：{_conflict_note(taken)}"
             if p["phrase"] and p["phrase"] not in kb.phrases(qa_id):
                 kb.add_phrase(qa_id, p["phrase"])
                 self._sync_qa(qa_id)
@@ -1384,10 +1431,15 @@ class Brain:
             if cmd == "也问":
                 if not body:
                     return "格式：也问 编号 另一种问法"
+                taken = kb.phrase_conflicts(n, body, kb.answered_by_others(n)) if kb.get_qa(n) else []
                 ok = kb.add_phrase(n, body)
                 if ok:
                     self._sync_qa(n)
-                return f"✅ #{n} 多了一种问法：{body}" if ok else f"没有 #{n} 这组问答"
+                if not ok:
+                    return f"没有 #{n} 这组问答"
+                # His command is kept, but he hears what it changes, and how to take it back.
+                warn = f"\n⚠️ 注意：{_conflict_note(taken)}\n不想这样就发「不问 {n} {body}」。" if taken else ""
+                return f"✅ #{n} 多了一种问法：{body}{warn}"
             if cmd == "不问":
                 if not body:
                     return "格式：不问 编号 问法"

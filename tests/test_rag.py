@@ -454,3 +454,74 @@ def test_quotes_that_would_not_fit_one_wechat_reply_are_left_out_not_cut():
     assert len(text.encode()) + rag.HUB_LINE_BYTES * text.count("\nhttp") <= config.REPLY_BYTES
     assert text.count(f"「{long}」") == text.count("\nhttp") >= 1
     assert "page-1" in text and "page-4" not in text
+
+
+class TwoReplies(FakeLLM):
+    """Answers the first request with `first` and every later one with `self.reply`."""
+    def __init__(self, first):
+        super().__init__()
+        self.first = first
+
+    def app(self):
+        async def completions(request):
+            body = await request.json()
+            self.requests.append((request.headers.get("Authorization"), body))
+            content = self.first if len(self.requests) == 1 else self.reply
+            return web.json_response({"choices": [{"message": {"content": content}}],
+                                      "usage": {"prompt_tokens": 300, "completion_tokens": 40}})
+        app = web.Application()
+        app.router.add_post("/v1/chat/completions", completions)
+        return app
+
+
+async def _settle():
+    from wxbot import tasks
+    while tasks._running:
+        await asyncio.gather(*list(tasks._running), return_exceptions=True)
+
+
+def test_dropped_quotes_go_back_to_the_model_once_and_a_good_retry_is_cached(kb, monkeypatch):
+    monkeypatch.setattr(config, "RAG_RETRY", True)
+    fake = TwoReplies("[1] 签证可以在网上续签，记得早点办")     # not in the passage
+
+    async def steps(b):
+        first = await b.answer("学生签证怎么续签")
+        await _settle()
+        second = await b.answer("学生签证怎么续签")
+        return first, second
+    first, second = run(kb, fake, steps, monkeypatch)
+    # The student who asked first is not kept waiting: the question goes to the owner as before.
+    assert first[0] is None and first[1] == "miss" and "unsupported" in first[2]
+    # The retry was told what was wrong, and its quotes passed the same check.
+    retry = fake.requests[1][1]["messages"]
+    assert retry[-2] == {"role": "assistant", "content": "[1] 签证可以在网上续签，记得早点办"}
+    assert "资料里找不到这句原文" in retry[-1]["content"]
+    assert second[1] == "rag" and second[2].endswith("cached") and "retry after unsupported" in second[2]
+    assert len(fake.requests) == 2
+
+
+def test_a_retry_that_still_fails_changes_nothing(kb, monkeypatch):
+    monkeypatch.setattr(config, "RAG_RETRY", True)
+    fake = TwoReplies("签证一般可以在网上续签。")              # no quote lines at all
+    fake.reply = "[1] 续签要找中介办"
+
+    async def steps(b):
+        first = await b.answer("学生签证怎么续签")
+        await _settle()
+        return first, await b.answer("学生签证怎么续签")
+    first, second = run(kb, fake, steps, monkeypatch)
+    assert "没有按格式写" in fake.requests[1][1]["messages"][-1]["content"]
+    assert second[0] is None and second[2].endswith("cached") and "retry" not in second[2]
+    assert len(fake.requests) == 2                          # one retry, not a loop
+
+
+def test_no_retry_without_a_cache_or_when_switched_off(kb, monkeypatch):
+    assert Rag(kb, None, Retriever(kb), cache=False).retry is False
+    monkeypatch.setattr(config, "RAG_RETRY", False)
+    assert Rag(kb, None, Retriever(kb)).retry is False
+
+
+def test_rejected_gives_the_reason_for_each_quote():
+    hits = [hit(1, text="此流程需要三个工作日。"), hit(2, text="请在 Moodle 上传作业。")]
+    got = rag.rejected("[1] 此流程需要三个工作日\n[2] 请在 Moodle 上传作业\n[2] 老师会替你交", hits)
+    assert got == [(1, "此流程需要三个工作日", "needs context"), (2, "老师会替你交", "not found")]

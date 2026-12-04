@@ -3,6 +3,32 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-05
+
+### Added / 新增
+- **A second try for the RAG answer.** When none of the model's quotes could be sent, the reasons ("资料里找不到这句原文",
+  "这是某个条件下面的列表项") go back to it once, in the background, as LPO (ASPLOS 2026) feeds the verifier's answer
+  back to the model. A reply that passes the same checks is cached for the next person who asks; the student who
+  asked first is not kept waiting. `WXBOT_RAG_RETRY=0` turns it off. /
+  **RAG 回答多一次机会。** 模型摘的句子一句都发不出去时，把原因（"资料里找不到这句原文"、"这是某个条件下面的列表项"）
+  在后台发回给模型再问一次，思路跟 LPO（ASPLOS 2026）把验证器的结果反馈给模型一样。新回答通过同样的检查才写进缓存，
+  下一个人问时直接用；先问的同学不用多等。`WXBOT_RAG_RETRY=0` 可以关掉。
+- **Suggested phrasings are checked against the other pairs.** `KB.phrase_conflicts` adds the phrasing inside a
+  savepoint, runs the real matching on every phrasing of the other pairs and on the questions they answered in the
+  last 30 days, and rolls back. At 22:00 a suggestion that would take any of them is dropped and listed with why;
+  `采纳` checks again; `也问` still adds what the owner sent but says which questions now go to that pair. The idea
+  of a model suggesting and a check deciding is from LPR (ISSTA 2024). /
+  **新问法会先对照其他问答检查。** `KB.phrase_conflicts` 在 savepoint 里临时加上这个问法，用真实的匹配把其他问答的所有问法、
+  以及它们最近 30 天答过的学生问题都跑一遍，再回滚。22:00 汇总时会抢走别人问题的建议直接驳回并写明原因；`采纳` 时再查一次；
+  `也问` 照样加上作者发的问法，但会告诉作者哪些问题会改成匹配到这一条。模型提议、规则把关的思路来自 LPR（ISSTA 2024）。
+- **Taught answers that may be out of date.** `wxbot/crosscheck.py` compares the amounts of money, shares, lengths
+  of time and years in a taught answer with the closest sentence on an official page (the Hub's guides and FAQ),
+  about 30 answers a night in turn, and lists the ones that differ in the 22:00 digest, each once. Nothing is
+  changed by it. The idea of comparing two sources that should agree is from differential testing (DLLens, TOSEM 2025). /
+  **可能过期的问答。** `wxbot/crosscheck.py` 把教过的问答里的金额、百分比、时长和年份，跟官网（Hub 的指南和 FAQ）上最接近的一句比较，
+  每晚轮流查约 30 条，不一样的列在 22:00 汇总里，每处只提一次，不会自动改任何东西。拿两个本该一致的来源互相比对，
+  是差分测试的思路（DLLens，TOSEM 2025）。
+
 ## 2026-12-04
 
 ### Fixed / 修复

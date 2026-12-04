@@ -382,5 +382,8 @@ no answer, the judged ones) show a 95% interval; two runs whose intervals overla
 
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
+When none of a reply's quotes could be sent, the reasons go back to the model once, in the background
+(`WXBOT_RAG_RETRY=1`); the log says `rag: retry for … found quotes` or `still has nothing to send`, and a cached
+answer from a retry has `retry after …` in its detail.
 
 Alert delivery accounting: normal cooldown starts after success. A failed delivery remains eligible for retry on the next matching event after 60 seconds; no new timer is installed. Raw log content is kept local. If the only admins belong to MP/PC channels, use the configured MonashGuide owner fallback instead of treating an empty ClawBot recipient list as success. This change is tested locally and is not a production deployment.
