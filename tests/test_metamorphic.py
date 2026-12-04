@@ -126,3 +126,18 @@ def test_split_question_in_the_bot_is_forwarded_not_answered_by_ai(tmp_path, mon
     out = asyncio.run(b.handle("mp:student_y", "附近哪里能办"))[0].text
     assert websearch.AI_LIFE_NOTE in out
     assert len(calls) == 1
+
+
+# Small talk with the owner that got an AI answer (and was then saved as a question and answer) in November.
+REMARKS = (
+    "很多人并不是都能尊重和珍惜 无偿的帮助",
+    "实际工作上很多都是如此的，面对同事和客户一些问题，让人无语，但还是要保持好心态和礼貌回应对方",
+    "所以我很欣赏你做这样的student support工作，很不容易的",
+    "hhh 感觉你比我要早熟好多好多",
+)
+
+
+@pytest.mark.parametrize("text", REMARKS)
+def test_a_remark_is_not_a_question_for_the_ai(text):
+    assert not websearch.ai_life_allowed(text)
+

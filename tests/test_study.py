@@ -60,7 +60,8 @@ def test_missed_questions_are_grouped_without_user_ids_and_guessed_at(tmp_path):
     assert rows["FIT2004 的 hurdle 是多少"]["自动归类"] == "课程或学位代码"
     assert rows["哈哈哈"]["自动归类"] == "不是问题"
     assert rows["推荐一部电影"]["自动归类"] == "超出范围"
-    assert rows["我的sp快expire了怎么办"]["自动归类"] == "中英混写"
+    # A visa question first; that it mixes Chinese and English is only checked when nothing else fits.
+    assert rows["我的sp快expire了怎么办"]["自动归类"] == "政策类，知识库没有"
 
 
 def test_the_summary_prefers_the_human_column(tmp_path):
@@ -87,3 +88,25 @@ def test_eval_diff_lists_where_two_runs_behave_differently():
     assert "| b 答了，a 转人工 | 1 |" in text
     assert "50%（1/2）" in text                                          # q1 shares one of two quotes
     assert "### q2" in text and "### q3" in text and "### q1" not in text
+
+
+def test_the_first_guess_at_why_reads_the_question_the_way_a_person_would():
+    # Each of these got a wrong guess in the first export of real misses (2026-12).
+    cases = {
+        "好嘟感谢学长": "道谢、打招呼或结束语",
+        "所以到底计吗？": "太短或只说了一半",
+        "但是我是排在两个sem了": "接着上一句说的，单看看不懂",
+        "我这个sem学的1001 明年学2001的话可以吗": "选课和单元规则",      # 2001 is a unit, not a year
+        "图书馆在几号Building": "问地点或地图",                        # 几号 is a building here, not a date
+        "市场部在哪层": "问地点或地图",
+        "怎么登陆Panopto": "账号或系统操作",
+        "请问寒假从2月几号到几号呀": "问日期或年份",
+        "马莫学校地图": "问地点或地图",                                # not policy because it says 学校
+        "签证费意外缴纳 需要退款怎么办": "政策类，知识库没有",
+        "很多人并不是都能尊重和珍惜 无偿的帮助": "闲聊，不是问题",
+        "谁是世界上最美的女人": "超出范围",
+    }
+    for q, want in cases.items():
+        assert study.cause(q, "miss", "") == want, q
+    assert study.cause("怎么开学生证明", "miss", "") != "问日期或年份"   # 开学 is inside 开学生证明
+

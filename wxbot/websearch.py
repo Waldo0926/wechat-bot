@@ -102,13 +102,22 @@ def ai_life_allowed(question: str, context: str = "") -> bool:
 
     context is what the same person sent just before (one question split over several messages): the
     risk is judged on all of it, so "我的签证" then "快到期了附近哪里能办" is not treated as a life question.
+
+    A remark is not a question either. All ten AI answers of the last weeks of November went to small talk
+    with the owner ("很多人并不是都能尊重和珍惜无偿的帮助", "没关系 早点休息"), and each was then saved into the
+    knowledge base as a question and answer. A remark now has to ask something, or be about everyday life.
     """
     text = f"{context}\n{question}" if context else question
     if is_high_risk(text):
         return False
     if _LIFE_ONLY.search(question):
         return True
-    return not triage.on_topic(question, weak=True)
+    return triage.asks(question) and not triage.on_topic(question, weak=True)
+
+
+def is_policy(question: str) -> bool:
+    """Narrower than is_high_risk: names a rule, a fee, a visa or a unit, not only the school ("学校地图")."""
+    return bool(triage.has_code(question) or _HARD_POLICY.search(question) or _COLLOQUIAL_POLICY.search(question))
 
 
 @dataclass

@@ -48,22 +48,26 @@ _GREETING_RUN = re.compile(r"^(?:" + "|".join(sorted(map(re.escape, GREETINGS | 
 
 # "好的谢谢学长", "看到了", "拜拜", "没事了我去问问": the end of a conversation, not a question for the owner
 # (owner, 2026-10-24: forwarding these is annoying). A thank-you gets "不客气", a goodbye "拜拜", the rest a short line.
+# The misses export (wxbot/study.py, 2026-12) showed many more ways of saying it that still went to the owner:
+# "好嘟感谢学长", "OK谢谢，不好意思", "非常感谢你的耐心回答", "感谢，我的问题已经解决了", "神医[强]", "[Worship]".
 _THANKS = ("谢谢", "谢啦", "谢了", "多谢", "感谢", "感激不尽", "感激", "感恩", "辛苦了", "辛苦", "蟹蟹", "thanks", "thank you", "thankyou",
-           "thx", "ty", "3q", "tks")
-_BYES = ("拜拜", "再见", "晚安", "回见", "下次见", "下次再问", "改天再问", "byebye", "bye", "886", "88", "good night", "night")
+           "thx", "ty", "3q", "tks", "麻烦了", "麻烦你了", "麻烦您了", "神医", "大神")
+_BYES = ("拜拜", "再见", "晚安", "回见", "下次见", "下次再问", "改天再问", "早点休息", "早点睡", "byebye", "bye", "886", "88",
+         "good night", "night")
 _ACKS = ("好的", "好滴", "好嘞", "好哒", "好吧", "好呢", "好啊", "好", "行吧", "行", "ok", "okay", "okk", "欧克", "嗯嗯", "嗯", "收到",
          "看到了", "看到啦", "看到", "知道了", "知道啦", "知道", "明白了", "明白啦", "明白", "懂了", "了解了", "了解", "可以",
          "没问题", "没事了", "没事", "不用了", "算了", "没有了", "没了", "解决了", "搞定了", "搞定", "清楚了", "原来如此",
          "这样啊", "这样", "哈哈哈", "哈哈", "666", "牛", "厉害", "太好了", "好耶", "棒", "nice", "great", "cool", "got it",
-         "试试", "看看", "问问", "再说", "等等", "等你", "等回复", "等消息", "进去了", "真的", "一样", "不重要")
+         "试试", "看看", "问问", "再说", "等等", "等你", "等回复", "等消息", "进去了", "真的", "一样", "不重要", "好嘟", "有了",
+         "不客气", "不客氣", "没关系", "嘿嘿", "嘻嘻", "hhhh", "hhh", "hh")
 _FILLERS = ("你", "您", "学长", "学姐", "老师", "同学", "小助手", "助手", "机器人", "大佬", "哥", "姐", "宝", "啦", "了", "呀",
             "啊", "哦", "噢", "喔", "呢", "哈", "嘿", "非常", "太", "很", "超", "真的", "那", "那就", "就", "先", "们", "我",
             "我们", "去", "再", "一下", "回复", "消息", "的", "啦啦", "so much", "very much", "much", "a lot", "lot", "you",
-            "u", "all", "guys", "哇", "诶", "欸", "耶", "ww", "w")
+            "u", "all", "guys", "哇", "诶", "欸", "耶", "ww", "w", "不好意思", "确实", "都", "已经", "问题", "耐心", "回答", "解答")
 _SIGN_OFF = re.compile(r"^(?:" + "|".join(sorted({re.escape(w.replace(" ", "")) for w in _THANKS + _BYES + _ACKS + _FILLERS},
                                                   key=len, reverse=True)) + r")+$")
 _HELLO = re.compile(r"(你|您|大家|老师|学长|学姐|早上|上午|中午|下午|晚上)好")
-_WX_EMOJI = re.compile(r"\[[^\[\]]{1,4}\]")       # WeChat's own emoji arrive as "[抱拳]", "[强]"
+_WX_EMOJI = re.compile(r"\[[^\[\]]{1,4}\]|\[[A-Za-z]{2,12}\]")   # WeChat's own emoji: "[抱拳]", "[强]", "[Worship]"
 SIGN_OFF_REPLY = {"thanks": "不客气 😊 还有问题随时问我。", "bye": "拜拜 👋 有问题随时来问我。",
                   "ok": "好的 😊 还有问题随时问我。"}
 
