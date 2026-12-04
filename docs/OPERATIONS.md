@@ -380,6 +380,8 @@ asks every answerable question reworded (synonyms such as 签证 / sp / 准证, 
 front; `wxbot/metamorphic.py`) and fills the column for rewordings that still get the expected link. It costs one
 call per rewording, so use it with `--mode rule`, or with `--gap` on a free tier. Rates over few questions (the 7 with
 no answer, the judged ones) show a 95% interval; two runs whose intervals overlap are not told apart by this set.
+The web search and AI life layers are left out of an eval unless `--web` is given, so a run stays comparable with the
+older ones and does not use up the Tavily quota; with `--web` nothing they find is saved into the knowledge base.
 
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.

@@ -280,7 +280,11 @@ def report(results: dict[str, dict], n_questions: int) -> str:
 
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
                questions_path: Path = QUESTIONS, gap: float = 0.0, *, variants: bool = False,
-               baseline: bool = False) -> dict[str, Any]:
+               baseline: bool = False, web: bool = False) -> dict[str, Any]:
+    if not web:
+        # The rules and the RAG answer only, as every run before the web and AI life layers existed: a run is
+        # then comparable with the old ones, and 400 reworded questions do not use up the Tavily quota.
+        config.TAVILY_KEY, config.QUERY_REWRITE, config.AI_LIFE = "", False, False
     kb = KB(config.DB_FILE)
     questions = load_questions(questions_path)
     store = config.DATA / "eval" / "results.json"
@@ -291,7 +295,7 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
                          variants=variants, baseline=baseline)
     use_rag = use_rag and not baseline
     results[name] = {
-        "mode": "baseline" if baseline else "rag" if use_rag else "rule",
+        "mode": ("baseline" if baseline else "rag" if use_rag else "rule") + (" + web" if web else ""),
         "model": (model or config.LLM_MODEL) if use_rag else None,
         "embedder": config.EMBED_MODEL if embed.load() else None, "judge": JUDGE_MODEL if with_judge else None,
         "at": time.strftime("%Y-%m-%d %H:%M"),

@@ -182,6 +182,8 @@ def main() -> None:
     ev.add_argument("--questions", default=None, help="question file (default eval/questions.jsonl)")
     ev.add_argument("--variants", action="store_true",
                     help="also ask every answerable question reworded (wxbot/metamorphic.py)")
+    ev.add_argument("--web", action="store_true",
+                    help="also use the web search and AI life layers when they are configured (off by default)")
     ev.add_argument("--baseline", action="store_true",
                     help="no rules, no model: reply with the top retrieved link only, as a floor to compare with")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
@@ -245,7 +247,7 @@ def main() -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
         s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap,
-                                      variants=args.variants, baseline=args.baseline))
+                                      variants=args.variants, baseline=args.baseline, web=args.web))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 

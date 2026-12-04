@@ -163,3 +163,12 @@ def test_eval_never_saves_into_the_knowledge_base(kb, tmp_path, monkeypatch):
     monkeypatch.setattr(evaluate.Brain, "answer", fake_answer)
     asyncio.run(evaluate.main("rule", False, None, False, tmp_path / "EVAL.md"))
     assert saved == []
+
+
+def test_eval_leaves_the_web_layers_out_unless_asked(kb, tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "TAVILY_KEY", "tvly-x")
+    monkeypatch.setattr(config, "AI_LIFE", True)
+    asyncio.run(evaluate.main("rule", False, None, False, tmp_path / "EVAL.md"))
+    assert config.TAVILY_KEY == "" and config.AI_LIFE is False
+    results = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))
+    assert results["rule"]["mode"] == "rule"

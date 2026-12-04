@@ -15,13 +15,6 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   再导回 `eval/labels.jsonl`，报告里在一致率旁边加上 Cohen's kappa。`misses-export` / `misses-summary` 导出最近答不上的问题，
   同一个问题合并，不带用户 id，附自动猜的原因，再按“结果 × 原因”统计。`eval-diff` 逐题对比两次评测。
 
-### Fixed / 修复
-- `eval` no longer saves answers into the live knowledge base: with Tavily or the AI life answer on, a test question
-  that reached them was stored as a new Q&A. The judge's token limit and extra fields can now be set
-  (`WXBOT_JUDGE_MAX_TOKENS`, `WXBOT_JUDGE_EXTRA`) for a reasoning model. /
-  `eval` 不会再把回答存进线上知识库：开着 Tavily 或 AI 生活回答时，走到这两层的评测题会被存成新的问答。
-  裁判的 token 上限和额外参数可以设置了（`WXBOT_JUDGE_MAX_TOKENS`、`WXBOT_JUDGE_EXTRA`），方便用推理模型当裁判。
-
 - **A second try for the RAG answer.** When none of the model's quotes could be sent, the reasons ("资料里找不到这句原文",
   "这是某个条件下面的列表项") go back to it once, in the background, as LPO (ASPLOS 2026) feeds the verifier's answer
   back to the model. A reply that passes the same checks is cached for the next person who asks; the student who
@@ -44,6 +37,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   **可能过期的问答。** `wxbot/crosscheck.py` 把教过的问答里的金额、百分比、时长和年份，跟官网（Hub 的指南和 FAQ）上最接近的一句比较，
   每晚轮流查约 30 条，不一样的列在 22:00 汇总里，每处只提一次，不会自动改任何东西。拿两个本该一致的来源互相比对，
   是差分测试的思路（DLLens，TOSEM 2025）。
+
+### Fixed / 修复
+- `eval` no longer saves answers into the live knowledge base: with Tavily or the AI life answer on, a test question
+  that reached them was stored as a new Q&A. It also leaves those two layers out unless `--web` is given, so runs stay
+  comparable with the older ones and do not use up the Tavily quota. The judge's token limit and extra fields can now
+  be set (`WXBOT_JUDGE_MAX_TOKENS`, `WXBOT_JUDGE_EXTRA`) for a reasoning model. /
+  `eval` 不会再把回答存进线上知识库：开着 Tavily 或 AI 生活回答时，走到这两层的评测题会被存成新的问答。评测默认也不走这两层，
+  加 `--web` 才走，这样结果能和以前的比，也不会用光 Tavily 的额度。裁判的 token 上限和额外参数可以设置了
+  （`WXBOT_JUDGE_MAX_TOKENS`、`WXBOT_JUDGE_EXTRA`），方便用推理模型当裁判。
 
 ## 2026-12-04
 
