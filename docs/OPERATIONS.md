@@ -383,6 +383,24 @@ no answer, the judged ones) show a 95% interval; two runs whose intervals overla
 The web search and AI life layers are left out of an eval unless `--web` is given, so a run stays comparable with the
 older ones and does not use up the Tavily quota; with `--web` nothing they find is saved into the knowledge base.
 
+**A bigger question set.** 50 questions give an interval about 25 points wide, too wide to tell two models apart.
+`eval-generate` writes about 1000 more from what the bot answers from: the taught pairs that have a link, the
+articles, the Hub's FAQ and a fixed sample of 400 Hub pages (270 Malaysian, 130 global), two questions each, plus
+about 120 that should be forwarded. The model (`openai/gpt-oss-120b`) must copy each reference point word for
+word from the document; points that are not in it are dropped, and so are questions that copy the title or a
+taught phrasing, and near duplicates. The file `data/eval/questions-big.jsonl` has the 50 hand-written questions
+first, then the generated ones (`g0001`…, each with `from` saying which document). It is resumable: run it again
+and it goes on. Then pass `--questions data/eval/questions-big.jsonl` to `eval`.
+
+**Long runs on the free tier.** Each finished question is written to `data/eval/progress/<name>.jsonl` at once,
+so a stopped run of the same name goes on from there (`--fresh` starts over). A 429 is not counted as an
+answer: the question is asked again after the wait the provider names. Groq gives each model 1000 requests a day
+and 8000 tokens a minute; eval keeps 300 requests (`WXBOT_EVAL_RESERVE`) and 4000 tokens a minute
+(`WXBOT_EVAL_TOKEN_RESERVE`) of the live bot's own model free for students, and waits when it gets there, so a
+run of 1000 questions can take two or three days. Start such a run in the background with a unit name instead
+of `--pipe --wait`, e.g. `systemd-run --unit=wxbot-eval-qwen ...`, and follow it with
+`journalctl -u wxbot-eval-qwen -f`.
+
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
 When none of a reply's quotes could be sent, the reasons go back to the model once, in the background

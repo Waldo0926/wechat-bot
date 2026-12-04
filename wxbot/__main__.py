@@ -1,5 +1,5 @@
 """python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,
-index,search,eval,label-export,label-import,misses-export,misses-summary,eval-diff}"""
+index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff}"""
 from __future__ import annotations
 
 import argparse
@@ -188,6 +188,12 @@ def main() -> None:
                     help="no rules, no model: reply with the top retrieved link only, as a floor to compare with")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
                     help="report file; copy it to docs/EVAL.md in the repository")
+    ev.add_argument("--fresh", action="store_true",
+                    help="start over instead of going on from where a run of this name stopped")
+    eg = sub.add_parser("eval-generate", help="write eval questions from the knowledge base and official pages")
+    eg.add_argument("--model", default=None, help="model that writes them (default openai/gpt-oss-120b)")
+    eg.add_argument("--unanswerable", type=int, default=120, help="questions the bot should forward")
+    eg.add_argument("--out", default=str(config.DATA / "eval" / "questions-big.jsonl"))
     le = sub.add_parser("label-export", help="write an eval run as a spreadsheet to mark by hand")
     le.add_argument("run", help="the run's name in the report, e.g. \"rag qwen/qwen3.8-27b\"")
     le.add_argument("--out", default=None, help="CSV file (default data/study/labels-<run>.csv)")
@@ -239,6 +245,11 @@ def main() -> None:
         _search(args.question, args.limit)
     elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff"):
         _study(args)
+    elif args.cmd == "eval-generate":
+        from . import evalgen
+        progress = config.DATA / "eval" / "progress" / "generate.jsonl"
+        count = asyncio.run(evalgen.main(progress, Path(args.out), args.model or evalgen.MODEL, args.unanswerable))
+        print(", ".join(f"{k} {v}" for k, v in count.items()) + f"\nquestions: {args.out}")
     elif args.cmd == "eval":
         from . import evaluate
         model = args.model or (config.LLM_MODEL if args.mode == "rag" else None)
@@ -247,7 +258,8 @@ def main() -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
         s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap,
-                                      variants=args.variants, baseline=args.baseline, web=args.web))
+                                      variants=args.variants, baseline=args.baseline, web=args.web,
+                                      fresh=args.fresh))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 
