@@ -221,14 +221,18 @@ def agreement(results: dict[str, dict], labels_path: Path = LABELS) -> str | Non
     if not labels_path.exists():
         return None
     labels = [json.loads(line) for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    same = total = 0
+    pairs = []
     for lab in labels:
         run_rows = {r["id"]: r for r in (results.get(lab["run"]) or {}).get("rows", [])}
         r = run_rows.get(lab["id"])
         if r and r.get("correct") is not None:
-            total += 1
-            same += int(r["correct"] == int(lab["correct"]))
-    return _pct(same, total) if total else None
+            pairs.append((int(r["correct"]), int(lab["correct"])))
+    if not pairs:
+        return None
+    from .study import kappa
+    k = kappa(pairs)
+    # Agreement alone looks good when almost every answer is right: kappa says how much is beyond chance.
+    return _pct(sum(a == b for a, b in pairs), len(pairs)) + (f"，Cohen's kappa {k:.2f}" if k is not None else "")
 
 
 def report(results: dict[str, dict], n_questions: int) -> str:

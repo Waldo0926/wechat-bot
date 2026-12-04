@@ -6,6 +6,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-05
 
 ### Added / 新增
+- **Study tools (`wxbot/study.py`, operations §11).** `label-export` / `label-import` turn an eval run into a
+  spreadsheet to mark by hand and back into `eval/labels.jsonl`; the report now gives Cohen's kappa next to the
+  judge's agreement. `misses-export` / `misses-summary` list the questions of the last days that failed, grouped,
+  without user ids, with a first guess at the cause, and count symptom against cause. `eval-diff` compares two
+  runs question by question. /
+  **分析工具（`wxbot/study.py`，运维手册第 11 节）。** `label-export` / `label-import` 把一次评测导出成表格人工打分，
+  再导回 `eval/labels.jsonl`，报告里在一致率旁边加上 Cohen's kappa。`misses-export` / `misses-summary` 导出最近答不上的问题，
+  同一个问题合并，不带用户 id，附自动猜的原因，再按“结果 × 原因”统计。`eval-diff` 逐题对比两次评测。
+
 - **A second try for the RAG answer.** When none of the model's quotes could be sent, the reasons ("资料里找不到这句原文",
   "这是某个条件下面的列表项") go back to it once, in the background, as LPO (ASPLOS 2026) feeds the verifier's answer
   back to the model. A reply that passes the same checks is cached for the next person who asks; the student who

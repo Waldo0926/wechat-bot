@@ -1,11 +1,12 @@
 """python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,
-index,search,eval}"""
+index,search,eval,label-export,label-import,misses-export,misses-summary,eval-diff}"""
 from __future__ import annotations
 
 import argparse
 import asyncio
 import json
 import logging
+import re
 import time
 from pathlib import Path
 
@@ -106,6 +107,34 @@ def _backup(directory: Path, keep: int) -> None:
     print(f"backed up to {dest} ({dest.stat().st_size} bytes); removed {len(old)} old")
 
 
+def _slug(name: str) -> str:
+    return re.sub(r"[^\w.]+", "-", name).strip("-")
+
+
+def _study(args: argparse.Namespace) -> None:
+    from . import study
+    store = config.DATA / "eval" / "results.json"
+    if args.cmd == "label-export":
+        out = Path(args.out or config.DATA / "study" / f"labels-{_slug(args.run)}.csv")
+        n = study.export_labels(study.load_results(store), args.run, out)
+        print(f"{n} answers to mark: {out}\nfill in the 人工打分 column with 1 or 0, then: label-import {out}")
+    elif args.cmd == "label-import":
+        changed, skipped = study.import_labels(Path(args.file))
+        print(f"{changed} marks added or changed in eval/labels.jsonl, {skipped} rows left blank"
+              "\nrun eval again (or any eval run) to see the judge's agreement in the report")
+    elif args.cmd == "misses-export":
+        n = study.export_misses(KB(config.DB_FILE), args.days, Path(args.out))
+        print(f"{n} distinct questions from the last {args.days:g} days: {args.out}")
+    elif args.cmd == "misses-summary":
+        print(study.summarise_misses(Path(args.file)))
+    elif args.cmd == "eval-diff":
+        text = study.diff_runs(study.load_results(store), args.a, args.b)
+        out = Path(args.out or config.DATA / "eval" / f"diff-{_slug(args.a)}-vs-{_slug(args.b)}.md")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(text.split("## ")[0] + f"\nfull list: {out}")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     logging.getLogger("aiohttp").setLevel(logging.WARNING)
@@ -157,6 +186,20 @@ def main() -> None:
                     help="no rules, no model: reply with the top retrieved link only, as a floor to compare with")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
                     help="report file; copy it to docs/EVAL.md in the repository")
+    le = sub.add_parser("label-export", help="write an eval run as a spreadsheet to mark by hand")
+    le.add_argument("run", help="the run's name in the report, e.g. \"rag qwen/qwen3.8-27b\"")
+    le.add_argument("--out", default=None, help="CSV file (default data/study/labels-<run>.csv)")
+    li = sub.add_parser("label-import", help="add the hand marks of an exported spreadsheet to eval/labels.jsonl")
+    li.add_argument("file")
+    me = sub.add_parser("misses-export", help="questions the bot failed on, grouped, with a guess at why (no user ids)")
+    me.add_argument("--days", type=float, default=90)
+    me.add_argument("--out", default=str(config.DATA / "study" / "misses.csv"))
+    ms = sub.add_parser("misses-summary", help="count a misses CSV by symptom and cause")
+    ms.add_argument("file")
+    ed = sub.add_parser("eval-diff", help="compare two eval runs question by question")
+    ed.add_argument("a")
+    ed.add_argument("b")
+    ed.add_argument("--out", default=None, help="Markdown file (default data/eval/diff-<a>-vs-<b>.md)")
     args = p.parse_args()
 
     if args.cmd == "login":
@@ -192,6 +235,8 @@ def main() -> None:
         asyncio.run(_index(args.full, not args.no_hub))
     elif args.cmd == "search":
         _search(args.question, args.limit)
+    elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff"):
+        _study(args)
     elif args.cmd == "eval":
         from . import evaluate
         model = args.model or (config.LLM_MODEL if args.mode == "rag" else None)

@@ -387,3 +387,30 @@ When none of a reply's quotes could be sent, the reasons go back to the model on
 answer from a retry has `retry after …` in its detail.
 
 Alert delivery accounting: normal cooldown starts after success. A failed delivery remains eligible for retry on the next matching event after 60 seconds; no new timer is installed. Raw log content is kept local. If the only admins belong to MP/PC channels, use the configured MonashGuide owner fallback instead of treating an empty ClawBot recipient list as success. This change is tested locally and is not a production deployment.
+
+## 11. Studying how the bot does (`wxbot/study.py`)
+
+Three commands that read what is stored and write a file for a person; none of them changes the knowledge base.
+The files go under `data/study/` and `data/eval/` on the server. They hold students' question text (no user ids),
+so copy them to the laptop to read and do not commit them.
+
+```bash
+# shorthand for the commands below
+W='systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/opt/wechat-bot -p EnvironmentFile=/opt/wechat-bot/.env -E WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot'
+```
+
+**Hand labels for the judge.** `$W label-export "rag qwen/qwen3.8-27b"` writes that run as a spreadsheet; copy it
+to the laptop (`scp mcs21-vps:/opt/wechat-bot/data/study/labels-*.csv .`), fill in the 人工打分 column with 1 or 0,
+and import it in the repository with `python -m wxbot label-import labels-….csv`, which updates `eval/labels.jsonl`.
+The next eval report shows the judge's agreement with you and Cohen's kappa. Kappa is what to quote: when almost
+every answer is right, high agreement says little.
+
+**What the bot failed on.** `$W misses-export --days 90` writes `data/study/misses.csv`: every question of the last
+90 days that went to the owner, was held back, got only a "你问的是不是…" guess or an AI life answer, one row per
+distinct question with how often it came, and a first guess at the cause. Correct the guesses in the 人工归类
+column, then `python -m wxbot misses-summary misses.csv` prints symptom against cause.
+
+**Two models side by side.** Run the eval twice under different names, e.g. once with the `.env` model and once
+with another provider's key file (§10), then `$W eval-diff "rag a" "rag b"`: how many questions each gets the link
+for when the other does not, which one answers where the other forwards, how many quoted sentences they share, and
+the questions where they differ. The same works for `rule` against a RAG run, or a run against `baseline top1`.
