@@ -243,3 +243,18 @@ systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/o
 问题原文会发给模型服务商（不含用户 id）。回答按问题的哈希存在 `rag_cache` 里，缓存 `WXBOT_RAG_CACHE_DAYS`（7）天；超过回复时间的调用会在后台跑完并写进缓存。模型摘的句子一句都发不出去时，会把原因发回给模型，在后台再问一次（`WXBOT_RAG_RETRY=1`）；日志里会写 `rag: retry for … found quotes` 或 `still has nothing to send`，重试得到的缓存回答，详情里带 `retry after …`。
 
 告警送达记账：成功后才开始正常冷却；失败时在 60 秒后的下一条同类日志出现时重试，不增加定时器。原始日志留在本机。管理员若只有 MP/PC 渠道，改用已配置的 MonashGuide 作者账号兜底，不能把空 ClawBot 收件人列表当成成功。本次仅本地测试，未部署生产。
+
+## 11. 分析机器人的表现（`wxbot/study.py`）
+
+三个命令只读已有的数据，写出一个文件给人看，不会改知识库。文件在服务器的 `data/study/` 和 `data/eval/` 下。里面有学生的提问原文（没有用户 id），拷到笔记本上看就好，不要提交进仓库。
+
+```bash
+# 下面命令的简写
+W='systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/opt/wechat-bot -p EnvironmentFile=/opt/wechat-bot/.env -E WXBOT_HOME=/opt/wechat-bot /opt/wechat-bot/venv/bin/python -m wxbot'
+```
+
+**给裁判做人工标注。** `$W label-export "rag qwen/qwen3.8-27b"` 把这次运行导出成表格。拷到笔记本（`scp mcs21-vps:/opt/wechat-bot/data/study/labels-*.csv .`），在“人工打分”一列填 1 或 0，然后在仓库里运行 `python -m wxbot label-import labels-….csv`，结果写进 `eval/labels.jsonl`。下次的评测报告会显示裁判和你的一致率，以及 Cohen's kappa。引用的时候用 kappa：几乎所有回答都对的时候，一致率高说明不了什么。
+
+**机器人答不上的问题。** `$W misses-export --days 90` 写出 `data/study/misses.csv`：最近 90 天转给作者的、被拦下的、只猜了一个“你问的是不是…”的、走了 AI 生活回答的问题，同一个问题合成一行，带出现次数和自动猜的原因。在“人工归类”一列改正自动猜错的，再运行 `python -m wxbot misses-summary misses.csv`，就会按“结果 × 原因”统计。
+
+**两个模型对比。** 用不同的名字跑两次评测，比如一次用 `.env` 里的模型，一次用另一家的 key 文件（见第 10 节），然后 `$W eval-diff "rag a" "rag b"`：列出哪边带对了链接而另一边没有、哪边答了而另一边转人工、两边摘到同一句的比例，以及表现不一样的题。`rule` 和某次 RAG 运行比、或者和 `baseline top1` 比，也是同样的用法。
