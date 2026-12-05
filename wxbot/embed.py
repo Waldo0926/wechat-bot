@@ -17,7 +17,10 @@ from . import config
 log = logging.getLogger(__name__)
 
 # Model name -> (Hugging Face repo with the ONNX export, file in it). Any other name is read as "repo:file".
-ONNX = {"BAAI/bge-small-zh-v1.5": ("Qdrant/bge-small-zh-v1.5", "model_optimized.onnx")}
+ONNX = {"BAAI/bge-small-zh-v1.5": ("Qdrant/bge-small-zh-v1.5", "model_optimized.onnx"),
+        # Multilingual, 8192 tokens, int8 (570 MB). On the 1081 answerable eval questions (2026-12) the right page
+        # was in the 5 passages the model sees for 77% of them, against 71% with bge-small, at 0.13 s a question.
+        "BAAI/bge-m3": ("Xenova/bge-m3", "onnx/model_quantized.onnx")}
 MAX_TOKENS = 512
 # bge-*-zh is trained with this instruction in front of short queries (not passages).
 BGE_ZH_QUERY = "为这个句子生成表示以用于检索相关文章："

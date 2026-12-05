@@ -339,6 +339,15 @@ changed passages are embedded again. Hub pages are fetched again only when their
 or with `WXBOT_EMBED_MODEL=off`, the index works on word overlap alone. Hub pages with no Chinese, and English lines
 inside a page, are left out, for the same reason the bot never pastes English Handbook prose.
 
+**A better vector model.** `WXBOT_EMBED_MODEL=BAAI/bge-m3` (570 MB, about 1 GB of memory) put the right page in the
+5 passages for 77% of the 1081 answerable eval questions, against 71% with bge-small, at 0.13 s a question. Every
+passage has to be embedded again (about 40 minutes on the VPS for 11 000 passages). While that runs, passages already
+done with the new model are found by words only for a bot still on the old one, so do it at night: run
+`WXBOT_EMBED_MODEL=BAAI/bge-m3 ... -m wxbot index`, then put the same line in `.env` and restart the bot.
+`WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` adds a second look at the first 10 passages
+(79% with bge-m3) for about 0.7 s more a question; the search starts before the rules, so most of that is hidden
+while they wait for the Hub.
+
 The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
 out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).
 

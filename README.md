@@ -254,7 +254,8 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | names that count as a typed @-mention |
 | `WXBOT_OWNER_WXID` | none | the owner's wxid: 待答 notes and backup alerts go there through MonashGuide |
 | `WXBOT_MP_APPID`, `WXBOT_MP_SECRET` | none | only for the unused `mamo-sync-api` |
-| `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `off` (or no onnxruntime) = word overlap only |
+| `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `BAAI/bge-m3` finds more (operations §10); `off` (or no onnxruntime) = word overlap only |
+| `WXBOT_RERANK_MODEL` | `off` | optional cross-encoder that reorders the first `WXBOT_RERANK_POOL` (10) passages, reading `WXBOT_RERANK_TOKENS` (256) of each |
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
 | `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |
