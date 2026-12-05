@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 import aiohttp
 
 from . import config, llm
+from .chunks import MAX_CHARS as CHUNK_CHARS
 from .kb import KB
 from .retrieve import Hit, Retriever
 from .tasks import spawn
@@ -71,6 +72,10 @@ PASSAGE_CHARS = 600
 MAX_QUOTES = 4
 MIN_QUOTE = 6                # characters, so that a quote says something
 MAX_SENTENCE = 180           # a quote widened past this is a paragraph with no full stop: not sent
+# A list sent whole with the line above it, or a table row with the table's first row. Longer than this
+# and the reply is a page, not an answer.
+MAX_BLOCK = 360
+MAX_ITEMS = 8
 
 # "[2] 原句" per line; gpt-oss writes 【2†L9-L12】 and some models full-width brackets.
 _LINE = re.compile(r"^\s*(?:[-*•]\s*)?[\[【](\d{1,2})(?:†[^】\]]*)?[\]】]\s*[:：]?\s*(.+?)\s*$")
@@ -85,6 +90,9 @@ _LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|�
                          r"|不可以|不能[，,]|对[，,]|没错|同样|另外|此外|但|然而|因此|所以|并且|而且|或者)")
 # A sentence that ends like this goes on in what is not shown.
 _LEANS_ON = re.compile(r"(?:[:：，,、；;]|并且|而且|或者|以及|或|和|及)$")
+# A list header that points back at what came before it ("如果你没有满足上述任何一项要求："): even with its
+# list under it, it cannot be read alone.
+_POINTS_UP = re.compile(r"上述|以上|上面|前述|前面")
 _AUSTRALIA = re.compile(r"澳洲|澳大利亚|在澳|australia", re.I)
 # "在澳洲以外的校区（比如马来西亚）" is about this campus.
 _OUTSIDE_AUSTRALIA = re.compile(r"(?:澳洲|澳大利亚)以外|outside\s+(?:of\s+)?australia", re.I)
@@ -210,8 +218,58 @@ def _list_header(text: str, start: int) -> str | None:
     return lines[-1].strip() if lines else ""
 
 
+def _line_at(text: str, i: int) -> tuple[int, int]:
+    """Where the line holding text[i] starts and ends."""
+    start = text.rfind("\n", 0, i) + 1
+    end = text.find("\n", i)
+    return start, len(text) if end < 0 else end
+
+
+def _list_block(h: Hit, at: int) -> str | None:
+    """The line starting at `at`, which ends in a colon ("你必须携带以下文件去开设银行账户："), with every
+    list item under it, or None when that cannot be read right on its own. Its items, the model is told to
+    quote one by one, were all left out before; but one item alone hides the others ("同时满足以下要求"), so
+    the whole list goes, or nothing."""
+    if h.source == "article":
+        return None             # 马莫百科 breaks lines in the middle of a sentence: a line is not an item
+    lines = h.text[at:].split("\n")
+    head = _FAQ_PREFIX.sub("", lines[0].strip()).strip()
+    if not head.endswith((":", "：")) or _LEANS_BACK.match(head) or _POINTS_UP.search(head):
+        return None
+    items = []
+    for line in lines[1:]:
+        if not _LIST_ITEM.match(line):
+            break
+        items.append(line.strip())
+    # A list that runs to the end of a full chunk may go on in the next one. A taught answer is one chunk.
+    body = len(h.text) - len(h.title) - 1
+    cut_off = len(items) == len(lines) - 1 and h.source != "qa" and body > CHUNK_CHARS - 100
+    block = "\n".join([head] + items)
+    if not items or cut_off or len(items) > MAX_ITEMS or len(block) > MAX_BLOCK:
+        return None
+    return block
+
+
+def _table_block(h: Hit, i: int) -> str | None:
+    """The table row holding text[i] under the first row of its table, the Hub's column names, or None
+    when the row is the first one."""
+    text = h.text
+    start, end = _line_at(text, i)
+    row = text[start:end].strip()
+    top = None
+    above = text[:start].rstrip("\n").split("\n")
+    for line in reversed(above[1:] if text.startswith(h.title + "\n") else above):
+        if " | " not in line:
+            break
+        top = line.strip()
+    block = f"{top}\n{row}" if top else None
+    return block if block and len(block) <= MAX_BLOCK else None
+
+
 def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
-    """(the whole sentence to send, "") or (the quote, why it is not sent)."""
+    """(the text to send, "") or (the quote, why it is not sent). The text is the whole sentence the quote
+    is in; a list header goes with its list, a list item with its header and the rest of the list, and a
+    table row with the first row of its table."""
     if not 1 <= n <= len(hits) or len(_squash(quote)) < MIN_QUOTE:
         return quote, "not found"
     h = hits[n - 1]
@@ -225,23 +283,42 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
         return whole, "too long"
     # "答：可以，这叫 intermission" opens the answer to the question in the title: that is fine.
     opens_answer = h.source in ("qa", "hub_faq") and bool(_FAQ_PREFIX.match(whole))
-    if (_LEANS_BACK.match(bare) and not opens_answer) or _LEANS_ON.search(bare):
+    if _LEANS_BACK.match(bare) and not opens_answer:
         return whole, "needs context"
-    if bare.endswith(("？", "?")):
+    shown = bare
+    if _LEANS_ON.search(bare):
+        # "MPU 从 4 门变成 6 门：" with the list it opens.
+        block = _list_block(h, _line_at(h.text, span[0])[0]) if bare.endswith((":", "：")) else None
+        if block is None:
+            return whole, "needs context"
+        shown = block
+    elif bare.endswith(("？", "?")):
         return whole, "a question"
-    if header is not None and header.endswith((":", "：")):
-        return whole, "list item"
+    elif header is not None and header.endswith((":", "：")):
+        line_start = _line_at(h.text, span[0])[0]
+        head_at = line_start
+        while head_at > 0:
+            head_at = _line_at(h.text, head_at - 1)[0]
+            if not _LIST_ITEM.match(h.text[head_at:_line_at(h.text, head_at)[1]]):
+                break
+        block = _list_block(h, head_at)
+        if block is None:
+            return whole, "list item"
+        shown = block
     # A table row without its header row ("10 月入学 | OCT-MY-01 | 2025年1月6日 | …") cannot be read right.
-    if " | " in bare:
-        return whole, "table row"
+    elif " | " in bare:
+        block = _table_block(h, span[0])
+        if block is None:
+            return whole, "table row"
+        shown = block
     # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now. A rule that
     # runs from 2025 to 2026 or later still holds.
-    years = [int(y) for y in _YEAR.findall(bare)]
+    years = [int(y) for y in _YEAR.findall(shown)]
     if years and max(years) < time.localtime().tm_year:
         return whole, "past year"
-    if _RETIRED.search(bare):
+    if _RETIRED.search(shown):
         return whole, "retired service"
-    return bare, ""
+    return shown, ""
 
 
 # What the model is told about a quote that was not sent (the keys are _why_not's reasons).
@@ -290,6 +367,20 @@ def retry_messages(question: str, hits: list[Hit], reply: str, why: str) -> list
                                        {"role": "user", "content": feedback}]
 
 
+def _merge(found: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Two rows of one table, each sent under the table's first row, are sent as one quote under it."""
+    out: list[tuple[int, str]] = []
+    for n, text in found:
+        head, sep, rest = text.partition("\n")
+        same = next((k for k, (m, t) in enumerate(out) if sep and m == n and t.partition("\n")[0] == head), None)
+        if same is None:
+            out.append((n, text))
+            continue
+        lines = out[same][1].split("\n")
+        out[same] = (n, "\n".join(lines + [x for x in rest.split("\n") if x not in lines]))
+    return out
+
+
 def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
     """[(passage number, sentence)] for the quotes found word for word in the passage they name, each as the
     whole sentence it is in, and "ok" ("ok cut N" when N quotes were left out), or ([], why) when nothing can
@@ -307,6 +398,7 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
             lean.append(f"{why}: {whole}")
         elif (n, whole) not in found:
             found.append((n, whole))
+    found = _merge(found)
     # Taught Q&A and the Hub's FAQ are written for these students and checked; when they answer, a guide page
     # or an article is not added to them (an old FAQ page said "你必须选择参加考核" next to qa#22's "可以不考").
     curated = [(n, q) for n, q in found if hits[n - 1].source in ("qa", "hub_faq")]

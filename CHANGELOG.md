@@ -3,6 +3,31 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-09
+
+### Fixed / 修复
+- **A Hub card no longer blocks a better answer.** On the 1208 eval questions, 64 got Monash Hub's key dates
+  table or a degree or unit overview card, and only 12 of them were right: "公共假期关门的日期在哪里能看到" got the
+  next holidays, "药物科学学士的认证机构是哪家" got the degree's overview. The card was sent as the answer and the RAG
+  answer was never asked. Now when the question has a word the card does not (在哪, 怎么, 能不能, 认证, 学费, 申请
+  and so on), the RAG answer goes first and the card is sent only when there is none. For a question naming a
+  unit, the RAG answer must name that unit too. /
+  **Hub 的卡片不再挡住更好的答案。** 1208 道评测题里，有 64 道拿到的是 Monash Hub 的重要日期表或者学位、课程介绍卡，只对了
+  12 道：问"公共假期关门的日期在哪里能看到"给的是接下来的假期，问"药物科学学士的认证机构是哪家"给的是学位介绍。卡片直接当答案
+  发出去，RAG 根本没被问到。现在问题里有卡片上没有的词（在哪、怎么、能不能、认证、学费、申请等），就先让 RAG 答，RAG 答不出来
+  才发卡片。问题里有课程代码的，RAG 的答案也必须提到这门课。
+- **Lists and table rows are sent with what makes them readable.** 298 of the 1081 answerable eval questions
+  were forwarded, 172 of them with the right page found. The most common reason was that every quote the model
+  took was left out: 116 list headers ending in a colon, 109 list items and 110 table rows, which cannot be read
+  alone. A list header now goes with its list, a list item with its header and the rest of the list (one item
+  alone hides the others in "同时满足以下要求"), and a table row under the first row of its table. Still left out:
+  a header that points back ("如果你没有满足上述任何一项要求："), a list that may go on in the next chunk, and
+  anything longer than 360 characters. /
+  **列表和表格行会带上能看懂它的部分一起发。** 1081 道能答的评测题里有 298 道转了人工，其中 172 道其实已经找到了正确的页面。
+  最常见的原因是模型摘的句子全被丢掉了：以冒号结尾的列表标题 116 句、列表项 109 句、表格行 110 句，单独拿出来都看不懂。现在
+  列表标题会连着下面的列表一起发；列表项会带上标题和整个列表（"同时满足以下要求"只发一项会让人以为只有这一项）；表格行会带上
+  表格第一行。仍然不发的：指向前文的标题（"如果你没有满足上述任何一项要求："）、可能接到下一段的列表、超过 360 字的内容。
+
 ## 2026-12-08
 
 ### Fixed / 修复

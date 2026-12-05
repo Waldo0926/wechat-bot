@@ -78,7 +78,10 @@ def test_a_sentence_that_needs_what_is_around_it_is_not_sent():
     assert why == "ok cut 1" and "四个月" not in text
     assert ground("[1] 你必须联系 ISP", hits) == (None, "fragment")              # a list item under a condition
     assert ground("[2] 你必须使用补考申请表进行申请", hits) == (None, "fragment")   # "不，" answers a question not shown
-    assert ground("[3] 也适用于你前往休学的情况\n[3] 成绩要求 WAM 至少 50", hits) == (None, "fragment")
+    assert ground("[3] 也适用于你前往休学的情况", hits) == (None, "fragment")
+    # A list item goes with the line above it and the rest of its list (here the list is that one item).
+    text, why = ground("[3] 也适用于你前往休学的情况\n[3] 成绩要求 WAM 至少 50", hits)
+    assert why == "ok cut 1" and "「续签需要同时满足以下要求：\n· 成绩要求 WAM 至少 50。」[1]" in text
     assert ground("[1] 如果你没有满足上述任何一项要求", hits) == (None, "fragment")
     # "可以，" right after "答：" answers the question in the title of a taught Q&A or an FAQ.
     pause = hit(4, "hub_faq", url="https://www.monash.edu/x", title="可以休学吗", text="可以休学吗\n答：可以，这叫 intermission（休学）。")
@@ -525,3 +528,72 @@ def test_rejected_gives_the_reason_for_each_quote():
     hits = [hit(1, text="此流程需要三个工作日。"), hit(2, text="请在 Moodle 上传作业。")]
     got = rag.rejected("[1] 此流程需要三个工作日\n[2] 请在 Moodle 上传作业\n[2] 老师会替你交", hits)
     assert got == [(1, "此流程需要三个工作日", "needs context"), (2, "老师会替你交", "not found")]
+
+
+def test_a_list_goes_whole_with_the_line_above_it():
+    mpu = hit(1, "qa", None, "MPU 要修哪些", "问：MPU 要修哪些\n答：2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n"
+              "· 本地学生：MPU3182、MPU3192、MPU3222。\n· 国际学生：MPU3143、MPU3172、MPU3222。\n另外还要修一门选修。")
+    whole = "「2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n· 本地学生：MPU3182、MPU3192、MPU3222。\n· 国际学生：MPU3143、MPU3172、MPU3222。」[1]"
+    # The line above the list, an item, or both: the same quote, sent once.
+    for reply in ("[1] 2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：",
+                  "[1] 国际学生：MPU3143、MPU3172、MPU3222",
+                  "[1] 2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门\n[1] 本地学生：MPU3182、MPU3192、MPU3222\n[1] 国际学生：MPU3143、MPU3172、MPU3222"):
+        text, why = ground(reply, [mpu])
+        assert why == "ok" and text.startswith("资料原文：\n" + whole + "\n\n参考：") and text.count("「") == 1
+
+
+def test_a_list_that_may_go_on_in_the_next_chunk_is_not_sent():
+    items = "\n".join(f"· 第 {i} 份文件：护照原件和复印件，以及本人签名的申请表格。" for i in range(1, 7))
+    long_page = hit(1, "hub_guide", "https://www.monash.edu.my/bank", "开银行账户",
+                    "开银行账户\n" + "开户前请先确认你的学生证已经生效，并带齐所有文件。" * 12 + "\n你必须携带以下文件去开设银行账户：\n" + items)
+    assert len(long_page.text) - len("开银行账户") - 1 > rag.CHUNK_CHARS - 100
+    assert ground("[1] 你必须携带以下文件去开设银行账户：", [long_page]) == (None, "fragment")
+    assert ground("[1] 第 2 份文件：护照原件和复印件，以及本人签名的申请表格", [long_page]) == (None, "fragment")
+    # A list too long for one reply is not sent either.
+    many = hit(2, "qa", None, "要带什么", "问：要带什么\n答：开学报到时要带这些东西：\n" + "\n".join(f"· 文件{i}" for i in range(1, 12)))
+    assert ground("[1] 开学报到时要带这些东西：", [many]) == (None, "fragment")
+
+
+def test_a_table_row_goes_under_the_first_row_of_its_table():
+    fees = hit(1, "hub_guide", "https://www.monash.edu.my/fees", "学费",
+               "学费\n学位 | 马来西亚学生 | 国际学生\n人类营养学学士 | RM52,800 | RM60,500\n药物科学学士 | RM48,000 | RM55,000")
+    text, why = ground("[1] 人类营养学学士 | RM52,800 | RM60,500", [fees])
+    assert why == "ok" and "「学位 | 马来西亚学生 | 国际学生\n人类营养学学士 | RM52,800 | RM60,500」[1]" in text
+    text, why = ground("[1] 人类营养学学士 | RM52,800 | RM60,500\n[1] 药物科学学士 | RM48,000 | RM55,000", [fees])
+    assert why == "ok" and text.count("「") == 1 and "学位 | 马来西亚学生 | 国际学生\n人类营养学学士" in text and "药物科学学士 | RM48,000" in text
+    # The first row alone says nothing.
+    assert ground("[1] 学位 | 马来西亚学生 | 国际学生", [fees]) == (None, "fragment")
+
+
+def test_a_hub_card_that_does_not_answer_lets_the_passages_go_first(kb, monkeypatch):
+    card = hub.HubAnswer("strong", "🎓 签证指南（2026）\n📖 简介：马来西亚学生签证的总览。", "course_overview")
+    unit = hub.HubAnswer("strong", "FIT2004 · 算法与数据结构（2026 Handbook）\n6 学分｜第 2 级", "handbook_overview")
+
+    async def fake_hub(http, q, **kw):
+        return unit if "FIT2004" in q else card
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+
+    async def steps(b):
+        return [await b.answer(q) for q in ("学生签证续签在哪里申请", "学生签证续签", "FIT2004 在哪里续签证")]
+    where, plain, other_unit = run(kb, fake, steps, monkeypatch)
+    # "在哪里" is not on the card: the passages answer.
+    assert where[1] == "rag" and "EMGS" in where[0]
+    # Nothing beyond the card: the card is the answer and the model is not asked.
+    assert plain[1] == "hub" and plain[0].startswith("🎓 签证指南")
+    # A unit's card goes out when the passages are about something else.
+    assert other_unit[1] == "hub" and other_unit[0].startswith("FIT2004") and "other unit" in other_unit[2]
+    assert len(fake.requests) == 2
+
+
+def test_a_hub_card_is_still_sent_when_the_passages_have_nothing(kb, monkeypatch):
+    async def fake_hub(http, q, **kw):
+        return hub.HubAnswer("strong", "🎓 签证指南（2026）\n📖 简介：马来西亚学生签证的总览。", "course_overview")
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+    fake.reply = "这个我不确定。"
+
+    async def steps(b):
+        return await b.answer("学生签证续签在哪里申请")
+    reply, route, detail = run(kb, fake, steps, monkeypatch)
+    assert route == "hub" and reply.startswith("🎓 签证指南") and "unsure" in detail
