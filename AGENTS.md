@@ -117,7 +117,7 @@ them the bot answers, and `tests/test_coverage.py` fails if the screen would hol
   `rsync --delete` once wiped the server venv, and a stale laptop copy once undid ten merged pull requests.
 - `/opt/monash-hub` is not readable by the `wxbot` user, hence `wechat-bot-mamo.service` copies files with `ExecStartPre=+`.
 - The `sqlite3` CLI is not installed on the VPS; use Python.
-- The VPS expires around February 2027 (issue #2). `kb.sqlite` is backed up nightly to `data/backups/` on the same disk; the off-site copy is still open (issue #1).
+- The VPS expires around February 2027 (issue #2). `kb.sqlite` is backed up nightly to `data/backups/` and pulled off-site daily (#1 closed).
 
 ## Testing
 
@@ -130,7 +130,19 @@ No network is needed: `tests/test_hub.py` runs a fake Monash Hub on `aiohttp.tes
 公众号 XML to the real `MPServer` app; `tests/test_brain.py` drives `Brain.handle` with a stubbed hub; `tests/test_ilink.py`
 runs the iLink client against a fake iLink server; `tests/test_login.py` runs the QR login against a fake iLink server.
 Add a test with every behaviour change (the existing ones show the style).
-CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F` and the tests on every PR.
+CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F`, `pytest`, and `pip-audit` on every PR.
+
+## Project-status synchronization
+
+- Treat GitHub Issues (`priority:P0`–`P3`, `area:*`) as the executable backlog. `TODO.md` is the prioritized summary and
+  must link to Issues rather than drifting into an independent list.
+- When a PR changes user-visible behaviour, routing rules, ops scripts, or backlog status, update `CHANGELOG.md` (bilingual),
+  `README.md`/`README.zh-CN.md`, `docs/OPERATIONS*.md`, `docs/ARCHITECTURE.md`, and `TODO.md` in the same PR (or note `N/A`).
+- Use `.github/pull_request_template.md` for the verification checklist. Report skipped checks explicitly; never claim a
+  skipped eval or test suite passed.
+- A runtime change is not done on merge alone: confirm `deploy.yml` / `receive.sh` deploys the merged SHA, check `/health`
+  and the affected reply route, and link evidence before closing its Issue.
+- Keep private host IPs, internal paths, port mappings, tokens, and unrelated infrastructure details out of the public repo.
 
 ## Conventions
 

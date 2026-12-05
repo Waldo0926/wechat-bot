@@ -1,0 +1,33 @@
+name: Bug report / 缺陷反馈
+description: Report broken routing, incorrect replies, or deployment issues
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened? / 现象描述
+      description: Describe the unexpected behaviour. Please redact any tokens, personal WeChat IDs, or private server details.
+    validations:
+      required: true
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Channel / 受影响渠道
+      options:
+        - WeChat Official Account (公众号)
+        - iLink / ClawBot
+        - PCWeChat / MonashGuide
+        - Monash Hub Ask (/web/ask)
+        - Ops / Backup / Deploy
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour / 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce or sample query / 复现步骤或测试问题

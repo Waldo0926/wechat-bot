@@ -1,40 +1,43 @@
 # TODO / 待办
 
-Every item with code or a decision behind it has a GitHub issue; this file is the ordered overview.
-Tick an item here when its issue is closed. / 每一项都有对应的 GitHub issue，这里是按优先级排的总览；issue 关闭后在这里打勾。
+> Every item with code or a decision behind it has a GitHub Issue (`priority:P0`–`P3`, `area:*`); this file is the prioritized overview and must link to Issues rather than drifting into a separate list. Tick an item here only when its Issue is closed with verification evidence.
+>
+> 每一项任务都以 GitHub Issue 为唯一事实源，本文件是按优先级排列的总览；Issue 关闭并附验证证据后在这里打勾。
 
-Issues: https://github.com/Waldo0926/wechat-bot/issues
+- Issues: https://github.com/Waldo0926/wechat-bot/issues
+- Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Operations & migration runbook: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) ([简体中文](docs/OPERATIONS.zh-CN.md))
+- Shipped history: [`CHANGELOG.md`](CHANGELOG.md)
 
-## Do first / 优先做
+## P1 — Operations & migration / 优先推进
 
-- [ ] [#1](https://github.com/Waldo0926/wechat-bot/issues/1) Back up `kb.sqlite`: nightly local backup and `export-qa` are done; add `data/backups` to the off-site pull / 备份知识库：每晚本地备份和导出已完成，还差把 `data/backups` 加进异地备份
-- [ ] [#3](https://github.com/Waldo0926/wechat-bot/issues/3) Second alert channel for when ClawBot itself is down: MonashGuide fallback, daily reminder and `/health` are in the code; still to do by the owner: set `WXBOT_OWNER_WXID` and point an outside check at `/health` / ClawBot 掉线时的备用告警：MonashGuide 兜底、每日提醒和 `/health` 已在代码里，还差作者设置 `WXBOT_OWNER_WXID` 并让外部监控访问 `/health`
-- [x] [#10](https://github.com/Waldo0926/wechat-bot/issues/10) Retention and privacy for stored questions and openids / 提问数据的保留期限与隐私
-- [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Move off the VPS (paid until ~2027-02): the plan is in `docs/OPERATIONS.md` §9 and the code no longer needs Monash Hub next door; the move itself is left / 迁出 VPS：计划在运维手册第 9 节，代码不再依赖隔壁的 Monash Hub，还差实际搬迁
+- [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Move off the VPS (paid until ~2027-02): the migration plan is in `docs/OPERATIONS.md` §9 and the code no longer requires Monash Hub on the same host; the cutover itself remains / 迁出 VPS：方案已在运维手册第 9 节，代码不再依赖同机 Monash Hub，还差实际切换
 
-## Next / 接下来
+## P2 — Quality & evaluation / 评测与优化
 
-- [x] [#9](https://github.com/Waldo0926/wechat-bot/issues/9) Don't forward questions to the owner when Monash Hub is merely down / Hub 临时故障不要转人工
-- [x] [#6](https://github.com/Waldo0926/wechat-bot/issues/6) Configurable Handbook year; "FIT2102 2026" in questions / 可配置年份，支持问题里指定年份
-- [x] [#7](https://github.com/Waldo0926/wechat-bot/issues/7) Find units by name, not only by code / 按课名找课
-- [x] [#8](https://github.com/Waldo0926/wechat-bot/issues/8) Near-miss stats, weekly digest, synonyms / 未命中统计、周报、同义词
-- [x] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin: list all Q&A, manage admins / 列出全部问答、管理管理员
+- [ ] [#114](https://github.com/Waldo0926/wechat-bot/issues/114) Evaluate local OpenAI-compatible LLM fallback latency and quote-only accuracy via `python -m wxbot eval` under the 4-second Official Account reply budget / 使用 `wxbot eval` 评测本地大模型兜底的 4 秒预算延迟与 quote-only 准确率
+
+## Owner-only (no code) / 仅作者手动操作
+
+- [ ] Change the WeChat ID of the account that scanned the ClawBot QR code to `MonashGuide` (the `进群` answer directs students there; WeChat allows one change per year) / 将扫码微信号的微信号改为 `MonashGuide`（微信一年仅可修改一次）
+
+## Completed / 已完成
+
+- [x] [#1](https://github.com/Waldo0926/wechat-bot/issues/1) Back up `kb.sqlite`: nightly local backup, `export-qa`, and automated daily off-site SQLite snapshot pull with integrity verification / 备份知识库：每晚本地备份、导出与每日异地自动拉取校验已完成
+- [x] [#3](https://github.com/Waldo0926/wechat-bot/issues/3) Second alert channel for when ClawBot itself is down: MonashGuide fallback, daily reminder, `/health` 503 check, and external 5-minute Upptime monitor / ClawBot 掉线备用告警与外部 `/health` 监控已上线
+- [x] [#4](https://github.com/Waldo0926/wechat-bot/issues/4) Admin commands: list all Q&A, manage admins / 列出全部问答、管理管理员
 - [x] [#5](https://github.com/Waldo0926/wechat-bot/issues/5) Expire stale outbox replies / 过期清理待发回复
-- [x] [#12](https://github.com/Waldo0926/wechat-bot/issues/12) GitHub Actions CI / 加 CI
-- [x] [#13](https://github.com/Waldo0926/wechat-bot/issues/13) Tests for the QR login (iLink client, bot loop and mamo sync are covered) / 补扫码登录的测试
+- [x] [#6](https://github.com/Waldo0926/wechat-bot/issues/6) Configurable Handbook year; `"FIT2102 2026"` in questions / 可配置年份，支持问题中指定年份
+- [x] [#7](https://github.com/Waldo0926/wechat-bot/issues/7) Find units by name, not only by code / 按课名查课
+- [x] [#8](https://github.com/Waldo0926/wechat-bot/issues/8) Near-miss stats, weekly digest, synonyms / 未命中统计、周报、同义词
+- [x] [#9](https://github.com/Waldo0926/wechat-bot/issues/9) Don't forward questions to the owner when Monash Hub is merely down / Hub 临时故障不转人工
+- [x] [#10](https://github.com/Waldo0926/wechat-bot/issues/10) Retention and privacy for stored questions and openids (`删除我的数据`) / 提问数据保留期限与隐私删除
+- [x] [#11](https://github.com/Waldo0926/wechat-bot/issues/11) Decided on 公众号 verification & customer-service push / 已敲定公众号认证与主动推送结论
+- [x] [#12](https://github.com/Waldo0926/wechat-bot/issues/12) GitHub Actions CI (`ruff`, `pytest`, `pip-audit`) / 接入 CI 与依赖安全审计
+- [x] [#13](https://github.com/Waldo0926/wechat-bot/issues/13) Tests for QR login, iLink client, bot loop, and mamo sync / 补齐登录与核心链路测试
+- [x] [#14](https://github.com/Waldo0926/wechat-bot/issues/14) Offer relevant Community posts as a source / 接入社区帖子来源
+- [x] [#15](https://github.com/Waldo0926/wechat-bot/issues/15) Group-chat @mentions limitation documented and closed / 群内 @ 机器人官方限制已记录结案
+- [x] [#16](https://github.com/Waldo0926/wechat-bot/issues/16) Turn off 公众号 location reporting / 已关闭公众号位置上报
+- [x] Added `LICENSE` and prepared the repository for public release / 已补齐 `LICENSE` 并完成公开仓库合规整理
 
-## Later / 以后
-
-- [x] [#14](https://github.com/Waldo0926/wechat-bot/issues/14) Offer relevant Community posts as a source / 把社区帖子作为来源
-- [ ] [#11](https://github.com/Waldo0926/wechat-bot/issues/11) Decide on 公众号 verification + customer-service push (or delete `mamo-sync-api`) / 是否认证公众号并主动推送
-- [ ] [#15](https://github.com/Waldo0926/wechat-bot/issues/15) Group-chat @mentions: not possible officially; tracking only / 群里 @ 机器人：官方做不到，仅跟踪
-
-## Owner-only (no code) / 只有作者能做
-
-- [ ] [#16](https://github.com/Waldo0926/wechat-bot/issues/16) Turn off 公众号 location reporting / 关闭公众号位置上报
-- [ ] Change the WeChat ID of the account that scanned the ClawBot QR code to `MonashGuide` (the `进群` answer tells people to add it); WeChat allows one change a year / 把扫码那个微信号的微信号改成 `MonashGuide`（`进群` 的回答让大家加这个号，微信一年只能改一次）
-- [x] Choose a licence if the repository is ever made public / 仓库公开前选择许可证
-
-## Done / 已完成
-
-See [CHANGELOG.md](CHANGELOG.md). / 见更新日志。
+For full release history and rationale, see [`CHANGELOG.md`](CHANGELOG.md).

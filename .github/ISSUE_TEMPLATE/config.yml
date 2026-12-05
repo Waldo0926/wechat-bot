@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/Waldo0926/wechat-bot/security/advisories/new
+    about: Please report security or privacy issues privately instead of opening a public issue.

@@ -1,0 +1,17 @@
+name: Feature or improvement / 功能或优化建议
+description: Propose a new routing capability, eval improvement, or ops hardening
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Goal & motivation / 目标与背景
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria / 验收标准
+      description: How will we verify this works (tests, eval metrics, live check)?
+    validations:
+      required: true
