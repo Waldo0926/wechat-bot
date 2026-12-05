@@ -401,6 +401,14 @@ run of 1000 questions can take two or three days. Start such a run in the backgr
 of `--pipe --wait`, e.g. `systemd-run --unit=wxbot-eval-qwen ...`, and follow it with
 `journalctl -u wxbot-eval-qwen -f`.
 
+Groq also caps **tokens a day** at 200000 per model, and says nothing about it in the headers until the cap is
+reached. Every call eval makes is added to `data/eval/tokens.jsonl`; eval takes at most 120000 a day of the live
+bot's model (`WXBOT_EVAL_LIVE_DAILY_TOKENS`; the bot used about 10000 on an ordinary day and 57740 on orientation
+day) and 190000 of any other (`WXBOT_EVAL_DAILY_TOKENS`). A RAG answer costs about 1500 tokens, so a model run
+gets about 80 questions a day. Use `--sample N` for model runs: a fixed random N of the questions, the same for
+every run, and a bigger N keeps all of a smaller one, so a run can be made bigger later and only asks the new
+questions. The rules and the baseline use no model and can take the whole set.
+
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
 When none of a reply's quotes could be sent, the reasons go back to the model once, in the background

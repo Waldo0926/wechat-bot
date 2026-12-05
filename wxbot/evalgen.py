@@ -228,6 +228,7 @@ def finish(kb: KB, progress: Path, out: Path, hand: Path | None = evaluate.QUEST
 
 async def main(progress: Path, out: Path, model: str = MODEL, unanswerable: int = 120) -> dict[str, int]:
     kb = KB(config.DB_FILE)
+    llm.USAGE_LOG = config.DATA / "eval" / evaluate.USAGE
     async with aiohttp.ClientSession() as http:
         await generate(kb, http, progress, model=model, unanswerable=unanswerable)
     return finish(kb, progress, out)

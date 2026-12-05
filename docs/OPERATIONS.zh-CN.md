@@ -244,6 +244,8 @@ systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/o
 
 **在免费额度上跑长评测。** 每做完一道题就写进 `data/eval/progress/<名字>.jsonl`，同名的评测停了再跑会接着来（`--fresh` 从头开始）。遇到 429 不算作答案，按服务商给的时间等完再问一次。Groq 每个模型每天 1000 次请求、每分钟 8000 token；评测会给线上机器人自己用的模型留出 300 次请求（`WXBOT_EVAL_RESERVE`）和每分钟 4000 token（`WXBOT_EVAL_TOKEN_RESERVE`），用到这条线就停下来等，所以 1000 道题可能要跑两三天。这种评测不要用 `--pipe --wait`，换成起一个有名字的后台单元，比如 `systemd-run --unit=wxbot-eval-qwen ...`，用 `journalctl -u wxbot-eval-qwen -f` 看进度。
 
+Groq 还限制**每天的 token**，每个模型 20 万，到了上限之前返回头里看不出来。评测每次调用都会记进 `data/eval/tokens.jsonl`；线上机器人用的模型，评测每天最多用 12 万（`WXBOT_EVAL_LIVE_DAILY_TOKENS`；机器人平时一天大约用 1 万，最多的一天是迎新那天，57740），其他模型最多 19 万（`WXBOT_EVAL_DAILY_TOKENS`）。一次 RAG 回答大约 1500 token，所以每个模型一天大约只能测 80 道题。跑模型的评测要加 `--sample N`：从题库里固定随机取 N 道，每次运行取到的都一样；N 调大时，原来那些题都还在里面，只会补问新加的题。规则和基线不用模型，可以跑全部题目。
+
 问题原文会发给模型服务商（不含用户 id）。回答按问题的哈希存在 `rag_cache` 里，缓存 `WXBOT_RAG_CACHE_DAYS`（7）天；超过回复时间的调用会在后台跑完并写进缓存。模型摘的句子一句都发不出去时，会把原因发回给模型，在后台再问一次（`WXBOT_RAG_RETRY=1`）；日志里会写 `rag: retry for … found quotes` 或 `still has nothing to send`，重试得到的缓存回答，详情里带 `retry after …`。
 
 告警送达记账：成功后才开始正常冷却；失败时在 60 秒后的下一条同类日志出现时重试，不增加定时器。原始日志留在本机。管理员若只有 MP/PC 渠道，改用已配置的 MonashGuide 作者账号兜底，不能把空 ClawBot 收件人列表当成成功。本次仅本地测试，未部署生产。
