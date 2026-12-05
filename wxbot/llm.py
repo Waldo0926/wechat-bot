@@ -6,6 +6,7 @@ _MODEL pick the provider and nothing else knows which it is. Only free models ar
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ from pathlib import Path
 import aiohttp
 
 from . import config
+
+log = logging.getLogger(__name__)
 
 
 class LLMError(Exception):
@@ -103,27 +106,25 @@ class Reply:
 _THINK = re.compile(r"<think>.*?</think>", re.S)
 
 
-def extra_fields() -> dict:
+def _parse_extra(raw: str, env_name: str) -> dict:
     try:
-        extra = json.loads(config.LLM_EXTRA) if config.LLM_EXTRA else {}
+        extra = json.loads(raw) if raw else {}
     except ValueError:
-        raise LLMError("WXBOT_LLM_EXTRA is not valid JSON")
+        raise LLMError(f"{env_name} is not valid JSON")
     return extra if isinstance(extra, dict) else {}
 
 
-async def chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: float, model: str | None = None,
-               max_tokens: int = 300, base: str | None = None, key: str | None = None,
-               extra: dict | None = None) -> Reply:
-    """base, key and extra default to the WXBOT_LLM_* settings (eval's judge passes its own)."""
-    key = key if key is not None else config.LLM_KEY
-    if not key:
-        raise LLMError("WXBOT_LLM_KEY is not set")
-    body = {"model": model or config.LLM_MODEL, "messages": messages, "temperature": 0, "max_tokens": max_tokens,
-            **(extra_fields() if extra is None else extra)}
+def extra_fields() -> dict:
+    return _parse_extra(config.LLM_EXTRA, "WXBOT_LLM_EXTRA")
+
+
+async def _post_chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: float,
+                     model: str, max_tokens: int, base: str, key: str, extra: dict) -> Reply:
+    body = {"model": model, "messages": messages, "temperature": 0, "max_tokens": max_tokens, **extra}
     start = time.monotonic()
     global RATE_LIMITED, LAST_RETRY_AFTER
     try:
-        async with http.post(f"{(base or config.LLM_BASE).rstrip('/')}/chat/completions", json=body,
+        async with http.post(f"{base.rstrip('/')}/chat/completions", json=body,
                              headers={"Authorization": f"Bearer {key}"},
                              timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
             _note_quota(body["model"], resp.headers)
@@ -148,3 +149,39 @@ async def chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: fl
                or int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0))
     return Reply(_THINK.sub("", text).strip(), int(usage.get("prompt_tokens") or 0),
                  int(usage.get("completion_tokens") or 0), time.monotonic() - start)
+
+
+async def chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: float, model: str | None = None,
+               max_tokens: int = 300, base: str | None = None, key: str | None = None,
+               extra: dict | None = None) -> Reply:
+    """base, key and extra default to the WXBOT_LLM_* settings (eval's judge passes its own)."""
+    use_default = base is None and key is None
+    eff_key = key if key is not None else config.LLM_KEY
+    if not eff_key:
+        raise LLMError("WXBOT_LLM_KEY is not set")
+    eff_base = base or config.LLM_BASE
+    eff_model = model or config.LLM_MODEL
+    eff_extra = extra_fields() if extra is None else extra
+    start = time.monotonic()
+    try:
+        return await _post_chat(
+            http, messages, timeout=timeout, model=eff_model, max_tokens=max_tokens,
+            base=eff_base, key=eff_key, extra=eff_extra,
+        )
+    except LLMError as exc:
+        can_fallback = (
+            use_default
+            and config.LLM_FALLBACK_BASE
+            and config.LLM_FALLBACK_MODEL
+            and (model is None or model == config.LLM_MODEL)
+        )
+        left = timeout - (time.monotonic() - start)
+        if not can_fallback or left < 0.8:
+            raise
+        fb_key = config.LLM_FALLBACK_KEY or "ollama"
+        fb_extra = _parse_extra(config.LLM_FALLBACK_EXTRA, "WXBOT_LLM_FALLBACK_EXTRA")
+        log.warning("llm primary failed (%s); falling back to %s (%.1fs left)", exc, config.LLM_FALLBACK_MODEL, left)
+        return await _post_chat(
+            http, messages, timeout=left, model=config.LLM_FALLBACK_MODEL, max_tokens=max_tokens,
+            base=config.LLM_FALLBACK_BASE, key=fb_key, extra=fb_extra,
+        )

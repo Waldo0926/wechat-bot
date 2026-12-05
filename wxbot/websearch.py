@@ -23,6 +23,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from urllib.parse import urlparse
 
 import aiohttp
 
@@ -184,6 +185,52 @@ def _is_malaysia_or_global_url(url: str | None) -> bool:
     return any(p in low for p in ("monash.edu.my", "/malaysia", "/policy-bank"))
 
 
+def _url_in_domains(url: str, domains: list[str]) -> bool:
+    if not domains:
+        return True
+    host = (urlparse(url).hostname or "").lower()
+    return any(host == d.lower() or host.endswith(f".{d.lower()}") for d in domains)
+
+
+async def searxng_search(http: aiohttp.ClientSession, query: str, *, domains: list[str] | None = None,
+                         max_results: int = 4, timeout: float | None = None) -> list[Hit]:
+    """Search official Monash websites via a self-hosted SearXNG JSON endpoint (zero API quota)."""
+    if not config.SEARXNG_URL:
+        return []
+    use_domains = config.TAVILY_DOMAINS if domains is None else domains
+    scoped_q = query
+    if use_domains:
+        site_filter = " OR ".join(f"site:{d}" for d in use_domains)
+        scoped_q = f"({site_filter}) {query}"
+    try:
+        async with http.get(
+            f"{config.SEARXNG_URL}/search",
+            params={"q": scoped_q, "format": "json"},
+            timeout=aiohttp.ClientTimeout(total=timeout or config.SEARXNG_TIMEOUT),
+        ) as resp:
+            if resp.status != 200:
+                log.warning("searxng HTTP %s: %s", resp.status, (await resp.text())[:160])
+                return []
+            data = await resp.json(content_type=None)
+    except Exception as exc:
+        log.warning("searxng failed: %s", exc)
+        return []
+    results = [
+        r for r in (data.get("results") or [])
+        if isinstance(r, dict) and r.get("content") and r.get("url")
+        and _url_in_domains(str(r["url"]), use_domains)
+    ]
+    results.sort(key=lambda r: _prefer_malaysia(str(r["url"])))
+    hits: list[Hit] = []
+    for idx, r in enumerate(results[:max_results], 1):
+        url = str(r["url"]).strip()
+        title = str(r.get("title") or url).strip()[:120]
+        content = _MD_HEADING.sub("", str(r.get("content") or "")).strip()
+        hits.append(Hit(id=-idx, source="hub_guide", ref_id=f"web-{idx}", url=url, title=title,
+                        text=f"{title}\n{content}", score=float(r.get("score") or 0.0)))
+    return hits
+
+
 async def tavily_search(http: aiohttp.ClientSession, query: str, *, domains: list[str] | None = None,
                         max_results: int = 4, timeout: float | None = None) -> list[Hit]:
     """Search official Monash websites via Tavily and return Hit objects compatible with rag.ground()."""
@@ -245,8 +292,8 @@ async def _quote_from_hits(http: aiohttp.ClientSession, question: str, hits: lis
 
 async def official_fallback(http: aiohttp.ClientSession | None, kb: KB, rag_inst: Rag | None,
                             question: str, timeout: float = 8.0) -> WebAnswer | None:
-    """Layer 2: rewrite query -> re-search local RAG -> Tavily monash.edu.my + monash.edu -> verbatim quotes."""
-    if not http or not config.LLM_KEY or not (config.TAVILY_KEY or config.QUERY_REWRITE):
+    """Layer 2: rewrite query -> re-search local RAG -> SearXNG/Tavily official search -> verbatim quotes."""
+    if not http or not config.LLM_KEY or not (config.SEARXNG_URL or config.TAVILY_KEY or config.QUERY_REWRITE):
         return None
     start = time.monotonic()
     queries = await rewrite_queries(http, question, timeout=min(3.5, timeout / 2))
@@ -271,14 +318,22 @@ async def official_fallback(http: aiohttp.ClientSession | None, kb: KB, rag_inst
                     return WebAnswer(text=text, route="rag_rewrite", detail=f"rewrite {why}",
                                      url=first_hit.url if first_hit else None, cited_qa_id=cited_qa)
 
-    # Step 2b: Tavily search across official Monash domains (monash.edu.my + monash.edu).
-    if not config.TAVILY_KEY:
+    # Step 2b: Official Monash search (self-hosted SearXNG first, Tavily fallback).
+    if not (config.SEARXNG_URL or config.TAVILY_KEY):
         return None
     left = timeout - (time.monotonic() - start)
     if left < 1.5:
         return None
     search_q = queries[0]
-    web_hits = await tavily_search(http, search_q, timeout=min(config.TAVILY_TIMEOUT, left * 0.6))
+    engine = "searxng"
+    web_hits: list[Hit] = []
+    if config.SEARXNG_URL:
+        web_hits = await searxng_search(http, search_q, timeout=min(config.SEARXNG_TIMEOUT, left * 0.6))
+    if not web_hits and config.TAVILY_KEY:
+        left_search = timeout - (time.monotonic() - start)
+        if left_search >= 1.5:
+            engine = "tavily"
+            web_hits = await tavily_search(http, search_q, timeout=min(config.TAVILY_TIMEOUT, left_search * 0.6))
     if not web_hits:
         return None
     left = timeout - (time.monotonic() - start)
@@ -289,7 +344,7 @@ async def official_fallback(http: aiohttp.ClientSession | None, kb: KB, rag_inst
         return None
     url = first_hit.url if first_hit else None
     auto_src = "auto_web" if _is_malaysia_or_global_url(url) else None
-    return WebAnswer(text=text, route="web_rag", detail=f"tavily {why}", url=url, auto_source=auto_src)
+    return WebAnswer(text=text, route="web_rag", detail=f"{engine} {why}", url=url, auto_source=auto_src)
 
 
 _LIFE_SYS = (

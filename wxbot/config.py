@@ -107,6 +107,12 @@ LLM_MODEL = os.environ.get("WXBOT_LLM_MODEL", "glm-4-flash")
 # Extra JSON fields for the request body, for what one provider needs and another rejects, e.g. turning off
 # "thinking": {"reasoning_effort": "none"} on Groq's qwen3, {"thinking": {"type": "disabled"}} on GLM-4.7-Flash.
 LLM_EXTRA = os.environ.get("WXBOT_LLM_EXTRA", "")
+# Optional secondary OpenAI-compatible endpoint (e.g. a local Ollama gateway over a loopback tunnel) used only
+# when the primary provider returns HTTP 429 or a transient error and enough time remains in the call budget.
+LLM_FALLBACK_BASE = os.environ.get("WXBOT_LLM_FALLBACK_BASE", "").rstrip("/")
+LLM_FALLBACK_KEY = os.environ.get("WXBOT_LLM_FALLBACK_KEY", "")
+LLM_FALLBACK_MODEL = os.environ.get("WXBOT_LLM_FALLBACK_MODEL", "")
+LLM_FALLBACK_EXTRA = os.environ.get("WXBOT_LLM_FALLBACK_EXTRA", "")
 # How long a question with nothing else to answer it may wait for the model. On the 公众号 a wait over 4 s turns
 # into "我还在查" and the answer comes with the next message (mp.LATE); a question the rules did answer only waits
 # for what is left of the 4 s.
@@ -128,8 +134,11 @@ ADMIN_LLM_EXTRA = os.environ.get("WXBOT_ADMIN_LLM_EXTRA", "")
 ADMIN_LLM_TIMEOUT = float(os.environ.get("WXBOT_ADMIN_LLM_TIMEOUT", "12"))
 
 # Layer 2 official-website fallback & query rewrite (wxbot/websearch.py).
-# Setting WXBOT_TAVILY_KEY turns on LLM query rewriting (re-checking local RAG first) + Tavily official search
-# across monash.edu.my and monash.edu, verified through the same verbatim quote checker as rag.py.
+# Setting WXBOT_SEARXNG_URL (self-hosted JSON search, tried first) or WXBOT_TAVILY_KEY turns on LLM query
+# rewriting (re-checking local RAG first) + official-domain search across monash.edu.my and monash.edu,
+# verified through the same verbatim quote checker as rag.py.
+SEARXNG_URL = os.environ.get("WXBOT_SEARXNG_URL", "").rstrip("/")
+SEARXNG_TIMEOUT = float(os.environ.get("WXBOT_SEARXNG_TIMEOUT", "6"))
 TAVILY_KEY = os.environ.get("WXBOT_TAVILY_KEY", "")
 TAVILY_DOMAINS = [d.strip() for d in os.environ.get("WXBOT_TAVILY_DOMAINS", "monash.edu.my,monash.edu").split(",")
                   if d.strip()]
