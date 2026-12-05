@@ -172,3 +172,99 @@ def test_eval_leaves_the_web_layers_out_unless_asked(kb, tmp_path, monkeypatch):
     assert config.TAVILY_KEY == "" and config.AI_LIFE is False
     results = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))
     assert results["rule"]["mode"] == "rule"
+
+
+# -- long runs on a free tier -----------------------------------------------------------------------------
+
+def test_a_stopped_run_goes_on_where_it_stopped(kb, tmp_path, monkeypatch):
+    asked = []
+
+    async def answer(self, question, budget_s=None, *, allow_auto=True, context=""):
+        if len(asked) == 10:
+            raise KeyboardInterrupt                    # the run is stopped after ten questions
+        asked.append(question)
+        return None, "miss", ""
+    monkeypatch.setattr(evaluate.Brain, "answer", answer)
+    out = tmp_path / "EVAL.md"
+    with pytest.raises(KeyboardInterrupt):
+        asyncio.run(evaluate.main("rule", False, None, False, out))
+    progress = tmp_path / "eval" / "progress" / "rule.jsonl"
+    assert len(progress.read_text(encoding="utf-8").splitlines()) == 10
+
+    asked.clear()
+    monkeypatch.setattr(evaluate.Brain, "answer", lambda *a, **kw: _miss())
+    asyncio.run(evaluate.main("rule", False, None, False, out))
+    rows = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))["rule"]["rows"]
+    assert len(rows) == len(evaluate.load_questions()) and len({r["id"] for r in rows}) == len(rows)
+    assert not progress.exists()                       # done: the next run of this name starts over
+
+
+async def _miss():
+    return None, "miss", ""
+
+
+def test_a_rate_limit_is_waited_out_and_not_counted_as_an_answer(kb, tmp_path, monkeypatch):
+    from wxbot import llm
+    tries: dict[str, int] = {}
+
+    async def answer(self, question, budget_s=None, *, allow_auto=True, context=""):
+        tries[question] = tries.get(question, 0) + 1
+        if tries[question] == 1:
+            llm.RATE_LIMITED += 1                      # what llm.chat does on a 429
+            llm.LAST_RETRY_AFTER = 7.0
+            return None, "miss", "| rag error HTTP 429"
+        return "答案 https://example.com", "rag", "ok"
+    monkeypatch.setattr(evaluate.Brain, "answer", answer)
+    waits = []
+
+    async def wait(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(evaluate, "asyncio", SimpleNamespace(sleep=wait))
+    asyncio.run(evaluate.main("rule", False, None, False, tmp_path / "EVAL.md"))
+    rows = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))["rule"]["rows"]
+    assert all(r["route"] == "rag" for r in rows)
+    assert waits and set(waits) == {7.0}
+
+
+def test_eval_leaves_the_live_bot_its_share_of_the_quota(monkeypatch):
+    from wxbot import llm
+    waits = []
+
+    async def wait(seconds):
+        waits.append(seconds)
+    monkeypatch.setattr(evaluate, "asyncio", SimpleNamespace(sleep=wait))
+    monkeypatch.setattr(config, "LLM_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setattr(llm, "QUOTA", {"qwen/qwen3.8-27b": {"requests": 250, "tokens": 8000},
+                                       "openai/gpt-oss-20b": {"requests": 250, "tokens": 1000}})
+    asyncio.run(evaluate._mind_quota(["openai/gpt-oss-20b"]))
+    assert waits == []                                 # nobody else uses that one
+    asyncio.run(evaluate._mind_quota(["qwen/qwen3.8-27b"]))
+    assert waits == [evaluate.QUOTA_WAIT_S]            # 250 left, 300 kept for students
+    llm.QUOTA["qwen/qwen3.8-27b"] = {"requests": 900, "tokens": 3000}
+    asyncio.run(evaluate._mind_quota(["qwen/qwen3.8-27b"]))
+    assert waits[-1] == 30                             # half a minute's tokens kept as well
+
+
+def test_the_model_client_reports_a_rate_limit_and_the_quota_left(monkeypatch):
+    from wxbot import llm
+
+    async def completions(request):
+        return web.Response(status=429, text="rate limit", headers={
+            "retry-after": "12", "x-ratelimit-remaining-requests": "42", "x-ratelimit-remaining-tokens": "100",
+            "x-ratelimit-reset-requests": "2m59.56s"})
+    app = web.Application()
+    app.router.add_post("/v1/chat/completions", completions)
+    monkeypatch.setattr(llm, "QUOTA", {})
+    before = llm.RATE_LIMITED
+
+    async def go():
+        async with TestServer(app) as server:
+            import aiohttp
+            async with aiohttp.ClientSession() as http:
+                await llm.chat(http, [{"role": "user", "content": "x"}], timeout=5, model="m",
+                               base=f"http://127.0.0.1:{server.port}/v1", key="k", extra={})
+    with pytest.raises(llm.RateLimited) as exc:
+        asyncio.run(go())
+    assert isinstance(exc.value, llm.LLMError) and exc.value.retry_after == 12
+    assert llm.RATE_LIMITED == before + 1
+    assert llm.QUOTA["m"] == {"requests": 42, "tokens": 100, "reset_requests": 179.56}

@@ -29,6 +29,7 @@ The rates over a few questions (7 with no answer, about 43 judged) carry a 95% W
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import statistics
@@ -50,6 +51,17 @@ from .retrieve import Retriever
 QUESTIONS = Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
 LABELS = QUESTIONS.parent / "labels.jsonl"
 OVER_S = 4.0
+# Requests a day kept free on the live bot's own model (WXBOT_LLM_MODEL) while eval runs on it. Groq's free
+# tier gives each model 1000 a day and adds them back a little at a time, so a long run waits for them
+# instead of taking the students' share.
+RESERVE = int(os.environ.get("WXBOT_EVAL_RESERVE", "300"))
+OTHER_RESERVE = 20
+# And tokens a minute on that model: the free tier allows 8000, and a student asking while eval has just used
+# them all would get a 429 and be forwarded instead of answered. Eval waits until this many are back.
+TOKEN_RESERVE = int(os.environ.get("WXBOT_EVAL_TOKEN_RESERVE", "4000"))
+QUOTA_WAIT_S = 1800
+MAX_TRIES = 30
+log = logging.getLogger(__name__)
 
 JUDGE_BASE = os.environ.get("WXBOT_JUDGE_BASE", "") or config.LLM_BASE
 JUDGE_KEY = os.environ.get("WXBOT_JUDGE_KEY", "") or config.LLM_KEY
@@ -131,32 +143,91 @@ def _asks(questions: list[dict], variants: bool) -> list[tuple[dict, str, str | 
     return out
 
 
+async def _mind_quota(models: list[str]) -> None:
+    """Wait while a model has no more requests left today than it must keep."""
+    for m in models:
+        keep = RESERVE if m == config.LLM_MODEL else OTHER_RESERVE
+        while llm.QUOTA.get(m, {}).get("requests", keep + 1) <= keep:
+            log.info("eval: %s has %d requests left today, keeping %d; waiting %d min", m,
+                     llm.QUOTA[m]["requests"], keep, QUOTA_WAIT_S // 60)
+            await asyncio.sleep(QUOTA_WAIT_S)
+            llm.QUOTA[m]["requests"] = keep + 1        # the next call says how many there really are
+        if m == config.LLM_MODEL and llm.QUOTA.get(m, {}).get("tokens", TOKEN_RESERVE) < TOKEN_RESERVE:
+            # Tokens come back within the minute; half a minute is about what half the limit takes.
+            await asyncio.sleep(30)
+            llm.QUOTA[m]["tokens"] = TOKEN_RESERVE
+
+
+async def _retrying(call, what: str):
+    """Run call() again while it hit a 429. A rate limit is not an answer: counted as one, a run on the free
+    tier would measure the limit, not the model."""
+    for _ in range(MAX_TRIES):
+        before = llm.RATE_LIMITED
+        got = await call()
+        if llm.RATE_LIMITED == before:
+            return got
+        wait = min(max(llm.LAST_RETRY_AFTER, 5.0), 3600.0)
+        log.info("eval: %s hit a rate limit, again in %.0fs", what, wait)
+        await asyncio.sleep(wait)
+    return got
+
+
+def load_progress(path: Path | None) -> dict[str, dict]:
+    if not path or not path.exists():
+        return {}
+    done = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            d = json.loads(line)
+            done[d["id"]] = d
+    return done
+
+
 async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use_rag: bool,
               model: str | None = None, with_judge: bool = False, gap: float = 0.0,
-              variants: bool = False, baseline: bool = False) -> list[Row]:
+              variants: bool = False, baseline: bool = False, progress: Path | None = None) -> list[Row]:
+    """progress: a file each finished question is added to at once, so a run that stops (a day's quota, a
+    restart) goes on from there the next time with the same name, and nothing is asked twice."""
     retriever = Retriever(kb, embed.load())
     rag = Rag(kb, http, retriever, model, cache=False) if use_rag and not baseline else None
     brain = Brain(kb, http, set(), rag)
+    models = ([model or config.LLM_MODEL] if rag else []) + ([JUDGE_MODEL] if with_judge else [])
+    done = load_progress(progress)
+    if progress:
+        progress.parent.mkdir(parents=True, exist_ok=True)
+    asks = _asks(questions, variants)
     rows = []
-    for q, qid, mr, text in _asks(questions, variants):
+    for n, (q, qid, mr, text) in enumerate(asks, 1):
+        if qid in done:
+            rows.append(Row(**done[qid]))
+            continue
+        await _mind_quota(models)
         hits = retriever.search(text)
-        start = time.monotonic()
-        if baseline:
-            top = next((h.url for h in hits if h.url), None)
-            reply, route, detail = top, "retrieval" if top else "miss", "top1"
-        else:
+
+        async def ask():
+            start = time.monotonic()
+            if baseline:
+                top = next((h.url for h in hits if h.url), None)
+                return top, "retrieval" if top else "miss", "top1", 0.0
             # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
             # allow_auto=False: eval runs on the live knowledge base, and an answer found on the web or by the
             # AI life layer must not be saved into it as a new Q&A because a test question asked it.
             reply, route, detail = await brain.answer(text, MP_BUDGET_S, allow_auto=False)
-        seconds = time.monotonic() - start
+            return reply, route, detail, time.monotonic() - start
+
+        reply, route, detail, seconds = await _retrying(ask, qid)
         want = _keys(q["expected_urls"])
         row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
                   bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
                   rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr)
         if with_judge and q["answerable"] and not mr:
-            row.correct = await judge(http, q, reply) if reply else 0
+            row.correct = (await _retrying(lambda: judge(http, q, reply), f"judge {qid}")) if reply else 0
         rows.append(row)
+        if progress:
+            with progress.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+        if n % 50 == 0:
+            log.info("eval: %d/%d asked", n, len(asks))
         if gap and row.rag not in ("-", "skipped", "cached", "no chunks"):
             # A free tier's tokens-per-minute limit would otherwise turn most of a run into 429 errors,
             # which measures the limit, not the model.
@@ -280,7 +351,7 @@ def report(results: dict[str, dict], n_questions: int) -> str:
 
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
                questions_path: Path = QUESTIONS, gap: float = 0.0, *, variants: bool = False,
-               baseline: bool = False, web: bool = False) -> dict[str, Any]:
+               baseline: bool = False, web: bool = False, fresh: bool = False) -> dict[str, Any]:
     if not web:
         # The rules and the RAG answer only, as every run before the web and AI life layers existed: a run is
         # then comparable with the old ones, and 400 reworded questions do not use up the Tavily quota.
@@ -289,10 +360,13 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
     questions = load_questions(questions_path)
     store = config.DATA / "eval" / "results.json"
     results = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
+    progress = config.DATA / "eval" / "progress" / f"{slug(name)}.jsonl"
+    if fresh and progress.exists():
+        progress.unlink()
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
         rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge, gap=gap,
-                         variants=variants, baseline=baseline)
+                         variants=variants, baseline=baseline, progress=progress)
     use_rag = use_rag and not baseline
     results[name] = {
         "mode": ("baseline" if baseline else "rag" if use_rag else "rule") + (" + web" if web else ""),
@@ -305,4 +379,9 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     out.write_text(report(results, len(questions)), encoding="utf-8")
+    progress.unlink(missing_ok=True)          # saved in results.json now; a new run of this name starts over
     return summary(results[name]["rows"])
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^\w.-]+", "-", name).strip("-") or "run"

@@ -3,6 +3,25 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-07
+
+### Added / 新增
+- **About 1000 generated eval questions (`eval-generate`, `wxbot/evalgen.py`).** 50 hand-written questions give a
+  95% interval about 25 points wide, too wide to compare models. Questions are now also written by a model from
+  the taught pairs, articles, Hub FAQ and a fixed sample of Hub pages, with the document's link as the expected
+  link. Reference points must be copied word for word from the document and are checked against it; questions
+  that copy a title or a taught phrasing, and near duplicates, are dropped. About 120 are questions the bot
+  should forward. /
+  **大约 1000 道自动生成的评测题（`eval-generate`，`wxbot/evalgen.py`）。** 50 道人工题的 95% 区间大约 25 个百分点宽，
+  比不出模型高低。现在用模型从已教问答、公众号文章、Hub FAQ 和固定抽样的 Hub 页面出题，资料的链接就是期望链接。参考要点必须
+  从资料原文一字不差地摘，并核对确实在原文里；照抄标题或已教问法的题、几乎重复的题会丢掉。另有大约 120 道应该转人工的题。
+- **Eval runs that last days on the free tier.** Progress is saved after each question and a stopped run goes on
+  (`--fresh` starts over); a 429 is waited out and asked again instead of counted as a wrong answer; and eval
+  keeps 300 requests a day and half the tokens a minute of the live bot's model free, so students still get
+  answers while it runs. /
+  **能在免费额度上跑好几天的评测。** 每道题做完就存进度，停了再跑会接着来（`--fresh` 从头开始）；遇到 429 会等完再问，
+  不算答错；评测给线上机器人用的模型每天留 300 次请求和每分钟一半的 token，跑评测时同学照样有额度问问题。
+
 ## 2026-12-06
 
 What the first misses export showed (225 distinct questions of the last 90 days, read one by one). /
