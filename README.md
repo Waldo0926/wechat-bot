@@ -144,6 +144,13 @@ model, unanswerable questions left alone, quotes not found in their passages, ti
 run. The judge only compares a reply with the expected points, so it does not catch an added step; replies are also
 read by hand against their passages. The current numbers are in [docs/EVAL.md](docs/EVAL.md).
 
+50 questions are too few to tell two models apart, so `eval-generate` writes about 1000 more from the taught pairs,
+articles and Hub pages (each reference point copied word for word from its source). A model run on the free tier
+gets about 80 questions a day, so use `--sample N`; eval keeps part of the live bot's quota free while it runs.
+`label-export`/`label-import` mark a run by hand, `misses-export` lists the questions that failed in real use, and
+`eval-diff` compares two runs. Details and the `WXBOT_EVAL_*` / `WXBOT_JUDGE_*` settings are in
+[docs/OPERATIONS.md](docs/OPERATIONS.md) §10 and §11.
+
 ## Features
 
 - Chinese answers using Monash Hub's own translations; text with no reviewed Chinese is never pasted in English;
@@ -209,12 +216,12 @@ Requires Python 3.12.
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                          # 80+ tests, no network needed
+.venv/bin/python -m pytest -q                          # 900+ tests, no network needed
 WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
 ```
 
-CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,coverage}`.
+CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`.
 
 For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub files
 `frontend/i18n/index.ts` and `frontend/i18n/handbook-terms.ts` in `$WXBOT_HOME/data/hub-i18n/`

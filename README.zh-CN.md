@@ -102,6 +102,8 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 
 打开后，问题原文（不含用户 id）会发给模型服务商。和规则比效果如何，见 [docs/EVAL.md](docs/EVAL.md)：`python -m wxbot eval --mode rule|rag [--judge] [--variants] [--baseline]` 跑 `eval/questions.jsonl` 里的 50 道题，报告检索命中@5、回答带正确链接、固定裁判模型打分的正确率、不该答的没乱答、摘句对不上原文的比例、超时和 P50/P95 耗时，每次运行一行。裁判只对照参考要点打分，看不出多补的步骤，所以回答还要逐条人工对照原文核对。最新结果见 [docs/EVAL.md](docs/EVAL.md)。
 
+50 道题太少，比不出两个模型的高低，所以 `eval-generate` 从已教问答、公众号文章和 Hub 页面再出大约 1000 道（参考要点都从原文一字不差地摘）。免费额度下一个模型一天大约只能测 80 道，要加 `--sample N`；评测跑的时候会给线上机器人留出一部分额度。`label-export`/`label-import` 用来人工给一次评测打分，`misses-export` 导出实际使用中答不上的问题，`eval-diff` 逐题对比两次评测。具体用法和 `WXBOT_EVAL_*`、`WXBOT_JUDGE_*` 这些设置见 [docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md) 第 10、11 节
+
 ## 功能
 
 - 用 Monash Hub 自己的中文翻译回答；没有校对过的中文就不贴英文长段落，改给 Handbook 链接，机器翻译会注明。
@@ -151,12 +153,12 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                          # 80 多个测试，不需要联网
+.venv/bin/python -m pytest -q                          # 900 多个测试，不需要联网
 WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,coverage}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 
