@@ -1,4 +1,4 @@
 -r requirements.txt
-pytest>=8
+pytest>=9.2.0
 # tests/test_chunks.py builds vectors with a fake model
-numpy>=1.26
+numpy>=2.5.5

@@ -1,4 +1,4 @@
-aiohttp>=3.9
-jieba>=0.42
-beautifulsoup4>=4.12
-qrcode[pil]>=7.4
+aiohttp>=3.14.5
+jieba>=0.42.1
+beautifulsoup4>=4.15.0
+qrcode[pil]>=8.2
