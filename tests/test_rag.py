@@ -243,6 +243,30 @@ def run(kb, llm_server, steps, monkeypatch):
     return asyncio.run(go())
 
 
+def test_the_passage_search_runs_while_the_rules_are_still_looking(kb, monkeypatch):
+    # With a reranker the search takes most of a second; after the rules it left the model too little of the
+    # 4 s budget, so it starts first and the rules' Hub lookup hides it.
+    order = []
+    search, rules = Retriever.search, Brain._rules
+
+    def slow_search(self, question, *a, **kw):
+        order.append("search")
+        return search(self, question, *a, **kw)
+
+    async def slow_rules(self, question):
+        await asyncio.sleep(0.2)
+        order.append("rules done")
+        return await rules(self, question)
+    monkeypatch.setattr(Retriever, "search", slow_search)
+    monkeypatch.setattr(Brain, "_rules", slow_rules)
+
+    async def steps(b):
+        return await b.handle(USER, "学生签证怎么续签")
+    outs = run(kb, FakeLLM(), steps, monkeypatch)
+    assert order == ["search", "rules done"]          # one search, started before the rules finished
+    assert "EMGS" in outs[0].text
+
+
 def test_a_question_the_rules_miss_is_answered_from_the_passages_with_sources(kb, monkeypatch):
     fake = FakeLLM()
 

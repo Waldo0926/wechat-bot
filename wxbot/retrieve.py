@@ -7,9 +7,11 @@ scale. Either list alone still works: without onnxruntime the vector list is sim
 from __future__ import annotations
 
 import os
+import sqlite3
 import threading
 from dataclasses import dataclass
 
+from . import config
 from .chunks import SCHEMA
 from .embed import Embedder
 from .kb import KB, _Index, synonym_rewriter, tokens
@@ -34,12 +36,19 @@ class Hit:
     score: float                # RRF
     lex: float | None = None    # IDF coverage of the question, when in the lexical list
     cos: float | None = None    # cosine, when in the vector list
+    rerank: float | None = None # the cross-encoder's score, when reranking is on
 
 
 class Retriever:
-    def __init__(self, kb: KB, embedder: Embedder | None = None):
+    def __init__(self, kb: KB, embedder: Embedder | None = None, reranker=None):
         self.kb = kb
+        self.reranker = reranker
         kb.db.executescript(SCHEMA)
+        # A connection of its own: Brain.answer runs search() in a thread while the rules read through kb.db,
+        # and one sqlite3 connection used from two threads at once fails ("bad parameter or other API misuse").
+        path = kb.db.execute("PRAGMA database_list").fetchone()[2]
+        self._db = sqlite3.connect(path, check_same_thread=False) if path else kb.db
+        self._db.row_factory = sqlite3.Row
         self.embedder = embedder
         self._lock = threading.Lock()
         self._sig: tuple | None = None
@@ -50,19 +59,23 @@ class Retriever:
         self._toks: dict[int, tuple[str, set[str]]] = {}
 
     def _signature(self) -> tuple:
-        n, last = self.kb.db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
+        n, last = self._db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
         model = self.embedder.name if self.embedder is not None else ""
-        embedded = self.kb.db.execute("SELECT COUNT(*) FROM chunk WHERE vec IS NOT NULL AND model=?",
-                                      (model,)).fetchone()[0]
-        return n, last, embedded, self.kb.kv_get("synonyms")
+        embedded = self._db.execute("SELECT COUNT(*) FROM chunk WHERE vec IS NOT NULL AND model=?",
+                                   (model,)).fetchone()[0]
+        return n, last, embedded, self._synonyms()
+
+    def _synonyms(self) -> str:
+        row = self._db.execute("SELECT value FROM kv WHERE key='synonyms'").fetchone()
+        return row["value"] if row else ""
 
     def _load(self) -> None:
         """Read the table again when it changed (another process ran `index`)."""
         sig = self._signature()
         if sig == self._sig:
             return
-        rows = self.kb.db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
-        rewrite = synonym_rewriter(self.kb.synonyms()) or (lambda text: text)
+        rows = self._db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
+        rewrite = synonym_rewriter([g.split("=") for g in sig[3].split("\n") if "=" in g]) or (lambda text: text)
         if sig[3] != (self._sig or (None,) * 4)[3]:
             self._toks = {}
         # jieba takes seconds over a few thousand chunks; after a sync only the changed ones are cut again.
@@ -109,8 +122,17 @@ class Retriever:
             h = fused.setdefault(cid, self._hit(rows[cid]))
             h.score += 1 / (RRF_K + rank)
             h.cos = s
+        ranked = sorted(fused.values(), key=lambda h: -h.score)
+        if self.reranker is not None and len(ranked) > 1:
+            # The cross-encoder reads question and chunk together (wxbot/rerank.py). It only reorders: a chunk
+            # the search did not find is not added.
+            pool = ranked[:config.RERANK_POOL]
+            scores = self.reranker.scores(question, [h.text for h in pool])
+            for h, s in zip(pool, scores):
+                h.rerank = float(s)
+            ranked = sorted(pool, key=lambda h: -h.rerank) + ranked[config.RERANK_POOL:]
         out, per = [], {}
-        for h in sorted(fused.values(), key=lambda h: -h.score):
+        for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"
             if per.get(key, 0) >= per_url:
                 continue

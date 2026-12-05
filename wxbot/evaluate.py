@@ -43,7 +43,7 @@ import asyncio
 
 import aiohttp
 
-from . import config, embed, hub, llm, metamorphic
+from . import config, embed, hub, llm, metamorphic, rerank
 from .brain import MP_BUDGET_S, Brain
 from .kb import KB
 from .rag import Rag
@@ -200,7 +200,7 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
               variants: bool = False, baseline: bool = False, progress: Path | None = None) -> list[Row]:
     """progress: a file each finished question is added to at once, so a run that stops (a day's quota, a
     restart) goes on from there the next time with the same name, and nothing is asked twice."""
-    retriever = Retriever(kb, embed.load())
+    retriever = Retriever(kb, embed.load(), rerank.load())
     rag = Rag(kb, http, retriever, model, cache=False) if use_rag and not baseline else None
     brain = Brain(kb, http, set(), rag)
     models = ([model or config.LLM_MODEL] if rag else []) + ([JUDGE_MODEL] if with_judge else [])

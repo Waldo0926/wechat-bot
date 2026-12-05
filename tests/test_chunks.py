@@ -204,6 +204,29 @@ def test_hybrid_search_ranks_what_both_lists_agree_on_first(kb, monkeypatch):
     assert {h.source for h in hits[:2]} == {"qa", "hub_faq"}
 
 
+class FakeReranker:
+    """Puts one given chunk first and keeps the order of the rest, so the order it gives is known."""
+    def __init__(self, text):
+        self.text = text
+        self.seen = []
+
+    def scores(self, question, passages):
+        self.seen.append(len(passages))
+        return np.array([1.0 if p == self.text else -k for k, p in enumerate(passages)], dtype=np.float32)
+
+
+def test_a_reranker_reorders_what_the_search_found_and_adds_nothing(kb, monkeypatch):
+    run_build(kb, monkeypatch, embedder=FakeEmbedder())
+    plain = Retriever(kb, FakeEmbedder()).search("学费怎么交")
+    last = plain[-1]
+    fake = FakeReranker(last.text)
+    hits = Retriever(kb, FakeEmbedder(), fake).search("学费怎么交")
+    assert hits[0].id == last.id and hits[0].rerank == 1.0
+    assert {h.id for h in hits} == {h.id for h in plain} and fake.seen == [len(plain)]
+    monkeypatch.setattr(config, "RERANK_POOL", 1)
+    assert [h.id for h in Retriever(kb, FakeEmbedder(), fake).search("学费怎么交")] == [h.id for h in plain]
+
+
 def test_one_page_gets_at_most_two_places(kb, monkeypatch):
     run_build(kb, monkeypatch)
     hits = Retriever(kb).search("新生报到要带护照和录取信", limit=5)
@@ -214,6 +237,31 @@ def test_search_sees_a_new_index_without_a_restart(kb, monkeypatch):
     r = Retriever(kb)
     assert r.search("宿舍怎么申请") == []
     run_build(kb, monkeypatch)
+    assert r.search("宿舍怎么申请")[0].source == "qa"
+
+
+def test_search_in_a_thread_does_not_share_the_rules_connection(kb, monkeypatch):
+    # Brain.answer searches in a thread while the rules read the same database; through one sqlite3
+    # connection that failed on the VPS with "bad parameter or other API misuse".
+    import threading
+    run_build(kb, monkeypatch)
+    r = Retriever(kb)
+    assert r._db is not kb.db
+    errors = []
+
+    def searching():
+        try:
+            for _ in range(30):
+                kb.kv_set("synonyms", "")          # what the rules can do meanwhile: a new index to load
+                r.search("宿舍怎么申请")
+        except Exception as exc:                   # noqa: BLE001
+            errors.append(exc)
+    t = threading.Thread(target=searching)
+    t.start()
+    while t.is_alive():
+        kb.match_qa("宿舍怎么申请")
+    t.join()
+    assert errors == []
     assert r.search("宿舍怎么申请")[0].source == "qa"
 
 

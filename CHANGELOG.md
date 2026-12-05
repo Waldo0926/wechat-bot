@@ -3,6 +3,35 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-06
+
+### Added / 新增
+- **bge-m3 as a vector model, and an optional reranker (`wxbot/rerank.py`).** On the 1081 answerable eval
+  questions the right page was in the 5 passages the model sees for 71% of them with bge-small, 77% with
+  `WXBOT_EMBED_MODEL=BAAI/bge-m3` (0.13 s a question) and 79% with bge-m3 plus
+  `WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` (0.8 s). Both stay off until set in
+  `.env`; switching the vector model means embedding every passage again (operations §10). /
+  **可以用 bge-m3 做向量模型，另加一个可选的重排模型（`wxbot/rerank.py`）。** 在 1081 道有答案的评测题上，模型能看到的
+  5 段里有正确页面的比例：bge-small 是 71%，`WXBOT_EMBED_MODEL=BAAI/bge-m3` 是 77%（每题 0.13 秒），bge-m3 加上
+  `WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` 是 79%（0.8 秒）。两个都要在 `.env` 里设置才会
+  打开；换向量模型要把所有片段重新算一遍（运维手册第 10 节）。
+
+### Changed / 改动
+- **The passage search starts before the rules.** A 300 question run with the reranker found the right page more
+  often but answered fewer right (52% to 42%), because the search ran after the rules and its extra time came out
+  of the 4 s reply budget: 40% of the model calls timed out. Started first, it runs while the rules wait for the
+  Hub; on 90 questions the timeouts went back to 8% and 61% were answered right. /
+  **片段检索在规则之前就开始。** 开着重排跑 300 道题时，找到正确页面的更多了，答对的反而少了（52% 降到 42%）：检索排在规则
+  后面，多出来的时间从 4 秒的回复预算里扣，40% 的模型调用超时。现在检索先开始，和规则等 Hub 的时间重叠；在 90 道题上超时
+  回到 8%，答对 61%。
+
+### Fixed / 修复
+- **The retriever has its own database connection.** With the search in a thread, it and the rules used one
+  sqlite3 connection at the same time and eval stopped with "bad parameter or other API misuse". Found in eval,
+  before it reached the bot. /
+  **检索器用自己的数据库连接。** 检索放进线程以后，它和规则同时用同一个 sqlite3 连接，评测报错
+  “bad parameter or other API misuse”。是评测发现的，没有上线。
+
 ## 2026-12-05
 
 ### Added / 新增

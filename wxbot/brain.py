@@ -382,10 +382,13 @@ class Brain:
         question split over several messages is judged for risk as a whole.
         """
         start = time.monotonic()
+        codes = codes_in(question)
+        # The passage search starts before the rules, so with a reranker on it runs while they wait for the Hub.
+        # Not for a unit code: the rules almost always answer those.
+        pending = self.rag.search_soon(question) if self.rag is not None and not codes else None
         reply, route, detail, level = await self._rules(question)
         if level == "sure":
             return reply, route, detail
-        codes = codes_in(question)
         # A question naming a unit is the Handbook's, so the RAG answer is not asked, unless the Hub's card
         # for that unit does not answer it; then the RAG answer must be about that unit too.
         if self.rag is not None and (not codes or level == "check"):
@@ -394,7 +397,7 @@ class Brain:
             if has_answer and budget_s is not None:
                 timeout = min(timeout, budget_s - (time.monotonic() - start))
             if not (has_answer and timeout < 0.5):
-                got = await self.rag.answer(question, timeout)
+                got = await self.rag.answer(question, timeout, pending)
                 if got.text and codes and not codes & codes_in(got.text):
                     got.text, got.detail = None, f"{got.detail} other unit"
                 if got.text:
