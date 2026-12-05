@@ -414,7 +414,7 @@ class Brain:
             return reply, route, detail
 
         # Layer 2: query rewrite -> local RAG re-search -> Tavily monash.edu.my + monash.edu (verbatim quotes only).
-        if self.http is not None and (config.TAVILY_KEY or config.QUERY_REWRITE):
+        if self.http is not None and (config.SEARXNG_URL or config.TAVILY_KEY or config.QUERY_REWRITE):
             web_got = await websearch.official_fallback(self.http, self.kb, self.rag, question,
                                                         timeout=config.LLM_TIMEOUT)
             if web_got is not None:

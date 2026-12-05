@@ -368,7 +368,7 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
     if not web:
         # The rules and the RAG answer only, as every run before the web and AI life layers existed: a run is
         # then comparable with the old ones, and 400 reworded questions do not use up the Tavily quota.
-        config.TAVILY_KEY, config.QUERY_REWRITE, config.AI_LIFE = "", False, False
+        config.SEARXNG_URL, config.TAVILY_KEY, config.QUERY_REWRITE, config.AI_LIFE = "", "", False, False
     kb = KB(config.DB_FILE)
     llm.USAGE_LOG = config.DATA / "eval" / USAGE
     questions = pick(load_questions(questions_path), sample)

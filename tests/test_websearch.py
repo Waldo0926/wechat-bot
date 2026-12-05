@@ -291,3 +291,88 @@ def test_au_only_tavily_snippet_is_rejected_for_malaysia_question(tmp_path, monk
 
     asyncio.run(go())
 
+
+def test_llm_chat_falls_back_to_secondary_endpoint_on_429(monkeypatch):
+    calls: list[tuple[str, dict]] = []
+
+    async def primary_429(request):
+        calls.append(("primary", await request.json()))
+        return web.Response(status=429, text="rate limited", headers={"retry-after": "15"})
+
+    async def fallback_ok(request):
+        calls.append(("fallback", await request.json()))
+        return web.json_response({
+            "choices": [{"message": {"content": "fallback answer"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8},
+        })
+
+    app = web.Application()
+    app.router.add_post("/primary/chat/completions", primary_429)
+    app.router.add_post("/fallback/chat/completions", fallback_ok)
+
+    async def go():
+        async with TestServer(app) as srv, aiohttp.ClientSession() as http:
+            monkeypatch.setattr(config, "LLM_BASE", f"http://127.0.0.1:{srv.port}/primary")
+            monkeypatch.setattr(config, "LLM_KEY", "primary-key")
+            monkeypatch.setattr(config, "LLM_MODEL", "glm-4-flash")
+            monkeypatch.setattr(config, "LLM_EXTRA", "")
+            monkeypatch.setattr(config, "LLM_FALLBACK_BASE", f"http://127.0.0.1:{srv.port}/fallback")
+            monkeypatch.setattr(config, "LLM_FALLBACK_KEY", "ollama")
+            monkeypatch.setattr(config, "LLM_FALLBACK_MODEL", "gemma4:26b")
+            monkeypatch.setattr(config, "LLM_FALLBACK_EXTRA", '{"reasoning_effort": "none"}')
+
+            reply = await llm.chat(http, [{"role": "user", "content": "hi"}], timeout=5.0)
+            assert reply.text == "fallback answer"
+            assert [name for name, _ in calls] == ["primary", "fallback"]
+            assert calls[1][1]["model"] == "gemma4:26b"
+            assert calls[1][1]["reasoning_effort"] == "none"
+
+    asyncio.run(go())
+
+
+def test_searxng_search_filters_domains_and_works_without_tavily(tmp_path, monkeypatch):
+    async def no_hub(http, q, *a, **kw):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(hub, "key_dates", no_hub)
+    monkeypatch.setattr(config, "LLM_KEY", "llm-fake")
+    monkeypatch.setattr(config, "TAVILY_KEY", "")
+    monkeypatch.setattr(config, "AUTO_KB", True)
+
+    async def fake_searxng(request):
+        assert request.query.get("format") == "json"
+        assert "site:monash.edu.my" in (request.query.get("q") or "")
+        return web.json_response({"results": [
+            {"url": "https://evil-spam.example.com/monash",
+             "title": "Spam",
+             "content": "Fake third-party content that must be filtered out."},
+            {"url": "https://www.monash.edu.my/student-services/student-pass-renewal",
+             "title": "Student Pass Renewal",
+             "content": "You must submit your renewal application at least 3 months before expiry."},
+        ]})
+
+    app = web.Application()
+    app.router.add_get("/search", fake_searxng)
+
+    async def go():
+        async with TestServer(app) as srv, aiohttp.ClientSession() as http:
+            monkeypatch.setattr(config, "SEARXNG_URL", f"http://127.0.0.1:{srv.port}")
+            replies = [
+                json.dumps(["Monash Malaysia student pass renewal"]),
+                "[1] You must submit your renewal application at least 3 months before expiry.",
+            ]
+
+            async def fake_chat(h, messages, **kw):
+                return llm.Reply(replies.pop(0), 10, 10, 0.1)
+            monkeypatch.setattr(llm, "chat", fake_chat)
+
+            kb = KB(tmp_path / "kb.sqlite")
+            b = Brain(kb, http=http, admins={ADMIN})
+            outs = await b.handle(USER, "马校学生签提前多久续签")
+            assert "at least 3 months before expiry" in outs[0].text
+            assert "monash.edu.my" in outs[0].text
+            assert "evil-spam.example.com" not in outs[0].text
+
+    asyncio.run(go())
+
+
