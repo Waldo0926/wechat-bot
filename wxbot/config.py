@@ -91,8 +91,11 @@ EMBED_MODEL = os.environ.get("WXBOT_EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
 MODELS_DIR = Path(os.environ.get("WXBOT_MODELS_DIR", str(DATA / "models")))
 # Optional cross-encoder that reorders the first RERANK_POOL chunks the search finds (wxbot/rerank.py), written
 # as "repo:file" on Hugging Face, e.g. Xenova/bge-reranker-base:onnx/model_quantized.onnx. Off by default.
+# It reads at most RERANK_TOKENS of question and chunk together. Time grows with both numbers: on the VPS
+# 20 chunks of 512 took 1.5 s a question and 10 of 256 took 0.7 s, out of a 4 s reply budget.
 RERANK_MODEL = os.environ.get("WXBOT_RERANK_MODEL", "off")
-RERANK_POOL = int(os.environ.get("WXBOT_RERANK_POOL", "20"))
+RERANK_POOL = int(os.environ.get("WXBOT_RERANK_POOL", "10"))
+RERANK_TOKENS = int(os.environ.get("WXBOT_RERANK_TOKENS", "256"))
 
 # RAG mode (wxbot/rag.py): when the rules find nothing or only a weak match, a chat model answers from the chunks
 # above and must cite them. Off unless WXBOT_RAG=1; the rules stay the main path and the fallback. Any

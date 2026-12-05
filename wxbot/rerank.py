@@ -18,7 +18,6 @@ from . import config
 
 log = logging.getLogger(__name__)
 
-MAX_TOKENS = 512
 BATCH = 8
 _cache: dict[str, "OnnxReranker | None"] = {}
 
@@ -36,7 +35,7 @@ class OnnxReranker:
                                  allow_patterns=[model_file, model_file + "_data", "tokenizer.json"])
         self.name = name
         self.tokenizer = Tokenizer.from_file(os.path.join(path, "tokenizer.json"))
-        self.tokenizer.enable_truncation(MAX_TOKENS)
+        self.tokenizer.enable_truncation(config.RERANK_TOKENS)
         self.tokenizer.enable_padding()
         opts = onnxruntime.SessionOptions()
         opts.intra_op_num_threads = min(4, os.cpu_count() or 1)   # leave cores for the Hub on the same VPS

@@ -537,9 +537,23 @@ class Rag:
         log.info("rag: retry for %s found quotes after %s", ids, why)
         return text
 
-    async def answer(self, question: str, timeout: float) -> Result:
+    def search_soon(self, question: str) -> asyncio.Future:
+        """Start the search in a thread now and give its result to answer() later. Brain.answer calls this
+        before the rules, so a reranker's half second or so runs while the rules wait for the Hub, not after
+        (eval 2026-12: run one after the other, 40% of the answers in the 4 s budget timed out). When the rules
+        answer on their own the result is just not used."""
+        fut = asyncio.get_running_loop().run_in_executor(None, self.retriever.search, question)
+        fut.add_done_callback(lambda f: f.cancelled() or f.exception())   # never "exception was never retrieved"
+        return fut
+
+    async def answer(self, question: str, timeout: float, pending: asyncio.Future | None = None) -> Result:
         start = time.monotonic()
-        hits = await asyncio.get_running_loop().run_in_executor(None, self.retriever.search, question)
+        if pending is None:
+            pending = self.search_soon(question)
+        try:
+            hits = await asyncio.wait_for(asyncio.shield(pending), max(timeout, 0.05))
+        except TimeoutError:
+            return Result(None, f"search timeout {timeout:.1f}s", timed_out=True, seconds=time.monotonic() - start)
         if not hits:
             return Result(None, "no chunks")
         key = self._key(question, hits)
