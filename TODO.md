@@ -33,7 +33,7 @@ Issues: https://github.com/Waldo0926/wechat-bot/issues
 
 - [ ] [#16](https://github.com/Waldo0926/wechat-bot/issues/16) Turn off 公众号 location reporting / 关闭公众号位置上报
 - [ ] Change the WeChat ID of the account that scanned the ClawBot QR code to `MonashGuide` (the `进群` answer tells people to add it); WeChat allows one change a year / 把扫码那个微信号的微信号改成 `MonashGuide`（`进群` 的回答让大家加这个号，微信一年只能改一次）
-- [ ] Choose a licence if the repository is ever made public / 仓库公开前选择许可证
+- [x] Choose a licence if the repository is ever made public / 仓库公开前选择许可证
 
 ## Done / 已完成
 
