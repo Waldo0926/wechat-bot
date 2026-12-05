@@ -240,6 +240,31 @@ def test_search_sees_a_new_index_without_a_restart(kb, monkeypatch):
     assert r.search("宿舍怎么申请")[0].source == "qa"
 
 
+def test_search_in_a_thread_does_not_share_the_rules_connection(kb, monkeypatch):
+    # Brain.answer searches in a thread while the rules read the same database; through one sqlite3
+    # connection that failed on the VPS with "bad parameter or other API misuse".
+    import threading
+    run_build(kb, monkeypatch)
+    r = Retriever(kb)
+    assert r._db is not kb.db
+    errors = []
+
+    def searching():
+        try:
+            for _ in range(30):
+                kb.kv_set("synonyms", "")          # what the rules can do meanwhile: a new index to load
+                r.search("宿舍怎么申请")
+        except Exception as exc:                   # noqa: BLE001
+            errors.append(exc)
+    t = threading.Thread(target=searching)
+    t.start()
+    while t.is_alive():
+        kb.match_qa("宿舍怎么申请")
+    t.join()
+    assert errors == []
+    assert r.search("宿舍怎么申请")[0].source == "qa"
+
+
 def test_cli_index_and_search(kb, monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(config, "DB_FILE", tmp_path / "kb.sqlite")
     monkeypatch.setattr(embed, "load", lambda name=None: None)

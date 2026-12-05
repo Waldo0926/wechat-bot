@@ -7,6 +7,7 @@ scale. Either list alone still works: without onnxruntime the vector list is sim
 from __future__ import annotations
 
 import os
+import sqlite3
 import threading
 from dataclasses import dataclass
 
@@ -43,6 +44,11 @@ class Retriever:
         self.kb = kb
         self.reranker = reranker
         kb.db.executescript(SCHEMA)
+        # A connection of its own: Brain.answer runs search() in a thread while the rules read through kb.db,
+        # and one sqlite3 connection used from two threads at once fails ("bad parameter or other API misuse").
+        path = kb.db.execute("PRAGMA database_list").fetchone()[2]
+        self._db = sqlite3.connect(path, check_same_thread=False) if path else kb.db
+        self._db.row_factory = sqlite3.Row
         self.embedder = embedder
         self._lock = threading.Lock()
         self._sig: tuple | None = None
@@ -53,19 +59,23 @@ class Retriever:
         self._toks: dict[int, tuple[str, set[str]]] = {}
 
     def _signature(self) -> tuple:
-        n, last = self.kb.db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
+        n, last = self._db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
         model = self.embedder.name if self.embedder is not None else ""
-        embedded = self.kb.db.execute("SELECT COUNT(*) FROM chunk WHERE vec IS NOT NULL AND model=?",
-                                      (model,)).fetchone()[0]
-        return n, last, embedded, self.kb.kv_get("synonyms")
+        embedded = self._db.execute("SELECT COUNT(*) FROM chunk WHERE vec IS NOT NULL AND model=?",
+                                   (model,)).fetchone()[0]
+        return n, last, embedded, self._synonyms()
+
+    def _synonyms(self) -> str:
+        row = self._db.execute("SELECT value FROM kv WHERE key='synonyms'").fetchone()
+        return row["value"] if row else ""
 
     def _load(self) -> None:
         """Read the table again when it changed (another process ran `index`)."""
         sig = self._signature()
         if sig == self._sig:
             return
-        rows = self.kb.db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
-        rewrite = synonym_rewriter(self.kb.synonyms()) or (lambda text: text)
+        rows = self._db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
+        rewrite = synonym_rewriter([g.split("=") for g in sig[3].split("\n") if "=" in g]) or (lambda text: text)
         if sig[3] != (self._sig or (None,) * 4)[3]:
             self._toks = {}
         # jieba takes seconds over a few thousand chunks; after a sync only the changed ones are cut again.
