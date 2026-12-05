@@ -242,7 +242,7 @@ systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory=/o
 
 **更大的题库。** 50 道题的置信区间大约有 25 个百分点宽，两个模型基本分不出高低。`eval-generate` 从机器人回答用的资料里再出大约 1000 道：带链接的已教问答、公众号文章、Hub 的 FAQ，以及固定抽样的 400 个 Hub 页面（马来西亚 270 个，通用 130 个），每份两道；另外出大约 120 道应该转人工的题。出题模型（`openai/gpt-oss-120b`）必须从资料里一字不差地摘参考要点，摘的不在原文里就丢掉；照抄标题或已教问法的题、几乎重复的题也丢掉。生成的 `data/eval/questions-big.jsonl` 前面是 50 道人工写的题，后面是生成的（`g0001` 开始，每道带 `from` 说明出自哪份资料）。中途停了再跑一次会接着做。之后给 `eval` 加 `--questions data/eval/questions-big.jsonl`。
 
-**在免费额度上跑长评测。** 每做完一道题就写进 `data/eval/progress/<名字>.jsonl`，同名的评测停了再跑会接着来（`--fresh` 从头开始）。遇到 429 不算作答案，按服务商给的时间等完再问一次。Groq 每个模型每天 1000 次请求、每分钟 8000 token；评测会给线上机器人自己用的模型留出 300 次请求（`WXBOT_EVAL_RESERVE`）和每分钟 4000 token（`WXBOT_EVAL_TOKEN_RESERVE`），用到这条线就停下来等，所以 1000 道题可能要跑两三天。这种评测不要用 `--pipe --wait`，换成起一个有名字的后台单元，比如 `systemd-run --unit=wxbot-eval-qwen ...`，用 `journalctl -u wxbot-eval-qwen -f` 看进度。
+**在免费额度上跑长评测。** 每做完一道题就写进 `data/eval/progress/<名字>.jsonl`，同名的评测停了再跑会接着来（`--fresh` 从头开始）。遇到 429 不算作答案，按服务商给的时间等完再问一次。Groq 每个模型每天 1000 次请求、每分钟 8000 token；评测会给线上机器人自己用的模型留出 300 次请求（`WXBOT_EVAL_RESERVE`）和每分钟 4000 token（`WXBOT_EVAL_TOKEN_RESERVE`），用到这条线就停下来等。模型评测一天能跑多少题，主要看下面说的每天 token 上限。这种评测不要用 `--pipe --wait`，换成起一个有名字的后台单元，比如 `systemd-run --unit=wxbot-eval-qwen ...`，用 `journalctl -u wxbot-eval-qwen -f` 看进度。
 
 Groq 还限制**每天的 token**，每个模型 20 万，到了上限之前返回头里看不出来。评测每次调用都会记进 `data/eval/tokens.jsonl`；线上机器人用的模型，评测每天最多用 12 万（`WXBOT_EVAL_LIVE_DAILY_TOKENS`；机器人平时一天大约用 1 万，最多的一天是迎新那天，57740），其他模型最多 19 万（`WXBOT_EVAL_DAILY_TOKENS`）。一次 RAG 回答大约 1500 token，所以每个模型一天大约只能测 80 道题。跑模型的评测要加 `--sample N`：从题库里固定随机取 N 道，每次运行取到的都一样；N 调大时，原来那些题都还在里面，只会补问新加的题。规则和基线不用模型，可以跑全部题目。
 

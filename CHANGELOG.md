@@ -3,45 +3,7 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
-## 2026-12-09
-
-### Fixed / 修复
-- **A Hub card no longer blocks a better answer.** On the 1208 eval questions, 64 got Monash Hub's key dates
-  table or a degree or unit overview card, and only 12 of them were right: "公共假期关门的日期在哪里能看到" got the
-  next holidays, "药物科学学士的认证机构是哪家" got the degree's overview. The card was sent as the answer and the RAG
-  answer was never asked. Now when the question has a word the card does not (在哪, 怎么, 能不能, 认证, 学费, 申请
-  and so on), the RAG answer goes first and the card is sent only when there is none. For a question naming a
-  unit, the RAG answer must name that unit too. /
-  **Hub 的卡片不再挡住更好的答案。** 1208 道评测题里，有 64 道拿到的是 Monash Hub 的重要日期表或者学位、课程介绍卡，只对了
-  12 道：问"公共假期关门的日期在哪里能看到"给的是接下来的假期，问"药物科学学士的认证机构是哪家"给的是学位介绍。卡片直接当答案
-  发出去，RAG 根本没被问到。现在问题里有卡片上没有的词（在哪、怎么、能不能、认证、学费、申请等），就先让 RAG 答，RAG 答不出来
-  才发卡片。问题里有课程代码的，RAG 的答案也必须提到这门课。
-- **Lists and table rows are sent with what makes them readable.** 298 of the 1081 answerable eval questions
-  were forwarded, 172 of them with the right page found. The most common reason was that every quote the model
-  took was left out: 116 list headers ending in a colon, 109 list items and 110 table rows, which cannot be read
-  alone. A list header now goes with its list, a list item with its header and the rest of the list (one item
-  alone hides the others in "同时满足以下要求"), and a table row under the first row of its table. Still left out:
-  a header that points back ("如果你没有满足上述任何一项要求："), a list that may go on in the next chunk, and
-  anything longer than 360 characters. /
-  **列表和表格行会带上能看懂它的部分一起发。** 1081 道能答的评测题里有 298 道转了人工，其中 172 道其实已经找到了正确的页面。
-  最常见的原因是模型摘的句子全被丢掉了：以冒号结尾的列表标题 116 句、列表项 109 句、表格行 110 句，单独拿出来都看不懂。现在
-  列表标题会连着下面的列表一起发；列表项会带上标题和整个列表（"同时满足以下要求"只发一项会让人以为只有这一项）；表格行会带上
-  表格第一行。仍然不发的：指向前文的标题（"如果你没有满足上述任何一项要求："）、可能接到下一段的列表、超过 360 字的内容。
-
-## 2026-12-08
-
-### Fixed / 修复
-- **Eval knows the daily token cap.** Groq caps tokens a day at 200000 per model, which the headers do not show,
-  and question writing reached it on the first day. Without this a model run on qwen would have used up the
-  live bot's day. Eval now counts its own tokens in `data/eval/tokens.jsonl` and takes at most 120000 a day of the
-  live bot's model, 190000 of others. `--sample N` runs a model on a fixed random N of the questions, which can be
-  made bigger later without asking any question twice. /
-  **评测会看每天的 token 上限了。** Groq 每个模型每天最多 20 万 token，返回头里看不到这个数，第一天出题就用到了上限。
-  不改的话，在 qwen 上跑评测会把线上机器人当天的额度用光。现在评测自己记用了多少 token（`data/eval/tokens.jsonl`），
-  线上机器人用的模型每天最多用 12 万，其他模型 19 万。`--sample N` 让模型只跑固定随机的 N 道题，以后可以加大 N，
-  已经问过的题不会再问。
-
-## 2026-12-07
+## 2026-12-05
 
 ### Added / 新增
 - **About 1000 generated eval questions (`eval-generate`, `wxbot/evalgen.py`).** 50 hand-written questions give a
@@ -59,40 +21,6 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   answers while it runs. /
   **能在免费额度上跑好几天的评测。** 每道题做完就存进度，停了再跑会接着来（`--fresh` 从头开始）；遇到 429 会等完再问，
   不算答错；评测给线上机器人用的模型每天留 300 次请求和每分钟一半的 token，跑评测时同学照样有额度问问题。
-
-## 2026-12-06
-
-What the first misses export showed (225 distinct questions of the last 90 days, read one by one). /
-第一次导出答不上的问题（最近 90 天，225 个不同的问题，逐条看过）后发现并修掉的：
-
-### Fixed / 修复
-- **More ways of saying thanks are taken as the end of the chat.** "好嘟感谢学长", "OK谢谢，不好意思",
-  "非常感谢你的耐心回答", "感谢，我的问题已经解决了", "神医[强]", "[Worship]", "没关系 早点休息" and others still went to the
-  owner. WeChat's emoji with English names ("[Worship]", "[Lol]") are now read as emoji. /
-  **更多道谢的说法会被当成结束语。** "好嘟感谢学长"、"OK谢谢，不好意思"、"非常感谢你的耐心回答"、"感谢，我的问题已经解决了"、
-  "神医[强]"、"[Worship]"、"没关系 早点休息" 等以前还会转给作者。英文名字的微信表情（"[Worship]"、"[Lol]"）也当表情处理。
-- **Small talk no longer gets an AI answer.** All ten AI life answers in the export went to remarks made to the
-  owner, not questions, and each was saved into the knowledge base as a question and answer. A message now has to
-  ask something, or be about everyday life, before the AI may answer it. The ten saved pairs are still there and
-  are for the owner to delete. /
-  **闲聊不再触发 AI 回答。** 导出里 10 条 AI 生活回答全是跟作者聊天的话，不是问题，而且每条都被存成了一条问答。现在消息要
-  真的在问什么，或者是生活类的，AI 才会回答。已经存进去的 10 条还在，需要作者自己删。
-- **Topic words the bot did not know.** Panopto, elective, prerequisite, prohibition, MPU, MDAC, iKad, 寒假, 暑假,
-  选修, 必修, 辅修, 先修, 互斥 and IT部门 now count as about study, so these questions go to the owner instead of
-  being treated as unrelated. /
-  **补上不认识的主题词。** Panopto、elective、prerequisite、prohibition、MPU、MDAC、iKad、寒假、暑假、选修、必修、辅修、
-  先修、互斥、IT部门 现在算作学习相关，这些问题会转给作者，不会被当成无关的话。
-- **Better first guesses in `misses-export`.** "2001" in "1001 明年学2001" was taken as a year, "开学" inside
-  "开学生证明" as a date, every message with "学校" as a policy question, and Panopto or 寒假 as out of scope. New
-  causes: thanks and greetings, follow-ups that need the message before, places and maps, accounts and systems,
-  unit rules, and remarks that are not questions. Mixed Chinese and English is now the last guess, not the first. /
-  **`misses-export` 的自动归类更准了。** 以前 "1001 明年学2001" 里的 2001 被当成年份，"开学生证明" 里的 "开学" 被当成日期，
-  带 "学校" 的都算政策类，Panopto、寒假算超出范围。新加的原因：道谢和打招呼、要看上一句才懂的追问、问地点和地图、
-  账号和系统操作、选课和单元规则、不是问题的闲聊。"中英混写" 改成最后才考虑。
-
-## 2026-12-05
-
-### Added / 新增
 - **Study tools (`wxbot/study.py`, operations §11).** `label-export` / `label-import` turn an eval run into a
   spreadsheet to mark by hand and back into `eval/labels.jsonl`; the report now gives Cohen's kappa next to the
   judge's agreement. `misses-export` / `misses-summary` list the questions of the last days that failed, grouped,
@@ -126,6 +54,36 @@ What the first misses export showed (225 distinct questions of the last 90 days,
   是差分测试的思路（DLLens，TOSEM 2025）。
 
 ### Fixed / 修复
+- **A Hub card no longer blocks a better answer.** On the 1208 eval questions, 64 got Monash Hub's key dates
+  table or a degree or unit overview card, and only 12 of them were right: "公共假期关门的日期在哪里能看到" got the
+  next holidays, "药物科学学士的认证机构是哪家" got the degree's overview. The card was sent as the answer and the RAG
+  answer was never asked. Now when the question has a word the card does not (在哪, 怎么, 能不能, 认证, 学费, 申请
+  and so on), the RAG answer goes first and the card is sent only when there is none. For a question naming a
+  unit, the RAG answer must name that unit too. /
+  **Hub 的卡片不再挡住更好的答案。** 1208 道评测题里，有 64 道拿到的是 Monash Hub 的重要日期表或者学位、课程介绍卡，只对了
+  12 道：问"公共假期关门的日期在哪里能看到"给的是接下来的假期，问"药物科学学士的认证机构是哪家"给的是学位介绍。卡片直接当答案
+  发出去，RAG 根本没被问到。现在问题里有卡片上没有的词（在哪、怎么、能不能、认证、学费、申请等），就先让 RAG 答，RAG 答不出来
+  才发卡片。问题里有课程代码的，RAG 的答案也必须提到这门课。
+- **Lists and table rows are sent with what makes them readable.** 298 of the 1081 answerable eval questions
+  were forwarded, 172 of them with the right page found. The most common reason was that every quote the model
+  took was left out: 116 list headers ending in a colon, 109 list items and 110 table rows, which cannot be read
+  alone. A list header now goes with its list, a list item with its header and the rest of the list (one item
+  alone hides the others in "同时满足以下要求"), and a table row under the first row of its table. Still left out:
+  a header that points back ("如果你没有满足上述任何一项要求："), a list that may go on in the next chunk, and
+  anything longer than 360 characters. /
+  **列表和表格行会带上能看懂它的部分一起发。** 1081 道能答的评测题里有 298 道转了人工，其中 172 道其实已经找到了正确的页面。
+  最常见的原因是模型摘的句子全被丢掉了：以冒号结尾的列表标题 116 句、列表项 109 句、表格行 110 句，单独拿出来都看不懂。现在
+  列表标题会连着下面的列表一起发；列表项会带上标题和整个列表（"同时满足以下要求"只发一项会让人以为只有这一项）；表格行会带上
+  表格第一行。仍然不发的：指向前文的标题（"如果你没有满足上述任何一项要求："）、可能接到下一段的列表、超过 360 字的内容。
+- **Eval knows the daily token cap.** Groq caps tokens a day at 200000 per model, which the headers do not show,
+  and question writing reached it on the first day. Without this a model run on qwen would have used up the
+  live bot's day. Eval now counts its own tokens in `data/eval/tokens.jsonl` and takes at most 120000 a day of the
+  live bot's model, 190000 of others. `--sample N` runs a model on a fixed random N of the questions, which can be
+  made bigger later without asking any question twice. /
+  **评测会看每天的 token 上限了。** Groq 每个模型每天最多 20 万 token，返回头里看不到这个数，第一天出题就用到了上限。
+  不改的话，在 qwen 上跑评测会把线上机器人当天的额度用光。现在评测自己记用了多少 token（`data/eval/tokens.jsonl`），
+  线上机器人用的模型每天最多用 12 万，其他模型 19 万。`--sample N` 让模型只跑固定随机的 N 道题，以后可以加大 N，
+  已经问过的题不会再问。
 - `eval` no longer saves answers into the live knowledge base: with Tavily or the AI life answer on, a test question
   that reached them was stored as a new Q&A. It also leaves those two layers out unless `--web` is given, so runs stay
   comparable with the older ones and do not use up the Tavily quota. The judge's token limit and extra fields can now
@@ -133,6 +91,33 @@ What the first misses export showed (225 distinct questions of the last 90 days,
   `eval` 不会再把回答存进线上知识库：开着 Tavily 或 AI 生活回答时，走到这两层的评测题会被存成新的问答。评测默认也不走这两层，
   加 `--web` 才走，这样结果能和以前的比，也不会用光 Tavily 的额度。裁判的 token 上限和额外参数可以设置了
   （`WXBOT_JUDGE_MAX_TOKENS`、`WXBOT_JUDGE_EXTRA`），方便用推理模型当裁判。
+
+What the first misses export showed (225 distinct questions of the last 90 days, read one by one). /
+第一次导出答不上的问题（最近 90 天，225 个不同的问题，逐条看过）后发现并修掉的：
+
+- **More ways of saying thanks are taken as the end of the chat.** "好嘟感谢学长", "OK谢谢，不好意思",
+  "非常感谢你的耐心回答", "感谢，我的问题已经解决了", "神医[强]", "[Worship]", "没关系 早点休息" and others still went to the
+  owner. WeChat's emoji with English names ("[Worship]", "[Lol]") are now read as emoji. /
+  **更多道谢的说法会被当成结束语。** "好嘟感谢学长"、"OK谢谢，不好意思"、"非常感谢你的耐心回答"、"感谢，我的问题已经解决了"、
+  "神医[强]"、"[Worship]"、"没关系 早点休息" 等以前还会转给作者。英文名字的微信表情（"[Worship]"、"[Lol]"）也当表情处理。
+- **Small talk no longer gets an AI answer.** All ten AI life answers in the export went to remarks made to the
+  owner, not questions, and each was saved into the knowledge base as a question and answer. A message now has to
+  ask something, or be about everyday life, before the AI may answer it. The ten saved pairs are still there and
+  are for the owner to delete. /
+  **闲聊不再触发 AI 回答。** 导出里 10 条 AI 生活回答全是跟作者聊天的话，不是问题，而且每条都被存成了一条问答。现在消息要
+  真的在问什么，或者是生活类的，AI 才会回答。已经存进去的 10 条还在，需要作者自己删。
+- **Topic words the bot did not know.** Panopto, elective, prerequisite, prohibition, MPU, MDAC, iKad, 寒假, 暑假,
+  选修, 必修, 辅修, 先修, 互斥 and IT部门 now count as about study, so these questions go to the owner instead of
+  being treated as unrelated. /
+  **补上不认识的主题词。** Panopto、elective、prerequisite、prohibition、MPU、MDAC、iKad、寒假、暑假、选修、必修、辅修、
+  先修、互斥、IT部门 现在算作学习相关，这些问题会转给作者，不会被当成无关的话。
+- **Better first guesses in `misses-export`.** "2001" in "1001 明年学2001" was taken as a year, "开学" inside
+  "开学生证明" as a date, every message with "学校" as a policy question, and Panopto or 寒假 as out of scope. New
+  causes: thanks and greetings, follow-ups that need the message before, places and maps, accounts and systems,
+  unit rules, and remarks that are not questions. Mixed Chinese and English is now the last guess, not the first. /
+  **`misses-export` 的自动归类更准了。** 以前 "1001 明年学2001" 里的 2001 被当成年份，"开学生证明" 里的 "开学" 被当成日期，
+  带 "学校" 的都算政策类，Panopto、寒假算超出范围。新加的原因：道谢和打招呼、要看上一句才懂的追问、问地点和地图、
+  账号和系统操作、选课和单元规则、不是问题的闲聊。"中英混写" 改成最后才考虑。
 
 ## 2026-12-04
 
@@ -164,15 +149,6 @@ What the first misses export showed (225 distinct questions of the last 90 days,
   `python -m wxbot eval --variants` 把能答的题换说法再问，报告换了说法后还带对链接的比例；`--baseline` 只回检索第一名的链接，
   作为其他运行的下限；题少的比例带 95% Wilson 置信区间。加简单基线和置信区间的想法来自 Tian 等人 IJCAI 2023 的论文。
 
-## 2026-11-30
-
-### Changed / 变更
-- **Prepared the repository to be public.** Added the All Rights Reserved `LICENSE` used by mumguide-wechat-bot and a
-  License section in both READMEs; the README note now says this is the deployed repository and mumguide-wechat-bot is
-  an earlier public copy; dropped the remark that users need not be told about `删除我的数据`. /
-  **为公开仓库做准备**：加入与 mumguide-wechat-bot 相同的保留所有权利 `LICENSE`，中英文 README 增加许可证一节；
-  README 开头改为说明这是实际部署的仓库，mumguide-wechat-bot 是早期公开副本；删去"不需要告诉用户可以发「删除我的数据」"的说明。
-
 ## 2026-12-02
 
 ### Fixed / 修复
@@ -193,6 +169,15 @@ What the first misses export showed (225 distinct questions of the last 90 days,
     杜绝模型编造 `同义词 116 …` / `改 116 触发词 …` 等假命令。
   - `wxbot/pcwx.py` 支持解析微信引用回复（`Type=49` / `<type>57</type>`），引用机器人消息追问不再石沉大海。
   - Tavily 官网补查自动清理 Markdown 标题符号、过滤低分结果，并拒绝用纯澳洲 `monash.edu` 片段回复马来西亚提问或写入自动知识库/优化建议。
+
+## 2026-11-30
+
+### Changed / 变更
+- **Prepared the repository to be public.** Added the All Rights Reserved `LICENSE` used by mumguide-wechat-bot and a
+  License section in both READMEs; the README note now says this is the deployed repository and mumguide-wechat-bot is
+  an earlier public copy; dropped the remark that users need not be told about `删除我的数据`. /
+  **为公开仓库做准备**：加入与 mumguide-wechat-bot 相同的保留所有权利 `LICENSE`，中英文 README 增加许可证一节；
+  README 开头改为说明这是实际部署的仓库，mumguide-wechat-bot 是早期公开副本；删去"不需要告诉用户可以发「删除我的数据」"的说明。
 
 ## 2026-11-27
 

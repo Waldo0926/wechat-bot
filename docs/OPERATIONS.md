@@ -396,8 +396,8 @@ and it goes on. Then pass `--questions data/eval/questions-big.jsonl` to `eval`.
 so a stopped run of the same name goes on from there (`--fresh` starts over). A 429 is not counted as an
 answer: the question is asked again after the wait the provider names. Groq gives each model 1000 requests a day
 and 8000 tokens a minute; eval keeps 300 requests (`WXBOT_EVAL_RESERVE`) and 4000 tokens a minute
-(`WXBOT_EVAL_TOKEN_RESERVE`) of the live bot's own model free for students, and waits when it gets there, so a
-run of 1000 questions can take two or three days. Start such a run in the background with a unit name instead
+(`WXBOT_EVAL_TOKEN_RESERVE`) of the live bot's own model free for students, and waits when it gets there. How many
+questions a model run gets a day depends mostly on the daily token cap below. Start such a run in the background with a unit name instead
 of `--pipe --wait`, e.g. `systemd-run --unit=wxbot-eval-qwen ...`, and follow it with
 `journalctl -u wxbot-eval-qwen -f`.
 
