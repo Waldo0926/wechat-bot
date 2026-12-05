@@ -1,0 +1,45 @@
+# Architecture / 架构说明
+
+`wechat-bot` is a single-process Python (`asyncio` + `aiohttp`) Q&A service that answers Monash University student questions across WeChat channels and the Monash Hub Ask widget, using curated Q&As and live Monash Hub data as its sources of truth.
+
+## High-level topology
+
+```text
+  WeChat Official Account (XML webhook, 5s hard timeout -> 4s budget) ──▶ wxbot/mp.py ──┐
+  WeChat iLink / ClawBot (long-poll)                                   ──▶ wxbot/ilink.py ─┼─▶ wxbot/bot.py ─▶ wxbot/brain.py
+  PCWeChat / MonashGuide relay (HTTP + quote replies)                  ──▶ wxbot/pcwx.py ──┤
+  Monash Hub Ask panel (/web/ask)                                      ──▶ wxbot/web.py ───┘
+                                                                                                  │
+         ┌──────────────────────┬──────────────────────────┬─────────────────────────┬────────────┘
+         ▼                      ▼                          ▼                         ▼
+   wxbot/triage.py        wxbot/kb.py                wxbot/hub.py              Optional fallbacks
+  (screen_early /      (SQLite kb.sqlite:        (Monash Hub API:         wxbot/rag.py + chunks.py
+   screen_miss)         Q&A, aliases, outbox,     units, degrees, guides,  wxbot/websearch.py (Tavily)
+                        questions, retention)     community, FAQ)          wxbot/llm.py (quote-only)
+```
+
+## Core modules (`wxbot/`)
+
+| Layer | Modules | Responsibility |
+| --- | --- | --- |
+| Entry & loop | `__main__.py`, `bot.py`, `config.py`, `tasks.py` | CLI commands (`run`, `login`, `eval`, `export-qa`), background polling, health checks (`/health`), periodic maintenance |
+| Channels | `mp.py`, `ilink.py`, `pcwx.py`, `web.py` | WeChat Official Account XML verification & 4s budget, iLink long-poll, PCWeChat quote-reply relay, `/web/ask` endpoint |
+| Routing & safety | `brain.py`, `triage.py`, `alerts.py` | Multi-stage answer pipeline, early/miss noise screening, Hub-link appending, owner forwarding & fallback alerts |
+| Knowledge & admin | `kb.py`, `teach.py`, `admin_nlp.py`, `mamo.py` | SQLite persistence (`kb.sqlite`), natural-language owner teaching & Q&A merge/edit/undo, legacy data sync |
+| Monash Hub & retrieval | `hub.py`, `hub_i18n.py`, `chunks.py`, `embed.py`, `retrieve.py`, `rag.py`, `websearch.py`, `llm.py` | Live Monash Hub lookups, guide links, optional chunk/RAG retrieval, official-domain web search filtering, strict quote-only LLM synthesis |
+| Evaluation | `evaluate.py`, `coverage.py` | Offline regression and quality evaluation against `eval/questions.jsonl` |
+
+## Answer resolution order (`Brain.handle`)
+
+1. **Admin & privacy commands**: owner commands / natural-language Q&A intake (`teach.py`, `admin_nlp.py`) and user self-service data deletion (`删除我的数据`).
+2. **Early screening (`triage.screen_early`)**: filters spam, small talk, adverts, and graded-work requests before lookup.
+3. **Curated knowledge base (`kb.py`)**: deterministic match against verified Q&A entries and aliases in `kb.sqlite`.
+4. **Live Monash Hub (`hub.py`)**: unit codes/names, year-specific Handbook rules, degrees, curated FAQs, guides, and relevant community posts.
+5. **Optional retrieval & quote-only fallback (`rag.py`, `websearch.py`, `llm.py`)**: only grounded official snippets (filtering non-Malaysia noise when answering Malaysia questions) within the reply latency budget.
+6. **Miss screening & human escalation (`triage.screen_miss`, `alerts.py`)**: vague remarks are held quietly; genuine unanswered questions are queued for owner review (suppressed during transient Monash Hub outages).
+
+## Operational boundaries
+
+- **Single source of truth**: Monash Hub owns structured Handbook/official data; `kb.sqlite` owns curated Q&A phrasings, outbox replies, and short-lived question logs.
+- **Deployment & rollback**: pushes to `main` deploy via `.github/workflows/deploy.yml` → `deploy/receive.sh` with automatic rollback if the service fails to come up. See [`docs/OPERATIONS.md`](OPERATIONS.md).
+- **Backups & privacy**: `kb.sqlite` is backed up nightly on-host (`wechat-bot-backup.timer`) and pulled off-site daily; stored user identifiers and question logs follow the retention and `删除我的数据` deletion policy.
