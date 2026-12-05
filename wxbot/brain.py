@@ -119,6 +119,29 @@ def ask_owner_tail() -> str:
 # From this score up the question and the phrasing are the same words, so a 没有 or 不用 in only one of
 # them reverses the meaning instead of rewording it.
 OPPOSITE_FROM = 0.9
+# Monash Hub's cards: the next key dates, a degree's or a unit's overview. They answer "什么时候" and "这门课
+# 是什么", but the eval questions written from the official pages (2026-12) showed them sent for "公共假期关门的
+# 日期在哪里能看到", "药物科学学士的认证机构是哪家" and "选 AMG5751 要先做什么": 50 of 64 such answers were
+# wrong, and the RAG answer was never asked. With a word like these that the card does not have, the RAG answer
+# goes first and the card is sent only when there is none.
+CARDS = ("key_dates", "course_overview", "handbook_overview")
+BEYOND_CARD = ("怎么", "怎样", "如何", "在哪", "哪里", "能不能", "可不可以", "能否", "是否", "要不要", "需不需要", "为什么",
+               "认证", "学费", "年费", "费用", "多少钱", "雅思", "ielts", "托福", "toefl", "入学要求", "英语要求", "申请",
+               "报名", "先修", "前置", "免修", "学分转换", "credit transfer", "奖学金")
+
+
+def beyond_card(question: str, card) -> bool:
+    """Whether a Hub card is likely not the answer: the question asks something the card says nothing of."""
+    if card.answer_type not in CARDS:
+        return False
+    q, text = question.lower(), card.text.lower()
+    return any(w in q and w not in text for w in BEYOND_CARD)
+
+
+def _card_level(question: str, card) -> str:
+    return "check" if beyond_card(question, card) else "sure"
+
+
 MP_BUDGET_S = 3.5
 
 
@@ -362,18 +385,23 @@ class Brain:
         reply, route, detail, level = await self._rules(question)
         if level == "sure":
             return reply, route, detail
-        if self.rag is not None and not codes_in(question):
+        codes = codes_in(question)
+        # A question naming a unit is the Handbook's, so the RAG answer is not asked, unless the Hub's card
+        # for that unit does not answer it; then the RAG answer must be about that unit too.
+        if self.rag is not None and (not codes or level == "check"):
             has_answer = route not in ("miss", "hub_down")
             timeout = config.LLM_TIMEOUT
             if has_answer and budget_s is not None:
                 timeout = min(timeout, budget_s - (time.monotonic() - start))
             if not (has_answer and timeout < 0.5):
                 got = await self.rag.answer(question, timeout)
+                if got.text and codes and not codes & codes_in(got.text):
+                    got.text, got.detail = None, f"{got.detail} other unit"
                 if got.text:
                     quoted, sep, sources = got.text.partition("\n\n参考：\n")
                     room = config.REPLY_BYTES - len((quoted + sep).encode())
                     return quoted + sep + self._with_hub(sources, question, room=room), "rag", got.detail
-                if got.unsure or level == "guess":
+                if got.unsure and level != "check" or level == "guess":
                     reply, route, detail = None, "miss", f"{detail} | rag {got.detail}".strip()
                 elif reply is not None:
                     return reply, route, f"{detail} | rag {got.detail}".strip()
@@ -416,8 +444,9 @@ class Brain:
 
     async def _rules(self, question: str) -> tuple[str | None, str, str, str]:
         """The model-free answer: (reply or None, route, detail, level). level is "sure" for a strong taught
-        answer or a strong Monash Hub answer, which nothing else is asked to improve on; "guess" for a weak
-        taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
+        answer or a strong Monash Hub answer, which nothing else is asked to improve on; "check" for a Hub card
+        that may not answer the question (beyond_card), sent only when the RAG answer has nothing; "guess" for
+        a weak taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
         hub.guides.refresh_soon(self.http)
         holiday = "holiday" in (hub.date_kinds(question) or ())
         if holiday:
@@ -426,7 +455,7 @@ class Brain:
             # so the Hub goes first here; without a holiday the Hub has, the taught answer still comes next.
             dates = await hub.key_dates(self.http, question)
             if isinstance(dates, hub.HubAnswer):
-                return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
+                return self._with_hub(dates.text, question), "hub", dates.answer_type, _card_level(question, dates)
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:
@@ -452,14 +481,14 @@ class Brain:
         # pages, before the FAQ search, which would answer with a page to read instead of the date.
         dates = None if holiday else await hub.key_dates(self.http, question)
         if isinstance(dates, hub.HubAnswer):
-            return self._with_hub(dates.text, question), "hub", dates.answer_type, "sure"
+            return self._with_hub(dates.text, question), "hub", dates.answer_type, _card_level(question, dates)
 
         h = await hub.ask(self.http, question)
         hub_down = isinstance(h, hub.HubError)
         if hub_down:
             h = None
         if h and h.strength == "strong":
-            return self._with_hub(h.text, question), "hub", h.answer_type, "sure"
+            return self._with_hub(h.text, question), "hub", h.answer_type, _card_level(question, h)
 
         arts = [m for m in self.kb.match_articles(question, limit=2) if m.score >= config.ARTICLE_MIN]
         arts = [m for m in arts if m.score >= 0.8 * arts[0].score]
