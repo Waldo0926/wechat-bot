@@ -564,11 +564,11 @@ def make(kb: KB, http: aiohttp.ClientSession, *, force: bool = False, model: str
     """The RAG answer when it is on (or forced, for `ask --rag` and eval) and can work; None otherwise."""
     if not (config.RAG or force):
         return None
-    from . import chunks, embed
+    from . import chunks, embed, rerank
     if not config.LLM_KEY:
         log.warning("rag: WXBOT_LLM_KEY is not set, answering with the rules only")
         return None
     if not chunks.built(kb):
         log.warning("rag: the chunk index is empty (python -m wxbot index), answering with the rules only")
         return None
-    return Rag(kb, http, Retriever(kb, embed.load()), model)
+    return Rag(kb, http, Retriever(kb, embed.load(), rerank.load()), model)

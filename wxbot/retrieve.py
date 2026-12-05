@@ -10,6 +10,7 @@ import os
 import threading
 from dataclasses import dataclass
 
+from . import config
 from .chunks import SCHEMA
 from .embed import Embedder
 from .kb import KB, _Index, synonym_rewriter, tokens
@@ -34,11 +35,13 @@ class Hit:
     score: float                # RRF
     lex: float | None = None    # IDF coverage of the question, when in the lexical list
     cos: float | None = None    # cosine, when in the vector list
+    rerank: float | None = None # the cross-encoder's score, when reranking is on
 
 
 class Retriever:
-    def __init__(self, kb: KB, embedder: Embedder | None = None):
+    def __init__(self, kb: KB, embedder: Embedder | None = None, reranker=None):
         self.kb = kb
+        self.reranker = reranker
         kb.db.executescript(SCHEMA)
         self.embedder = embedder
         self._lock = threading.Lock()
@@ -109,8 +112,17 @@ class Retriever:
             h = fused.setdefault(cid, self._hit(rows[cid]))
             h.score += 1 / (RRF_K + rank)
             h.cos = s
+        ranked = sorted(fused.values(), key=lambda h: -h.score)
+        if self.reranker is not None and len(ranked) > 1:
+            # The cross-encoder reads question and chunk together (wxbot/rerank.py). It only reorders: a chunk
+            # the search did not find is not added.
+            pool = ranked[:config.RERANK_POOL]
+            scores = self.reranker.scores(question, [h.text for h in pool])
+            for h, s in zip(pool, scores):
+                h.rerank = float(s)
+            ranked = sorted(pool, key=lambda h: -h.rerank) + ranked[config.RERANK_POOL:]
         out, per = [], {}
-        for h in sorted(fused.values(), key=lambda h: -h.score):
+        for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"
             if per.get(key, 0) >= per_url:
                 continue

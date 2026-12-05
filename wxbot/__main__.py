@@ -12,7 +12,7 @@ from pathlib import Path
 
 import aiohttp
 
-from . import bot, chunks, config, embed, hub, mamo
+from . import bot, chunks, config, embed, hub, mamo, rerank
 from .brain import Brain
 from .kb import KB
 
@@ -76,7 +76,7 @@ def _search(question: str, limit: int) -> None:
     if not chunks.built(kb):
         print("the index is empty: run `python -m wxbot index` first")
         return
-    for i, h in enumerate(Retriever(kb, embed.load()).search(question, limit=limit), 1):
+    for i, h in enumerate(Retriever(kb, embed.load(), rerank.load()).search(question, limit=limit), 1):
         lex = f"{h.lex:.2f}" if h.lex is not None else "-"
         cos = f"{h.cos:.2f}" if h.cos is not None else "-"
         print(f"{i}. [{h.source} {h.ref_id}] rrf {h.score:.4f} lex {lex} cos {cos}  {h.title}\n   {h.url or ''}\n"
