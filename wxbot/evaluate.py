@@ -28,6 +28,7 @@ The rates over a few questions (7 with no answer, about 43 judged) carry a 95% W
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -59,6 +60,12 @@ OTHER_RESERVE = 20
 # And tokens a minute on that model: the free tier allows 8000, and a student asking while eval has just used
 # them all would get a 429 and be forwarded instead of answered. Eval waits until this many are back.
 TOKEN_RESERVE = int(os.environ.get("WXBOT_EVAL_TOKEN_RESERVE", "4000"))
+# And tokens a day, which Groq also caps at 200000 per model. The live bot used about 10000 on an ordinary day
+# and 57740 on its busiest (orientation, 2026-11-01), so eval takes at most 120000 a day of its model and
+# leaves it 80000. Other models are the eval's own and may be used up to just under the cap.
+LIVE_DAILY_TOKENS = int(os.environ.get("WXBOT_EVAL_LIVE_DAILY_TOKENS", "120000"))
+DAILY_TOKENS = int(os.environ.get("WXBOT_EVAL_DAILY_TOKENS", "190000"))
+USAGE = "tokens.jsonl"
 QUOTA_WAIT_S = 1800
 MAX_TRIES = 30
 log = logging.getLogger(__name__)
@@ -144,8 +151,13 @@ def _asks(questions: list[dict], variants: bool) -> list[tuple[dict, str, str | 
 
 
 async def _mind_quota(models: list[str]) -> None:
-    """Wait while a model has no more requests left today than it must keep."""
+    """Wait while a model has no more requests or tokens left today than it must keep."""
     for m in models:
+        cap = LIVE_DAILY_TOKENS if m == config.LLM_MODEL else DAILY_TOKENS
+        while (used := llm.used_today(m)) >= cap:
+            log.info("eval: %s used %d of the %d tokens eval may take in 24 hours; waiting %d min", m, used, cap,
+                     QUOTA_WAIT_S // 60)
+            await asyncio.sleep(QUOTA_WAIT_S)
         keep = RESERVE if m == config.LLM_MODEL else OTHER_RESERVE
         while llm.QUOTA.get(m, {}).get("requests", keep + 1) <= keep:
             log.info("eval: %s has %d requests left today, keeping %d; waiting %d min", m,
@@ -351,13 +363,15 @@ def report(results: dict[str, dict], n_questions: int) -> str:
 
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
                questions_path: Path = QUESTIONS, gap: float = 0.0, *, variants: bool = False,
-               baseline: bool = False, web: bool = False, fresh: bool = False) -> dict[str, Any]:
+               baseline: bool = False, web: bool = False, fresh: bool = False,
+               sample: int | None = None) -> dict[str, Any]:
     if not web:
         # The rules and the RAG answer only, as every run before the web and AI life layers existed: a run is
         # then comparable with the old ones, and 400 reworded questions do not use up the Tavily quota.
         config.TAVILY_KEY, config.QUERY_REWRITE, config.AI_LIFE = "", False, False
     kb = KB(config.DB_FILE)
-    questions = load_questions(questions_path)
+    llm.USAGE_LOG = config.DATA / "eval" / USAGE
+    questions = pick(load_questions(questions_path), sample)
     store = config.DATA / "eval" / "results.json"
     results = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
     progress = config.DATA / "eval" / "progress" / f"{slug(name)}.jsonl"
@@ -379,8 +393,18 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
     out.write_text(report(results, len(questions)), encoding="utf-8")
-    progress.unlink(missing_ok=True)          # saved in results.json now; a new run of this name starts over
+    # The progress file stays: the same run with a bigger --sample then only asks the new questions.
+    # --fresh starts over.
     return summary(results[name]["rows"])
+
+
+def pick(questions: list[dict], n: int | None) -> list[dict]:
+    """A fixed random n of the questions, the same for every run and model, so runs can be compared question by
+    question. Ordered by a hash of the id: a bigger n keeps every question of a smaller one."""
+    if not n or n >= len(questions):
+        return questions
+    chosen = set(sorted((q["id"] for q in questions), key=lambda i: hashlib.sha1(i.encode()).hexdigest())[:n])
+    return [q for q in questions if q["id"] in chosen]
 
 
 def slug(name: str) -> str:

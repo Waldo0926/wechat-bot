@@ -188,6 +188,9 @@ def main() -> None:
                     help="no rules, no model: reply with the top retrieved link only, as a floor to compare with")
     ev.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"),
                     help="report file; copy it to docs/EVAL.md in the repository")
+    ev.add_argument("--sample", type=int, default=None,
+                    help="only a fixed random N of the questions, the same N for every run (a model run on the "
+                         "free tier gets about 80 a day)")
     ev.add_argument("--fresh", action="store_true",
                     help="start over instead of going on from where a run of this name stopped")
     eg = sub.add_parser("eval-generate", help="write eval questions from the knowledge base and official pages")
@@ -259,7 +262,7 @@ def main() -> None:
         qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
         s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap,
                                       variants=args.variants, baseline=args.baseline, web=args.web,
-                                      fresh=args.fresh))
+                                      fresh=args.fresh, sample=args.sample))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 

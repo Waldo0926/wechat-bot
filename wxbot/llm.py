@@ -9,6 +9,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import aiohttp
 
@@ -33,6 +34,33 @@ class RateLimited(LLMError):
 QUOTA: dict[str, dict[str, float]] = {}
 RATE_LIMITED = 0
 LAST_RETRY_AFTER = 0.0
+# Groq also caps tokens a day per model (200000 on the free tier) and says nothing about it in the headers
+# until the cap is reached. Eval sets this file, and every call it makes adds a line, so all its processes
+# together can see how much of the day they have used.
+USAGE_LOG: Path | None = None
+
+
+def note_usage(model: str, tokens: int) -> None:
+    if USAGE_LOG is not None and tokens:
+        USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with USAGE_LOG.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": round(time.time()), "model": model, "tokens": tokens}) + "\n")
+
+
+def used_today(model: str, now: float | None = None) -> int:
+    """Tokens the eval processes used on this model in the last 24 hours."""
+    if USAGE_LOG is None or not USAGE_LOG.exists():
+        return 0
+    since = (now or time.time()) - 86400
+    total = 0
+    for line in USAGE_LOG.read_text(encoding="utf-8").splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if d.get("model") == model and d.get("at", 0) > since:
+            total += int(d.get("tokens") or 0)
+    return total
 
 
 def _seconds(value: str | None) -> float | None:
@@ -116,5 +144,7 @@ async def chat(http: aiohttp.ClientSession, messages: list[dict], *, timeout: fl
     except (KeyError, IndexError, TypeError):
         raise LLMError(f"unexpected reply: {str(data)[:200]}")
     usage = data.get("usage") or {}
+    note_usage(body["model"], int(usage.get("total_tokens") or 0)
+               or int(usage.get("prompt_tokens") or 0) + int(usage.get("completion_tokens") or 0))
     return Reply(_THINK.sub("", text).strip(), int(usage.get("prompt_tokens") or 0),
                  int(usage.get("completion_tokens") or 0), time.monotonic() - start)

@@ -196,7 +196,18 @@ def test_a_stopped_run_goes_on_where_it_stopped(kb, tmp_path, monkeypatch):
     asyncio.run(evaluate.main("rule", False, None, False, out))
     rows = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))["rule"]["rows"]
     assert len(rows) == len(evaluate.load_questions()) and len({r["id"] for r in rows}) == len(rows)
-    assert not progress.exists()                       # done: the next run of this name starts over
+    # Kept: the same run with a bigger --sample only asks the new questions; --fresh starts over.
+    assert len(progress.read_text(encoding="utf-8").splitlines()) == len(rows)
+    counted = []
+
+    async def count(self, question, budget_s=None, *, allow_auto=True, context=""):
+        counted.append(question)
+        return None, "miss", ""
+    monkeypatch.setattr(evaluate.Brain, "answer", count)
+    asyncio.run(evaluate.main("rule", False, None, False, out))
+    assert counted == []                               # all done already: nothing is asked twice
+    asyncio.run(evaluate.main("rule", False, None, False, out, fresh=True))
+    assert len(counted) == len(rows)
 
 
 async def _miss():
@@ -268,3 +279,35 @@ def test_the_model_client_reports_a_rate_limit_and_the_quota_left(monkeypatch):
     assert isinstance(exc.value, llm.LLMError) and exc.value.retry_after == 12
     assert llm.RATE_LIMITED == before + 1
     assert llm.QUOTA["m"] == {"requests": 42, "tokens": 100, "reset_requests": 179.56}
+
+
+def test_eval_stays_under_its_share_of_the_daily_tokens(tmp_path, monkeypatch):
+    from wxbot import llm
+    waits = []
+
+    async def wait(seconds):
+        waits.append(seconds)
+        # half a day later, the old use has left the 24 hour window
+        log.write_text(json.dumps({"at": 1, "model": "qwen/qwen3.8-27b", "tokens": 119000}) + "\n")
+    monkeypatch.setattr(evaluate, "asyncio", SimpleNamespace(sleep=wait))
+    monkeypatch.setattr(config, "LLM_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setattr(llm, "QUOTA", {})
+    log = tmp_path / "tokens.jsonl"
+    monkeypatch.setattr(llm, "USAGE_LOG", log)
+    llm.note_usage("qwen/qwen3.8-27b", 70000)
+    llm.note_usage("qwen/qwen3.8-27b", 50000)          # 120000: all eval may take of the live bot's model
+    llm.note_usage("openai/gpt-oss-20b", 150000)
+    assert llm.used_today("qwen/qwen3.8-27b") == 120000
+    asyncio.run(evaluate._mind_quota(["openai/gpt-oss-20b"]))
+    assert waits == []                                 # 150000 of 190000 on a model the bot does not use
+    asyncio.run(evaluate._mind_quota(["qwen/qwen3.8-27b"]))
+    assert waits == [evaluate.QUOTA_WAIT_S]
+
+
+def test_the_sample_is_fixed_and_a_bigger_one_holds_the_smaller():
+    qs = evaluate.load_questions()
+    small, big = evaluate.pick(qs, 10), evaluate.pick(qs, 25)
+    assert len(small) == 10 and len(big) == 25
+    assert {q["id"] for q in small} <= {q["id"] for q in big}
+    assert evaluate.pick(qs, 10) == small and evaluate.pick(qs, None) == qs
+

@@ -3,6 +3,19 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-08
+
+### Fixed / 修复
+- **Eval knows the daily token cap.** Groq caps tokens a day at 200000 per model, which the headers do not show,
+  and question writing reached it on the first day. Without this a model run on qwen would have used up the
+  live bot's day. Eval now counts its own tokens in `data/eval/tokens.jsonl` and takes at most 120000 a day of the
+  live bot's model, 190000 of others. `--sample N` runs a model on a fixed random N of the questions, which can be
+  made bigger later without asking any question twice. /
+  **评测会看每天的 token 上限了。** Groq 每个模型每天最多 20 万 token，返回头里看不到这个数，第一天出题就用到了上限。
+  不改的话，在 qwen 上跑评测会把线上机器人当天的额度用光。现在评测自己记用了多少 token（`data/eval/tokens.jsonl`），
+  线上机器人用的模型每天最多用 12 万，其他模型 19 万。`--sample N` 让模型只跑固定随机的 N 道题，以后可以加大 N，
+  已经问过的题不会再问。
+
 ## 2026-12-07
 
 ### Added / 新增
