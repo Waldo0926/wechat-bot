@@ -51,6 +51,19 @@ def test_chinese_synonym_is_one_token(b):
     assert b.kb.match_qa("学生怎么申请")[0].score < config.QA_STRONG         # 学生 alone is not 学生卡
 
 
+def test_sharing_only_words_like_最晚_and_什么时候_is_not_a_sure_match(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    visa = kb.add_qa("最晚什么时候到学校", "迎新周前到")
+    kb.add_qa("学费怎么交", "WES 里交")
+    # From the 1208 eval questions: a deadline for something else got the Student Pass answer at 0.75.
+    m = kb.match_qa("护照最晚什么时候要交？")[0]
+    assert m.id == visa and m.score < config.QA_WEAK
+    assert kb.match_qa("最晚什么时候到学校")[0].score >= config.QA_STRONG
+    assert kb.match_qa("新生最晚什么时候到学校")[0].score >= config.QA_STRONG
+    # A question with no topic of its own ("什么时候要到" once the campus is taken out) still matches on them.
+    assert kb.match_qa("最晚什么时候")[0].score >= config.QA_WEAK
+
+
 def test_synonyms_added_by_another_process_are_picked_up(tmp_path):
     path = tmp_path / "kb.sqlite"
     service, cli = KB(path), KB(path)

@@ -188,6 +188,9 @@ Q&A it almost hit and the `也问` to send, and the questions answered with "你
 at any time. When students use another word for a taught topic (visa for 签证), `同义词 签证=visa=EMGS` makes them one
 word for matching; `同义词` lists the groups and `同义词 删 visa` removes a word. The thresholds (`WXBOT_QA_STRONG`,
 `WXBOT_QA_WEAK`, `WXBOT_QA_NEAR`) are checked against the labelled questions in `tests/test_qa_files.py`.
+A taught phrasing that shares only words like 最晚, 什么时候 or 多久 with a question counts half, so a deadline
+question about something else never gets that answer directly; it still shows up as an almost hit. Avoid phrasings
+that are mostly such words ("最晚什么时候到学校" is fine because of 到学校).
 
 A second admin: send `管理员 配对`, which gives a six-digit code valid for 10 minutes. The new admin sends `配对 <code>`
 from their own WeChat, privately to MonashGuide or to the 公众号 (not in a group), and the owner is told who joined. Five wrong
