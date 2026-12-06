@@ -89,7 +89,7 @@ MIN_QUOTE = 6                # characters, so that a quote says something
 MAX_SENTENCE = 320           # a quote widened past this is a paragraph with no full stop: not sent
 # A list sent whole with the line above it, or a table row with the table's first row. Longer than this
 # and the reply is a page, not an answer.
-MAX_BLOCK = 500
+MAX_BLOCK = 900
 MAX_ITEMS = 10
 
 # "[2] 原句" per line; gpt-oss writes 【2†L9-L12】 and some models full-width brackets.
@@ -101,7 +101,7 @@ _LINE_DONE = _END + "：:；;" + _STOP
 _LIST_ITEM = re.compile(r"^\s*(?:[·•\-*#✓✔｜|]|\d{1,2}[.、)）｜|])\s*")
 _FAQ_PREFIX = re.compile(r"^(?:答|问|A|Q)\s*[:：]\s*")
 # A sentence that starts like this leans on the one before it, or answers a question that is not shown.
-_LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|如果这|如果不|不[，,。]|否[，,]|是的?[，,]|可以[，,]"
+_LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其(?!他|余|中)|它|如果这|如果不|不[，,。]|否[，,]|是的?[，,]|可以[，,]"
                          r"|不可以|不能[，,]|对[，,]|没错|同样|另外|此外|但|然而|因此|所以|并且|而且|或者)")
 # A sentence that ends like this goes on in what is not shown. Plain Chinese semicolons (；) close
 # standalone list/clause items, while "；并且" / "；而且" are still caught by the conjunctions.
@@ -122,8 +122,12 @@ _YEAR = re.compile(
     re.I,
 )
 _ACT_YEAR = re.compile(r"《[^》]*20\d\d[^》]*法》|\bAct\s+20\d\d\b", re.I)
-_ONGOING_YEAR = re.compile(r"20\d\d\s*年(?:\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?)?\s*(?:或之后|及以后|以后|以来)")
-_HISTORICAL_Q = re.compile(r"认可日期|认证|何时|获奖|最佳|哪一届|哪届|演讲|成立|创立|启动|峰会|grant|奖|拿过", re.I)
+_ONGOING_YEAR = re.compile(
+    r"20\d\d\s*年(?:\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?)?\s*(?:或之后|及以后|以后|以来)"
+    r"|20\d\d\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日起"
+    r"|20\d\d\s*年\s*入学(?:起|前|后|生)?"
+)
+_HISTORICAL_Q = re.compile(r"认可日期|认证|何时|获奖|最佳|哪一届|哪届|哪一年|哪年|演讲|成立|创立|启动|峰会|grant|奖|拿过", re.I)
 _GENERIC_HEAD = {"常见问题", "说明", "注意", "注意事项", "简介", "备注", "概述", "提醒", "温馨提示", "提示", "faq", "faqs"}
 _TABLE_HEAD_WORDS = {"项目", "类别", "日期", "时间", "名称", "学位", "课程", "说明", "阶段", "学院", "地区", "国家", "费用", "学费", "内容", "角色"}
 # Services Monash has switched off: Ask Mira became MoVA and Monash Connect in October 2026, but old
@@ -585,7 +589,7 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
     if curated and other:
         c_scores = [hits[n - 1].rerank for n, _ in curated if hits[n - 1].rerank is not None]
         o_scores = [hits[n - 1].rerank for n, _ in other if hits[n - 1].rerank is not None]
-        curated_wins = (not c_scores or not o_scores) or (max(c_scores) >= max(o_scores) - 0.15)
+        curated_wins = (not c_scores or not o_scores) or (max(c_scores) > max(o_scores) + 0.05)
         if curated_wins:
             # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia
             # page still says what holds here. A taught answer is the owner's own, and nothing is added to it.
@@ -595,6 +599,13 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
             if len(curated) < len(found):
                 lean += [f"not curated: {q}" for n, q in found if (n, q) not in curated]
                 found = curated
+        elif any(hits[n - 1].source == "qa" for n, _ in curated) and not _AUSTRALIA.search(question or ""):
+            # Even when scores are close, avoid mixing an Australian guide next to a Malaysia Q&A unless
+            # the question specifically asks about Australia.
+            keep = [(n, q) for n, q in found if (n, q) in curated or campus(hits[n - 1], q) != "au"]
+            if len(keep) < len(found):
+                lean += [f"not curated: {q}" for n, q in found if (n, q) not in keep]
+                found = keep
     # Malaysia first, then what holds on every campus, then Australia, which render() heads as such.
     order = ("my", "all", "au")
     found.sort(key=lambda f: order.index(campus(hits[f[0] - 1], f[1])))

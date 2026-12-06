@@ -20,9 +20,9 @@ from .kb import KB, _Index, synonym_rewriter, tokens
 log = logging.getLogger(__name__)
 
 RRF_K = 60
-CANDIDATES = int(os.environ.get("WXBOT_RAG_CANDIDATES", "40"))     # from each list, before fusing
+CANDIDATES = int(os.environ.get("WXBOT_RAG_CANDIDATES", "80"))     # from each list, before fusing
 PER_URL = 2         # one long page must not fill all places
-POOL_PER_URL = 3    # diversify before slicing the reranker pool so one long page does not crowd out others
+POOL_PER_URL = 2    # diversify before slicing the reranker pool so one long page does not crowd out others
 # Below these a chunk is not a candidate at all, so a question about nothing in the index gets nothing
 # back (and the RAG mode then does not call the model). Tuned with `python -m wxbot eval`.
 LEX_MIN = float(os.environ.get("WXBOT_RAG_LEX_MIN", "0.3"))
@@ -153,6 +153,10 @@ class Retriever:
                     pool.append(h)
                 else:
                     rest.append(h)
+            if len(pool) < pool_n and rest:
+                need = pool_n - len(pool)
+                pool.extend(rest[:need])
+                rest = rest[need:]
             scores = self.reranker.scores(question, [h.text for h in pool])
             if scores is not None:        # None: a remote reranker that failed, with no local one behind it
                 for h, s in zip(pool, scores):

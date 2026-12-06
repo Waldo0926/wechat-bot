@@ -776,3 +776,66 @@ def test_qa_missing_specific_cn_topic_word_defers_to_rag_check(kb, monkeypatch):
         return await b.answer("毕业典礼住宿折扣是多少？")
     reply, route, _ = run(kb, fake, steps, monkeypatch)
     assert route == "rag" and "20% 住宿折扣" in reply
+
+
+def test_round4_filters_long_list_other_prefix_effective_dates_and_close_rerank(monkeypatch):
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 12, 7, 0, 0, 0, 0, 341, 0)))
+    # 1. A ~620-char taught Q&A list passes MAX_BLOCK=900.
+    long_items = "\n".join(
+        f"· 第{i}项要求：请在开课前提交完整的选课表格、官方成绩单、护照复印件与学院导师签字确认文件，并妥善保留回执凭证。"
+        for i in range(1, 10)
+    )
+    long_list = hit(1, "qa", None, "MPU", f"问：MPU\n答：2026 年第 2 学期入学起，通识课要求如下：\n{long_items}")
+    assert 500 < len(long_items) < 900
+    assert ground("[1] 2026 年第 2 学期入学起，通识课要求如下：", [long_list])[1] == "ok"
+
+    # 2. "其他..." does not trigger _LEANS_BACK, while bare "其..." still does.
+    other = hit(2, "hub_guide", "https://www.monash.edu.my/nh", "NH",
+                "NH\n其他考核加起来 45 分以上：记 NH（Hurdle Fail），分数定为 45。")
+    lone_qi = hit(2, "hub_guide", "https://www.monash.edu.my/nh", "说明", "说明\n其具体流程如下。")
+    assert ground("[1] 其他考核加起来 45 分以上：记 NH（Hurdle Fail），分数定为 45。", [other])[1] == "ok"
+    assert ground("[1] 其具体流程如下。", [lone_qi]) == (None, "fragment")
+
+    # 3. Full effective dates, cohort rules, and "哪一年" questions are not dropped as past year.
+    dates = hit(3, "hub_guide", "https://www.monash.edu.my/rules", "政策",
+                "政策\n从2025年3月1日起，新课程中将不再使用分数及格门槛。\n"
+                "B2027（2023年入学起）需要修满 192 学分。\n"
+                "*本科入学要求是为2024年开始攻读MUFY课程的学生发布的。")
+    assert ground("[1] 从2025年3月1日起，新课程中将不再使用分数及格门槛。", [dates])[1] == "ok"
+    assert ground("[1] B2027（2023年入学起）需要修满 192 学分。", [dates])[1] == "ok"
+    assert ground("[1] *本科入学要求是为2024年开始攻读MUFY课程的学生发布的。", [dates],
+                  question="MUFY 课程的入学要求是给哪一年开始的学生的？")[1] == "ok"
+
+    # 4. Close rerank scores keep Malaysia guide alongside QA, while still suppressing AU guide unless asked.
+    qa = hit(4, "qa", None, "学费怎么交", "问：学费怎么交\n答：线上支持 Visa / Mastercard 支付。")
+    qa.rerank = 0.98
+    my_guide = hit(5, "hub_guide", "https://www.monash.edu.my/fees/pay", "缴费步骤",
+                   "缴费步骤\n在 WES 点击 Online Payment 后选择信用卡支付。")
+    my_guide.rerank = 0.95
+    au_guide = hit(6, "hub_guide", "https://www.monash.edu/fees/pay", "AU Fees",
+                   "AU Fees\n澳洲校区可通过 BPAY 缴纳学费。")
+    au_guide.rerank = 0.95
+    text, why = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 在 WES 点击 Online Payment 后选择信用卡支付", [qa, my_guide])
+    assert why == "ok" and "Online Payment" in text
+    text_au, why_au = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 澳洲校区可通过 BPAY 缴纳学费", [qa, au_guide],
+                             question="学费怎么交？")
+    assert why_au == "ok cut 1" and "BPAY" not in text_au
+    text_au_q, why_au_q = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 澳洲校区可通过 BPAY 缴纳学费", [qa, au_guide],
+                                 question="澳洲校区学费怎么交？")
+    assert why_au_q == "ok" and "BPAY" in text_au_q
+
+
+def test_official_search_with_unit_code_and_honours_card_defer_to_rag(kb, monkeypatch):
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "mpu", 0, "https://www.monash.edu.my/mpu", "MPU 选课",
+                                      "MPU 选课\n马来西亚本地学生修 MPU2183 时需选修指定通识课。")])
+
+    async def fake_hub(http, q, **kw):
+        return hub.HubAnswer("medium", "Monash Hub 里找到这些相关的官方页面：\n1. 新生选课", "official_search")
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+    fake.reply = "[1] 马来西亚本地学生修 MPU2183 时需选修指定通识课"
+
+    async def steps(b):
+        return await b.answer("马来西亚本地学生修 MPU2183 要选哪门课？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "MPU2183" in reply

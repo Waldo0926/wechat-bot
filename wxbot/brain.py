@@ -124,15 +124,17 @@ OPPOSITE_FROM = 0.9
 # 日期在哪里能看到", "药物科学学士的认证机构是哪家" and "选 AMG5751 要先做什么": 50 of 64 such answers were
 # wrong, and the RAG answer was never asked. With a word like these that the card does not have, the RAG answer
 # goes first and the card is sent only when there is none.
-CARDS = ("key_dates", "course_overview", "handbook_overview")
+CARDS = ("key_dates", "course_overview", "handbook_overview", "handbook_offering")
 BEYOND_CARD = ("怎么", "怎样", "如何", "在哪", "哪里", "能不能", "可不可以", "能否", "是否", "要不要", "需不需要", "为什么",
                "认证", "学费", "年费", "费用", "多少钱", "雅思", "ielts", "托福", "toefl", "入学要求", "英语要求", "申请",
                "报名", "先修", "前置", "免修", "学分转换", "credit transfer", "奖学金")
 # Additional terms that degree/unit overview cards rarely cover; RAG runs first and falls back to the card.
 BEYOND_OVERVIEW = ("什么时候", "啥时候", "几月", "几号", "多少", "哪些", "哪几", "哪家", "主修", "辅修",
-                   "必修", "通识", "实习", "准备", "论文", "最高", "入学", "开学", "allocate", "选课")
+                   "必修", "通识", "实习", "准备", "论文", "最高", "入学", "开学", "allocate", "选课",
+                   "荣誉", "honours", "做什么", "学什么")
 # Additional terms that the generic upcoming key_dates list does not answer.
-BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census")
+BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census",
+                    "re-enrol", "重新注册", "续注册")
 _LATIN_TERM = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
 _CJK_WORD = re.compile(r"[\u4e00-\u9fff]{2,}")
 _GENERIC_LATIN = frozenset({
@@ -596,8 +598,12 @@ class Brain:
             body = self._with_hub("\n\n".join(parts), question, sep="\n\n",
                                   room=config.REPLY_BYTES - len(tail.encode()))
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
-            return (body + tail,
-                    "+".join(route), detail, "guess" if route == ["hub"] and h.strength == "weak" else "fair")
+            level = (
+                "guess" if route == ["hub"] and h.strength == "weak"
+                else "check" if route == ["hub"] and h.answer_type == "official_search"
+                else "fair"
+            )
+            return body + tail, "+".join(route), detail, level
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
             # (alerts.py already tells him the Hub is down).
