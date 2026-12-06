@@ -441,6 +441,16 @@ When none of a reply's quotes could be sent, the reasons go back to the model on
 (`WXBOT_RAG_RETRY=1`); the log says `rag: retry for … found quotes` or `still has nothing to send`, and a cached
 answer from a retry has `retry after …` in its detail.
 
+**Picking sentences by number.** With `WXBOT_RAG_PICK=ids` each passage is shown as numbered sentences (`[2.3] …`)
+and the model answers with numbers only; the code copies those sentences and runs the same checks as for quotes.
+A number that names no sentence counts as a quote not found. On the 1208 eval questions with gemma4:26b answering
+and judging (2026-12-06, the judge of `wxbot/evaluate.py`), the right answers on the 1081 answerable ones went from
+67.1% to 69.0% (59 wrong to right, 38 the other way, McNemar chi2 4.1); quotes not found in their passage from 38 to
+5, forwards to the owner from 146 to 108, p50 from 1.51 s to 1.22 s, for about 20% more prompt tokens (2185 against
+1800 a question). Turn it on with `WXBOT_RAG_PICK=ids` in `.env` and a restart; the cache key includes the prompt, so
+old answers are not reused. Try it on the live model with a small `eval --sample` first: the numbers above are from
+one local model.
+
 Alert delivery accounting: normal cooldown starts after success. A failed delivery remains eligible for retry on the next matching event after 60 seconds; no new timer is installed. Raw log content is kept local. If the only admins belong to MP/PC channels, use the configured MonashGuide owner fallback instead of treating an empty ClawBot recipient list as success. This change is tested locally and is not a production deployment.
 
 ## 11. Studying how the bot does (`wxbot/study.py`)

@@ -26,7 +26,7 @@
 | Channels | `mp.py`, `ilink.py`, `pcwx.py`, `web.py` | WeChat Official Account XML verification & 4s budget, iLink long-poll, PCWeChat quote-reply relay, `/web/ask` endpoint |
 | Routing & safety | `brain.py`, `triage.py`, `alerts.py` | Multi-stage answer pipeline, early/miss noise screening, Hub-link appending, owner forwarding & fallback alerts |
 | Knowledge & admin | `kb.py`, `teach.py`, `admin_nlp.py`, `mamo.py` | SQLite persistence (`kb.sqlite`), natural-language owner teaching & Q&A merge/edit/undo, legacy data sync |
-| Monash Hub & retrieval | `hub.py`, `hub_i18n.py`, `chunks.py`, `embed.py`, `rerank.py`, `retrieve.py`, `rag.py`, `websearch.py`, `llm.py` | Live Monash Hub lookups, guide links, optional chunk/RAG retrieval with an optional reranker (local ONNX, or a remote service with the local one as fallback), official-domain web search filtering, strict quote-only LLM synthesis |
+| Monash Hub & retrieval | `hub.py`, `hub_i18n.py`, `chunks.py`, `embed.py`, `rerank.py`, `retrieve.py`, `rag.py`, `websearch.py`, `llm.py` | Live Monash Hub lookups, guide links, optional chunk/RAG retrieval with an optional reranker (local ONNX, or a remote service with the local one as fallback), official-domain web search filtering, strict quote-only LLM synthesis (the model quotes sentences or, with `WXBOT_RAG_PICK=ids`, names them by number) |
 | Evaluation | `evaluate.py`, `coverage.py` | Offline regression and quality evaluation against `eval/questions.jsonl` |
 
 ## Answer resolution order (`Brain.handle`)
