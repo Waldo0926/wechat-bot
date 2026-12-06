@@ -89,8 +89,8 @@ MIN_QUOTE = 6                # characters, so that a quote says something
 MAX_SENTENCE = 180           # a quote widened past this is a paragraph with no full stop: not sent
 # A list sent whole with the line above it, or a table row with the table's first row. Longer than this
 # and the reply is a page, not an answer.
-MAX_BLOCK = 360
-MAX_ITEMS = 8
+MAX_BLOCK = 500
+MAX_ITEMS = 10
 
 # "[2] 原句" per line; gpt-oss writes 【2†L9-L12】 and some models full-width brackets.
 _LINE = re.compile(r"^\s*(?:[-*•]\s*)?[\[【](\d{1,2})(?:†[^】\]]*)?[\]】]\s*[:：]?\s*(.+?)\s*$")
@@ -267,6 +267,23 @@ def _from_ids(reply: str, hits: list[Hit]) -> str:
     return "\n".join(lines)
 
 
+def _before(h: Hit, start: int) -> int | None:
+    """Where the sentence just before the one at `start` starts, when that one can be read on its own, so the two
+    can go out together ("4. 我需要申请毕业吗？" over "是的，你确实需要申请毕业。"); None when it cannot."""
+    prev = [sp for sp in _spans(h, len(h.text)) if sp[1] <= start and not h.text[sp[1]:start].strip()]
+    if not prev:
+        return None
+    a, b = prev[-1]
+    text = _tidy(h.text[a:b])
+    bare = _LIST_ITEM.sub("", _FAQ_PREFIX.sub("", text), count=1).strip()
+    asks = bare.endswith(("？", "?"))
+    # A heading ("常见问题") is not a sentence: "不，你必须…" under it still answers a question not shown.
+    if not bare.endswith(tuple(_END)) or _LEANS_BACK.match(bare) or " | " in bare \
+            or (_LIST_ITEM.match(text) and not asks):
+        return None
+    return a
+
+
 def _tidy(text: str) -> str:
     """A sentence on one line: line breaks inside it go, with a space only between two latin words."""
     def join(m: re.Match) -> str:
@@ -352,7 +369,18 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
     # "答：可以，这叫 intermission" opens the answer to the question in the title: that is fine.
     opens_answer = h.source in ("qa", "hub_faq") and bool(_FAQ_PREFIX.match(whole))
     if _LEANS_BACK.match(bare) and not opens_answer:
-        return whole, "needs context"
+        # Sent with the sentence before it when that one reads right alone: "该电子邮件会告知你…" after the one
+        # that says which e-mail, "是的，…" under the FAQ question it answers. 156 quotes were left out as
+        # "needs context" in one 1208 question eval run, many of them like these.
+        at = _before(h, span[0])
+        if at is None:
+            return whole, "needs context"
+        span = (at, span[1])
+        whole = _tidy(h.text[at:span[1]])
+        bare = _LIST_ITEM.sub("", _FAQ_PREFIX.sub("", whole), count=1).strip()
+        header = None           # the two read alone; a list above the question is not theirs
+        if len(bare) > 2 * MAX_SENTENCE:
+            return whole, "too long"
     shown = bare
     if _LEANS_ON.search(bare):
         # "MPU 从 4 门变成 6 门：" with the list it opens.

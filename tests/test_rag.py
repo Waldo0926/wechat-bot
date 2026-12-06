@@ -661,3 +661,20 @@ def test_the_cache_key_changes_with_the_way_sentences_are_picked(kb, monkeypatch
     monkeypatch.setattr(config, "RAG_PICK", "ids")
     assert r._key("签证", hits) != quote_key
     assert "[资料编号.句子编号]" in rag.retry_messages("签证", hits, "[1.5]", "unsupported")[-1]["content"]
+
+
+def test_a_sentence_that_leans_back_goes_with_the_whole_sentence_before_it():
+    grad = hit(1, "hub_guide", "https://a", "毕业常见问题", (
+        "毕业常见问题\n3. 毕业证书上会显示哪些信息？\n毕业证书上显示以下信息：\n· 你的官方姓名\n· 大学印章。\n"
+        "4. 我需要申请毕业吗？\n是的，你确实需要申请毕业。"))
+    mail = hit(2, "hub_guide", "https://b", "学业进度", (
+        "学业进度\n如果你有不达标的风险，你将收到一封发送至你 Monash 账户的电子邮件。该电子邮件会告知你被分配风险级别的原因。"))
+    hits = [grad, mail]
+    text, why = ground("[1] 是的，你确实需要申请毕业。\n[2] 该电子邮件会告知你被分配风险级别的原因。", hits)
+    assert why == "ok"
+    # The question it answers goes with it, but not the list above the question.
+    assert "「我需要申请毕业吗？是的，你确实需要申请毕业。」[1]" in text and "官方姓名" not in text
+    assert "「如果你有不达标的风险，你将收到一封发送至你 Monash 账户的电子邮件。该电子邮件会告知你被分配风险级别的原因。」[2]" in text
+    # Nothing before it in the passage, or only a heading: still left out.
+    lone = hit(3, "hub_guide", "https://c", "说明", "说明\n此流程也适用于休学。")
+    assert ground("[1] 此流程也适用于休学。", [lone]) == (None, "fragment")
