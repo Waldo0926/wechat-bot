@@ -124,18 +124,84 @@ OPPOSITE_FROM = 0.9
 # 日期在哪里能看到", "药物科学学士的认证机构是哪家" and "选 AMG5751 要先做什么": 50 of 64 such answers were
 # wrong, and the RAG answer was never asked. With a word like these that the card does not have, the RAG answer
 # goes first and the card is sent only when there is none.
-CARDS = ("key_dates", "course_overview", "handbook_overview")
+CARDS = ("key_dates", "course_overview", "handbook_overview", "handbook_offering")
 BEYOND_CARD = ("怎么", "怎样", "如何", "在哪", "哪里", "能不能", "可不可以", "能否", "是否", "要不要", "需不需要", "为什么",
                "认证", "学费", "年费", "费用", "多少钱", "雅思", "ielts", "托福", "toefl", "入学要求", "英语要求", "申请",
                "报名", "先修", "前置", "免修", "学分转换", "credit transfer", "奖学金")
+# Additional terms that degree/unit overview cards rarely cover; RAG runs first and falls back to the card.
+BEYOND_OVERVIEW = ("什么时候", "啥时候", "几月", "几号", "多少", "哪些", "哪几", "哪家", "主修", "辅修",
+                   "必修", "通识", "实习", "准备", "论文", "最高", "入学", "开学", "allocate", "选课",
+                   "荣誉", "honours", "做什么", "学什么")
+# Additional terms that the generic upcoming key_dates list does not answer.
+BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census",
+                    "re-enrol", "重新注册", "续注册")
+_LATIN_TERM = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
+_CJK_WORD = re.compile(r"[\u4e00-\u9fff]{2,}")
+_GENERIC_LATIN = frozenset({
+    "monash", "malaysia", "australia", "student", "pass", "campus", "university", "mum", "sunway", "visa",
+    "english", "chinese", "study", "course", "unit", "exam", "final", "quiz", "master", "bachelor", "degree",
+    "year", "semester", "letter", "email", "pdf", "online", "gpa", "wam", "the", "and", "for", "with", "from",
+    "this", "that", "how", "what", "when", "where", "which", "can", "could", "should", "would", "will", "are",
+    "was", "were", "does", "did", "have", "has", "not", "you", "your", "our", "its", "any", "all",
+})
+_GENERIC_CN_TOPIC = frozenset({
+    "怎么", "怎样", "如何", "什么", "哪里", "哪儿", "多少", "几个", "哪些", "哪个", "可以", "能否", "能不能",
+    "需要", "想要", "应该", "请问", "一下", "比较", "大概", "一般", "通常", "如果", "要是", "还是", "或者",
+    "因为", "所以", "但是", "不过", "已经", "现在", "目前", "具体", "详细", "相关", "问题", "情况", "方面",
+    "东西", "地方", "方式", "方法", "操作", "办理", "申请", "查询", "查看", "提交", "准备", "注意", "要求",
+    "规定", "政策", "信息", "内容", "意思", "区别", "影响", "时候", "时间", "日期", "多久", "最晚", "最早",
+    "提前", "截止", "开始", "结束", "之前", "之后", "以后", "以前", "期间", "之内", "以内", "以上", "以下",
+    "低于", "高于", "超过", "不到", "不够", "学生", "同学", "学校", "大学", "专业", "课程", "学位", "项目",
+    "系统", "官网", "页面", "网站", "链接", "入口", "联系", "咨询", "服务", "老师", "这边", "你们", "我们",
+    "他们", "自己", "别人", "马莫", "地址", "具体地址", "时间表", "看到", "才能", "到底", "不要", "不会",
+    "几门", "前要", "玩要", "啥时候", "条件", "材料",
+})
 
 
 def beyond_card(question: str, card) -> bool:
     """Whether a Hub card is likely not the answer: the question asks something the card says nothing of."""
     if card.answer_type not in CARDS:
         return False
+    if card.answer_type == "handbook_overview" and len(codes_in(question)) >= 2:
+        return True
     q, text = question.lower(), card.text.lower()
-    return any(w in q and w not in text for w in BEYOND_CARD)
+    words = BEYOND_CARD + (BEYOND_KEY_DATES if card.answer_type == "key_dates" else BEYOND_OVERVIEW)
+    return any(w in q and w not in text for w in words)
+
+
+def _qa_misses_topic(kb: KB, question: str, qa_id: int, score: float) -> bool:
+    """True when the question names a specific English acronym/term (CGPA, OSHC, Allocate, Caulfield, CAN)
+    or (for non-near-exact matches) a specific Chinese topic noun (代办, 公平, 折扣, 住宿, 交换, 编号) that
+    appears in neither the matched Q&A's phrasings nor its answer. Demotes to 'check' so RAG tries first and
+    still falls back to the Q&A if RAG has nothing."""
+    row = kb.get_qa(qa_id)
+    if not row:
+        return False
+    phrases = [r["text"] for r in kb.db.execute("SELECT text FROM qa_phrase WHERE qa_id=?", (qa_id,))]
+    blob = kb.rewrite(" ".join(phrases + [row["answer"]])).lower()
+
+    raw_caps = {w.lower() for w in _LATIN_TERM.findall(question) if w.isupper() and len(w) >= 3}
+    rw = kb.rewrite(question)
+    latin_terms = {w.lower() for w in _LATIN_TERM.findall(rw) if w.lower() not in _GENERIC_LATIN} | (
+        raw_caps - {"mum", "pdf", "gpa", "wam", "faq", "the", "and", "for"}
+    )
+    if any(t not in blob for t in latin_terms):
+        return True
+
+    if score >= 0.85:
+        return False
+    import jieba
+    from .kb import STOPWORDS, _FRAME_CHARS, without_context
+    clean_q = kb.rewrite(without_context(question)).lower()
+    for w in jieba.lcut(clean_q):
+        w = w.strip()
+        if not _CJK_WORD.fullmatch(w):
+            continue
+        if w in STOPWORDS or w in _GENERIC_CN_TOPIC or set(w) <= _FRAME_CHARS:
+            continue
+        if w not in blob:
+            return True
+    return False
 
 
 def _card_level(question: str, card) -> str:
@@ -398,8 +464,12 @@ class Brain:
                 timeout = min(timeout, budget_s - (time.monotonic() - start))
             if not (has_answer and timeout < 0.5):
                 got = await self.rag.answer(question, timeout, pending)
-                if got.text and codes and not codes & codes_in(got.text):
-                    got.text, got.detail = None, f"{got.detail} other unit"
+                if got.text and codes:
+                    cited_blob = "\n".join(
+                        [got.text] + [f"{h.title} {h.url or ''} {h.text}" for h in got.cited_hits]
+                    )
+                    if not codes & codes_in(cited_blob):
+                        got.text, got.detail = None, f"{got.detail} other unit"
                 if got.text:
                     quoted, sep, sources = got.text.partition("\n\n参考：\n")
                     room = config.REPLY_BYTES - len((quoted + sep).encode())
@@ -474,11 +544,12 @@ class Brain:
             self.kb.hit(top.id)
             row = self.kb.get_qa(top.id)
             body = self._fmt_qa(top, unsure=False)
+            level = "check" if _qa_misses_topic(self.kb, question, top.id, top.score) else "sure"
             if row and row["source"] == "auto_ai":
                 tail = ask_owner_tail()
                 out = self._with_hub(body, question, sep="\n\n", room=config.REPLY_BYTES - len(tail.encode()))
-                return out + tail, "qa", f"qa#{top.id} {top.score:.2f} (auto_ai)", "sure"
-            return self._with_hub(body, question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
+                return out + tail, "qa", f"qa#{top.id} {top.score:.2f} (auto_ai)", level
+            return self._with_hub(body, question), "qa", f"qa#{top.id} {top.score:.2f}", level
 
         # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
         # pages, before the FAQ search, which would answer with a page to read instead of the date.
@@ -527,8 +598,12 @@ class Brain:
             body = self._with_hub("\n\n".join(parts), question, sep="\n\n",
                                   room=config.REPLY_BYTES - len(tail.encode()))
             detail = " ".join(filter(None, [h.answer_type if h else "", f"{len(arts)} articles" if arts else ""]))
-            return (body + tail,
-                    "+".join(route), detail, "guess" if route == ["hub"] and h.strength == "weak" else "fair")
+            level = (
+                "guess" if route == ["hub"] and h.strength == "weak"
+                else "check" if route == ["hub"] and h.answer_type == "official_search"
+                else "fair"
+            )
+            return body + tail, "+".join(route), detail, level
         if hub_down:
             # Monash Hub is restarting or unreachable: a passing outage, not a question for Waldo
             # (alerts.py already tells him the Hub is down).

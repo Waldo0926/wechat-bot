@@ -62,6 +62,11 @@ def test_sharing_only_words_like_最晚_and_什么时候_is_not_a_sure_match(tmp
     assert kb.match_qa("新生最晚什么时候到学校")[0].score >= config.QA_STRONG
     # A question with no topic of its own ("什么时候要到" once the campus is taken out) still matches on them.
     assert kb.match_qa("最晚什么时候")[0].score >= config.QA_WEAK
+    # Sharing only "什么时候开始" or "一学期" with an unrelated topic also stays below QA_STRONG.
+    kb.add_qa("续签什么时候开始", "到期前三个月")
+    kb.add_qa("一学期多少学分", "24学分")
+    assert kb.match_qa("毕业免申请什么时候开始？")[0].score < config.QA_STRONG
+    assert kb.match_qa("可以休学一学期吗")[0].score < config.QA_STRONG
 
 
 def test_synonyms_added_by_another_process_are_picked_up(tmp_path):

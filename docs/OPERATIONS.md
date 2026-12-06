@@ -357,10 +357,14 @@ while they wait for the Hub. In the same eval it took right answers only from 61
 it is off. With the pick by number prompt it was significant (63.1% to 66.0%, 77 against 46, chi2 7.3).
 
 **A reranker on another machine.** `WXBOT_RERANK_URL` points at any service that takes
-`{query, documents, top_n, model}` and answers `results` of `{index, relevance_score}`, for example our GPU box's
-`http://127.0.0.1:11436/v1/rerank` through the tunnel, with `WXBOT_RERANK_URL_MODEL` (default
-`BAAI/bge-reranker-v2-m3`). It is asked first. When it fails (a reboot, a 500 because the GPU is full) or takes longer
-than `WXBOT_RERANK_TIMEOUT` (1.5 s), the local `WXBOT_RERANK_MODEL` reranks if it is set, else the search keeps its own
+`{query, documents, top_n, model}` and answers `results` of `{index, relevance_score}`, for example a GPU box's
+`http://127.0.0.1:11436/v1/rerank` through a loopback tunnel, with `WXBOT_RERANK_URL_MODEL` (default
+`BAAI/bge-reranker-v2-m3`). It is asked first, over a URL-diversified pool of `WXBOT_RERANK_REMOTE_POOL` (50)
+candidates drawn from `WXBOT_RAG_CANDIDATES` (80) lexical and vector hits. When the remote reranker returns
+calibrated `[0, 1]` sigmoid scores, `WXBOT_RERANK_MIN` (0.02) drops off-topic queries before calling the LLM and
+`WXBOT_RERANK_CHUNK_MIN` (0.002) strips tail noise before passing `WXBOT_RAG_LIMIT` (6) chunks to the prompt.
+When it fails (a reboot, a 500 because the GPU is full) or takes longer than `WXBOT_RERANK_TIMEOUT` (1.5 s), the
+local `WXBOT_RERANK_MODEL` reranks its smaller `WXBOT_RERANK_POOL` (10) budget if set, else the search keeps its own
 order, and the log says `reranker … failed (…), skipped for 60 s`; the remote one is asked again after that. Keep the
 local model set as well if the 0.7 s of CPU and 300 MB are fine, so a GPU box that goes away costs speed, not answers.
 Check it with `... -m wxbot search "学生签证怎么续签"`: the lines show an `rr` score when a reranker answered.

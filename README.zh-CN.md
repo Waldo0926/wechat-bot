@@ -193,6 +193,9 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_RERANK_MODEL` | `off` | 可选的重排模型，把检索到的前 `WXBOT_RERANK_POOL`（10）段重新排序，每段读 `WXBOT_RERANK_TOKENS`（256）个词元 |
 | `WXBOT_RERANK_URL` | 无 | 放在另一台机器上的重排服务（输入 `{query, documents, top_n, model}`，每段返回一个分数），比如 `http://127.0.0.1:11436/v1/rerank`；先于 `WXBOT_RERANK_MODEL` 调用 |
 | `WXBOT_RERANK_URL_MODEL` / `WXBOT_RERANK_TIMEOUT` | `BAAI/bge-reranker-v2-m3` / `1.5` | 发给它的模型名，以及最多等几秒就退回（之后 60 秒内不再请求它） |
+| `WXBOT_RERANK_REMOTE_POOL` / `WXBOT_RAG_CANDIDATES` | `50` / `80` | 远程重排的多样化候选池大小与每路 RRF 候选数（本地 CPU 重排仍限制在 `WXBOT_RERANK_POOL`，默认 `10`） |
+| `WXBOT_RERANK_MIN` / `WXBOT_RERANK_CHUNK_MIN` | `0.02` / `0.002` | 远程 sigmoid 重排的相关性下限：第一名低于 `RERANK_MIN` 直接判无命中，低于 `RERANK_CHUNK_MIN` 的尾部噪声片段不进提示词 |
+| `WXBOT_RAG_LIMIT` | `6` | 传给 RAG 提示词的片段数量 |
 | `WXBOT_MODELS_DIR` | `data/models` | 向量模型下载到哪 |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | 低于这两个分数的片段不算检索结果（词语覆盖率 / 余弦相似度） |
 | `WXBOT_RAG` | `0` | `1` 打开 RAG 回答（需要先建索引、配 key） |

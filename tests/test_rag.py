@@ -678,3 +678,164 @@ def test_a_sentence_that_leans_back_goes_with_the_whole_sentence_before_it():
     # Nothing before it in the passage, or only a heading: still left out.
     lone = hit(3, "hub_guide", "https://c", "说明", "说明\n此流程也适用于休学。")
     assert ground("[1] 此流程也适用于休学。", [lone]) == (None, "fragment")
+
+
+def test_non_year_numbers_statutes_and_historical_questions_are_not_dropped_as_past_year(monkeypatch):
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 12, 6, 0, 0, 0, 6, 340, 0)))
+    h = hit(1, "article", "https://mp.weixin.qq.com/s/sors", "SORS 上传指南",
+            "SORS 上传指南\n文件大小需小于 2000 KB。\n每月提供 RM2000 的生活津贴。\nFIT2004 是二年级核心算法课。\n"
+            "根据《2003年高等教育支持法》，符合条件的澳洲公民可申请 CSP。\n"
+            "2012年，该教授获得了青年科学家奖。")
+    assert ground("[1] 文件大小需小于 2000 KB", [h])[1] == "ok"
+    assert ground("[1] 每月提供 RM2000 的生活津贴", [h])[1] == "ok"
+    assert ground("[1] FIT2004 是二年级核心算法课", [h])[1] == "ok"
+    assert ground("[1] 根据《2003年高等教育支持法》，符合条件的澳洲公民可申请 CSP", [h])[1] == "ok"
+    # Past event without historical question is still dropped; asked directly, it is kept.
+    assert ground("[1] 2012年，该教授获得了青年科学家奖", [h]) == (None, "fragment")
+    assert ground("[1] 2012年，该教授获得了青年科学家奖", [h], question="该教授2012年获得了什么奖？")[1] == "ok"
+
+
+def test_url_question_mark_semicolon_items_kv_table_and_specific_heading():
+    u = hit(1, "qa", None, "无考试课程",
+            "问：有没有只有quiz没有final的课？\n答：没考试但有小测的课在这里：https://monashhub.secureview.tech/electives?exam=none")
+    text, why = ground("[1] 没考试但有小测的课在这里：https://monashhub.secureview.tech/electives?exam=none", [u])
+    assert why == "ok" and "electives?exam=none" in text
+
+    semi = hit(2, "hub_guide", "https://a", "材料清单",
+               "材料清单\n请准备以下材料：\n· 护照个人信息页扫描件；\n· 成绩单复印件。")
+    text, why = ground("[1] 护照个人信息页扫描件；", [semi])
+    assert why == "ok" and "请准备以下材料：" in text and "成绩单复印件" in text
+
+    kv = hit(3, "hub_guide", "https://b", "联系我们",
+             "联系我们\n荣誉学位咨询、录取和管理 | 通过 Monash Connect 联系我们")
+    text, why = ground("[1] 荣誉学位咨询、录取和管理 | 通过 Monash Connect 联系我们", [kv])
+    assert why == "ok" and "Monash Connect" in text
+
+    award = hit(4, "hub_guide", "https://c", "奖项",
+                "奖项\nDaniel Dorall 美术奖\n该奖项每年向表现最佳的学生颁发 $3000 奖金。")
+    text, why = ground("[1] 该奖项每年向表现最佳的学生颁发 $3000 奖金。", [award])
+    assert why == "ok" and "Daniel Dorall 美术奖：该奖项每年向表现最佳的学生颁发 $3000 奖金。" in text
+
+
+def test_qa_missing_specific_latin_term_defers_to_rag_check(kb, monkeypatch):
+    kb.add_qa("可以申请奖学金吗", "学校有多种学术奖学金可以申请。")
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "sch", 0, "https://www.monash.edu.my/scholarships", "奖学金要求",
+                                      "奖学金要求\n申请本科奖学金的最低 CGPA 要求为 3.5。")])
+    fake = FakeLLM()
+    fake.reply = "[1] 申请本科奖学金的最低 CGPA 要求为 3.5"
+
+    async def steps(b):
+        return await b.answer("申请奖学金最低CGPA要求？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "CGPA 要求为 3.5" in reply
+
+
+def test_wrapped_table_header_and_long_qa_chunk_and_cited_hit_unit_code(kb, monkeypatch):
+    tbl = hit(1, "hub_guide", "https://www.monash.edu.my/pharm", "认证",
+              "认证\n认证机构 | 授予机构 | 授予日期 | 有效期 | 注册号 /\n认证代码\n"
+              "马来西亚资格局 (MQA) | 马来西亚政府 | 2023年2月7日 | 2028年2月6日 | MQA/PSA16429")
+    text, why = ground("[1] 马来西亚资格局 (MQA) | 马来西亚政府 | 2023年2月7日 | 2028年2月6日 | MQA/PSA16429", [tbl])
+    assert why == "ok" and "认证机构 | 授予机构" in text and "MQA/PSA16429" in text
+
+    long_qa = hit(2, "qa", None, "MPU", "问：" + "本地生MPU / " * 80 + "\n答：2026年第2学期入学需修MPU3182与MPU3192。")
+    assert "MPU3182与MPU3192" in rag.messages("本地生MPU", [long_qa])[1]["content"]
+
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "law", 0, "https://www.monash.edu/law/honours", "荣誉学位论文",
+                                      "荣誉学位论文\nLAW4327 - 荣誉学位论文。\n在荣誉学位论文研究课程中，需撰写一篇8000-10000字的学位论文。")])
+    unit_card = hub.HubAnswer("strong", "LAW4327 · 荣誉学位论文（2026 Handbook）\n12 学分", "handbook_overview")
+
+    async def fake_hub(http, q, **kw):
+        return unit_card
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+    fake.reply = "[1] 在荣誉学位论文研究课程中，需撰写一篇8000-10000字的学位论文"
+
+    async def steps(b):
+        return await b.answer("LAW4327论文要写多少字？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "8000-10000字" in reply
+
+
+def test_low_ranked_qa_does_not_drop_top_ranked_official_guide_quote():
+    guide = hit(1, "hub_guide", "https://www.monash.edu.my/it/authcate", "激活账号", "激活账号\n请访问账户激活门户激活 authcate 账号。")
+    guide.rerank = 0.96
+    qa = hit(2, "qa", None, "选课系统在哪", "问：选课系统在哪\n答：选课在 WES 系统操作。")
+    qa.rerank = 0.12
+    text, why = ground("[1] 请访问账户激活门户激活 authcate 账号\n[2] 选课在 WES 系统操作", [guide, qa])
+    assert why == "ok" and "激活 authcate 账号" in text
+
+
+def test_qa_missing_specific_cn_topic_word_defers_to_rag_check(kb, monkeypatch):
+    kb.add_qa("毕业典礼怎么报名", "请通过毕业典礼门户网站在线报名参加。")
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "grad-hotel", 0, "https://www.monash.edu.my/grad/hotel", "毕业典礼住宿",
+                                      "毕业典礼住宿\n毕业生预订双威合作酒店可享受 20% 住宿折扣。")])
+    fake = FakeLLM()
+    fake.reply = "[1] 毕业生预订双威合作酒店可享受 20% 住宿折扣"
+
+    async def steps(b):
+        return await b.answer("毕业典礼住宿折扣是多少？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "20% 住宿折扣" in reply
+
+
+def test_round4_filters_long_list_other_prefix_effective_dates_and_close_rerank(monkeypatch):
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 12, 7, 0, 0, 0, 0, 341, 0)))
+    # 1. A ~620-char taught Q&A list passes MAX_BLOCK=900.
+    long_items = "\n".join(
+        f"· 第{i}项要求：请在开课前提交完整的选课表格、官方成绩单、护照复印件与学院导师签字确认文件，并妥善保留回执凭证。"
+        for i in range(1, 10)
+    )
+    long_list = hit(1, "qa", None, "MPU", f"问：MPU\n答：2026 年第 2 学期入学起，通识课要求如下：\n{long_items}")
+    assert 500 < len(long_items) < 900
+    assert ground("[1] 2026 年第 2 学期入学起，通识课要求如下：", [long_list])[1] == "ok"
+
+    # 2. "其他..." does not trigger _LEANS_BACK, while bare "其..." still does.
+    other = hit(2, "hub_guide", "https://www.monash.edu.my/nh", "NH",
+                "NH\n其他考核加起来 45 分以上：记 NH（Hurdle Fail），分数定为 45。")
+    lone_qi = hit(2, "hub_guide", "https://www.monash.edu.my/nh", "说明", "说明\n其具体流程如下。")
+    assert ground("[1] 其他考核加起来 45 分以上：记 NH（Hurdle Fail），分数定为 45。", [other])[1] == "ok"
+    assert ground("[1] 其具体流程如下。", [lone_qi]) == (None, "fragment")
+
+    # 3. Full effective dates, cohort rules, and "哪一年" questions are not dropped as past year.
+    dates = hit(3, "hub_guide", "https://www.monash.edu.my/rules", "政策",
+                "政策\n从2025年3月1日起，新课程中将不再使用分数及格门槛。\n"
+                "B2027（2023年入学起）需要修满 192 学分。\n"
+                "*本科入学要求是为2024年开始攻读MUFY课程的学生发布的。")
+    assert ground("[1] 从2025年3月1日起，新课程中将不再使用分数及格门槛。", [dates])[1] == "ok"
+    assert ground("[1] B2027（2023年入学起）需要修满 192 学分。", [dates])[1] == "ok"
+    assert ground("[1] *本科入学要求是为2024年开始攻读MUFY课程的学生发布的。", [dates],
+                  question="MUFY 课程的入学要求是给哪一年开始的学生的？")[1] == "ok"
+
+    # 4. Close rerank scores keep Malaysia guide alongside QA, while still suppressing AU guide unless asked.
+    qa = hit(4, "qa", None, "学费怎么交", "问：学费怎么交\n答：线上支持 Visa / Mastercard 支付。")
+    qa.rerank = 0.98
+    my_guide = hit(5, "hub_guide", "https://www.monash.edu.my/fees/pay", "缴费步骤",
+                   "缴费步骤\n在 WES 点击 Online Payment 后选择信用卡支付。")
+    my_guide.rerank = 0.95
+    au_guide = hit(6, "hub_guide", "https://www.monash.edu/fees/pay", "AU Fees",
+                   "AU Fees\n澳洲校区可通过 BPAY 缴纳学费。")
+    au_guide.rerank = 0.95
+    text, why = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 在 WES 点击 Online Payment 后选择信用卡支付", [qa, my_guide])
+    assert why == "ok" and "Online Payment" in text
+    text_au, why_au = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 澳洲校区可通过 BPAY 缴纳学费", [qa, au_guide],
+                             question="学费怎么交？")
+    assert why_au == "ok cut 1" and "BPAY" not in text_au
+    text_au_q, why_au_q = ground("[1] 线上支持 Visa / Mastercard 支付\n[2] 澳洲校区可通过 BPAY 缴纳学费", [qa, au_guide],
+                                 question="澳洲校区学费怎么交？")
+    assert why_au_q == "ok" and "BPAY" in text_au_q
+
+
+def test_official_search_with_unit_code_and_honours_card_defer_to_rag(kb, monkeypatch):
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "mpu", 0, "https://www.monash.edu.my/mpu", "MPU 选课",
+                                      "MPU 选课\n马来西亚本地学生修 MPU2183 时需选修指定通识课。")])
+
+    async def fake_hub(http, q, **kw):
+        return hub.HubAnswer("medium", "Monash Hub 里找到这些相关的官方页面：\n1. 新生选课", "official_search")
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+    fake.reply = "[1] 马来西亚本地学生修 MPU2183 时需选修指定通识课"
+
+    async def steps(b):
+        return await b.answer("马来西亚本地学生修 MPU2183 要选哪门课？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "MPU2183" in reply

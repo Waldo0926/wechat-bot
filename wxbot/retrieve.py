@@ -20,8 +20,9 @@ from .kb import KB, _Index, synonym_rewriter, tokens
 log = logging.getLogger(__name__)
 
 RRF_K = 60
-CANDIDATES = 20     # from each list, before fusing
-PER_URL = 2         # one long page must not fill all five places
+CANDIDATES = int(os.environ.get("WXBOT_RAG_CANDIDATES", "80"))     # from each list, before fusing
+PER_URL = 2         # one long page must not fill all places
+POOL_PER_URL = 2    # diversify before slicing the reranker pool so one long page does not crowd out others
 # Below these a chunk is not a candidate at all, so a question about nothing in the index gets nothing
 # back (and the RAG mode then does not call the model). Tuned with `python -m wxbot eval`.
 LEX_MIN = float(os.environ.get("WXBOT_RAG_LEX_MIN", "0.3"))
@@ -136,13 +137,39 @@ class Retriever:
         ranked = sorted(fused.values(), key=lambda h: -h.score)
         if self.reranker is not None and len(ranked) > 1:
             # The cross-encoder reads question and chunk together (wxbot/rerank.py). It only reorders: a chunk
-            # the search did not find is not added.
-            pool = ranked[:config.RERANK_POOL]
+            # the search did not find is not added. Diversify by URL before slicing so a single long page does
+            # not consume all rerank slots.
+            from . import rerank as _rr
+            uses_remote = isinstance(self.reranker, _rr.RemoteReranker) or (
+                isinstance(self.reranker, _rr.FirstThatAnswers)
+                and any(isinstance(r, _rr.RemoteReranker) for r in self.reranker.rerankers)
+            )
+            pool_n = max(config.RERANK_POOL, config.RERANK_REMOTE_POOL) if uses_remote else config.RERANK_POOL
+            pool, rest, pcnt = [], [], {}
+            for h in ranked:
+                key = h.url or f"{h.source}#{h.ref_id}"
+                if len(pool) < pool_n and pcnt.get(key, 0) < POOL_PER_URL:
+                    pcnt[key] = pcnt.get(key, 0) + 1
+                    pool.append(h)
+                else:
+                    rest.append(h)
+            if len(pool) < pool_n and rest:
+                need = pool_n - len(pool)
+                pool.extend(rest[:need])
+                rest = rest[need:]
             scores = self.reranker.scores(question, [h.text for h in pool])
             if scores is not None:        # None: a remote reranker that failed, with no local one behind it
                 for h, s in zip(pool, scores):
                     h.rerank = float(s)
-                ranked = sorted(pool, key=lambda h: -h.rerank) + ranked[config.RERANK_POOL:]
+                ranked = sorted(pool, key=lambda h: -h.rerank) + rest
+                # Remote cross-encoders (e.g. bge-reranker-v2-m3 on :11436) return calibrated [0, 1] sigmoid
+                # probabilities; raw-logit local models can return values outside [0, 1].
+                if uses_remote and isinstance(scores, list) and all(0.0 <= float(s) <= 1.0 for s in scores):
+                    top_score = ranked[0].rerank if ranked and ranked[0].rerank is not None else 0.0
+                    if config.RERANK_MIN > 0 and top_score < config.RERANK_MIN:
+                        return []
+                    if config.RERANK_CHUNK_MIN > 0:
+                        ranked = [h for h in ranked if h.rerank is not None and h.rerank >= config.RERANK_CHUNK_MIN]
         out, per = [], {}
         for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"
