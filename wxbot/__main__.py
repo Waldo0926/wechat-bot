@@ -25,6 +25,10 @@ async def _ask(question: str, use_rag: bool) -> None:
         brain = Brain(kb, http, set(), rag.make(kb, http, force=use_rag))
         if use_rag and brain.rag is None:
             print("(RAG is not available: see the warning above)")
+        if brain.rag is not None:
+            # As the bot does at start-up: building the word index of 11 000 passages takes longer than the
+            # search may wait, so without this the first (and only) question here always timed out.
+            await brain.rag.warm()
         reply, route, detail = await brain.answer(question)
     print(f"[{route} {detail}]\n{reply or '(miss -> 转给 Waldo)'}")
 
@@ -35,6 +39,8 @@ async def _coverage(path: str | None, use_rag: bool) -> None:
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
         brain = Brain(kb, http, set(), rag.make(kb, http, force=use_rag) if use_rag else None)
+        if brain.rag is not None:
+            await brain.rag.warm()
         print(await coverage.report(brain, Path(path) if path else coverage.QUESTIONS))
 
 
