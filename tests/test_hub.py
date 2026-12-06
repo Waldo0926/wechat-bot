@@ -648,10 +648,51 @@ KEY_DATES = {
     ("选课时间冲突怎么办", None),
     ("WES怎么选课", None),
     ("FIT2004 什么时候考试", "exams"),
+    ("新学期什么时候开学", "teaching_start"),
+    ("迎新周几号开始", "orientation"),
+    ("期中假期什么时候", "mid_break"),
+    ("补考什么时候开始", "deferred_exams"),
+    ("学费什么时候截止", "fees_due"),
+    ("最后加课截止日期", "add_unit"),
+    ("校内转澳什么时候开放", "transfer_open"),
+    ("毕业典礼什么时候", "graduation_ceremony"),
+    ("语言班什么时候开学", "me_start"),
 ])
 def test_which_questions_are_about_dates(question, kinds):
     got = hub.date_kinds(question)
     assert (got is None) if kinds is None else (kinds in got)
+
+
+def test_me_start_question_does_not_mix_regular_semester_start():
+    got = hub.date_kinds("语言班什么时候开学")
+    assert got is not None
+    assert "me_start" in got
+    assert "teaching_start" not in got and "orientation" not in got
+
+
+def test_new_key_date_milestones_format_cohort_and_round_names():
+    sample = {
+        "campus": "malaysia", "today": "2026-12-07",
+        "items": [
+            {"date": "2026-12-14", "end": None, "kind": "me_visa_close", "period": "ME", "name": "20-week Feb",
+             "time": None, "source": "malaysia-me-intake"},
+            {"date": "2026-12-18", "end": None, "kind": "deferred_timetable", "period": "S2-01", "name": None,
+             "time": None, "source": "final-assessment-dates"},
+            {"date": "2027-04-15", "end": "2027-04-16", "kind": "graduation_ceremony", "period": None, "name": "April",
+             "time": None, "source": "malaysia-principal-dates"},
+        ],
+        "sources": {
+            "malaysia-me-intake": {"title": "ME", "url": "https://www.monash.edu.my/me"},
+            "final-assessment-dates": {"title": "Exams", "url": "https://www.monash.edu/exams"},
+            "malaysia-principal-dates": {"title": "Principal", "url": "https://www.monash.edu.my/principal"},
+        },
+    }
+    me = hub.format_key_dates(sample, hub.date_kinds("语言班什么时候开学"))
+    assert "· 12月14日 语言班（ME）学生签证申请截止（Monash English 语言班 · 20周·2月班）" in me.text.splitlines()
+    grad = hub.format_key_dates(sample, hub.date_kinds("毕业典礼什么时候"))
+    assert "· 2027年4月15日–2027年4月16日 毕业典礼（4月毕业季）" in grad.text.splitlines()
+    deferred = hub.format_key_dates(sample, hub.date_kinds("补考什么时候开始"))
+    assert "· 12月18日 补考与延期考考表发布（第二学期）" in deferred.text.splitlines()
 
 
 def test_key_dates_are_listed_with_their_official_pages():
@@ -761,4 +802,4 @@ def test_a_named_holiday_asks_for_more_dates(monkeypatch):
     got = asyncio.run(hub.key_dates(None, "圣诞节放假吗"))
     assert "圣诞节 Christmas Day" in got.text
     asyncio.run(hub.key_dates(None, "什么时候放假"))
-    assert asked == [60, 40]
+    assert asked == [180, 120]

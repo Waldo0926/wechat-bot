@@ -3,6 +3,16 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-07
+
+### Added / 新增
+- **Full key-date milestones synced from Monash Hub.** `wxbot/hub.py` now recognizes and formats the 18 new `/key-dates`
+  milestones added in Monash Hub PR #329 (orientation, teaching start, mid-semester break, add-unit deadline, fees due,
+  final exam timetable, deferred/supplementary timetable, exams, results and rescheduled exams, internal transfer open/close,
+  graduation application/ceremony rounds, and Monash English application, visa and start cohorts), raises the `/key-dates`
+  fetch limit to 120 (180 for named holidays), and displays Chinese cohort/round names. /
+  **同步Monash Hub新版完整校历节点。** `wxbot/hub.py`现已支持识别并格式化Monash Hub PR #329新增的18类重要日期节点（迎新周、新学期开学、期中假期、最后加课截止、学费缴纳截止、期末考表发布、补考与延期考考表/考试/出成绩与二次延期考、校内转澳开放与截止、毕业申请与毕业典礼、语言班申请/签证截止与开学），将`/key-dates`拉取上限提高至120条（指定假期查询为180条），并展示语言班班次与毕业季中文名称。
+
 ## 2026-12-06
 
 ### Changed / 改动

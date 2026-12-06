@@ -1008,7 +1008,8 @@ async def _ask(session: aiohttp.ClientSession, question: str, budget: _Budget, y
 
 # A question about when something happens: one of these and one of DATE_TOPICS.
 DATE_WHEN = ("什么时候", "啥时候", "几号", "几月", "哪天", "日期", "什么时间", "选课时间", "排课时间",
-             "考试时间", "截止", "开始", "开放", "关闭", "结束", "deadline", "when", "date", "还有多久", "还有几天")
+             "考试时间", "开学时间", "放假时间", "缴费时间", "交费时间", "毕业时间",
+             "截止", "开始", "开放", "关闭", "结束", "deadline", "when", "date", "还有多久", "还有几天")
 # "接下来有哪些假期" / "最近有什么假": a list of holidays. Only with a holiday word: "哪些课要考试" asks which
 # units and "下个学期选课" asks how, not when.
 HOLIDAY_LIST = ("哪些", "什么", "几个", "多少", "哪几天", "接下来", "下一个", "下个", "最近", "近期",
@@ -1021,9 +1022,26 @@ DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
      ("allocate_pref_open", "allocate_pref_close", "allocate_adjust_open", "allocate_adjust_close")),
     (("wes", "选课", "续注册", "注册课", "re-enrol", "reenrol"),
      ("wes_open", "reenrol", "reenrol_late", "allocate_pref_open", "allocate_pref_close")),
+    (("加课", "补选", "add unit"), ("add_unit",)),
     (("census", "退课"), ("census", "withdraw", "teaching_end")),
+    (("语言班", "monash english"),
+     ("me_apply_close", "me_visa_close", "me_start")),
+    (("开学", "开课", "迎新", "新生报到", "orientation", "o-week", "oweek"),
+     ("orientation", "teaching_start")),
+    (("期中假", "期中休", "mid-semester", "mid semester", "mid break"),
+     ("mid_break",)),
+    (("补考", "延考", "延期考", "重考", "deferred", "supplementary"),
+     ("deferred_timetable", "deferred_exams", "deferred_results", "rescheduled_exams")),
+    (("考表", "考试时间表", "exam timetable"),
+     ("exam_timetable", "deferred_timetable")),
     (("复习周", "swot", "考试", "出成绩", "公布成绩", "成绩什么时候"),
-     ("swot_vac", "exams", "results")),
+     ("exam_timetable", "swot_vac", "exams", "results")),
+    (("学费", "缴费", "交学费", "交费", "fees due", "fee payment"),
+     ("fees_due",)),
+    (("转澳", "校内转学", "转校区", "internal transfer"),
+     ("transfer_open", "transfer_close")),
+    (("毕业典礼", "毕业申请", "毕业季", "graduation"),
+     ("graduation_apply_open", "graduation_apply_close", "graduation_ceremony")),
     (("放假", "假期", "公共假", "休息日", "什么假", "哪些假", "几个假", "public holiday", "holiday"), ("holiday",)),
 )
 DATE_ALL = ("重要日期", "校历", "学校日历", "key dates", "academic calendar")
@@ -1063,12 +1081,30 @@ HOLIDAYS_ZH: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 HOLIDAY_OFF = ("假", "休息", "关门", "开门", "上课", "有课", "上学", "几天", "多久", "多长", "closed", "day off")
 
 KEY_DATE_ZH = {
+    "orientation": "迎新周 / 新生报到",
+    "teaching_start": "新学期开学",
+    "mid_break": "期中假期（Mid-semester break）",
     "census": "Census date（学籍统计日）",
+    "add_unit": "最后加课截止日",
+    "fees_due": "学费缴纳截止日",
     "withdraw": "退课最后一天，之后记 Withdrawn Fail",
     "teaching_end": "教学结束，最后退课日",
+    "exam_timetable": "期末考表发布",
     "swot_vac": "复习周 Swot vac",
     "exams": "期末考核",
     "results": "公布成绩",
+    "deferred_timetable": "补考与延期考考表发布",
+    "deferred_exams": "补考与延期考试周",
+    "deferred_results": "补考与延期考公布成绩",
+    "rescheduled_exams": "二次延期考试周",
+    "transfer_open": "校内转澳申请开放",
+    "transfer_close": "校内转澳申请截止",
+    "graduation_apply_open": "毕业申请开放",
+    "graduation_apply_close": "毕业申请截止",
+    "graduation_ceremony": "毕业典礼",
+    "me_apply_close": "语言班（ME）国际生申请截止",
+    "me_visa_close": "语言班（ME）学生签证申请截止",
+    "me_start": "语言班（ME）迎新与开学",
     "holiday": "学校休息",
     "allocate_pref_open": "Allocate+ 开始填上课时间偏好",
     "allocate_pref_close": "Allocate+ 填时间偏好截止",
@@ -1078,7 +1114,22 @@ KEY_DATE_ZH = {
     "reenrol": "WES 续注册（选下一学年的课）",
     "reenrol_late": "WES 逾期续注册（要交逾期费）",
 }
-PERIOD_ZH = {"S1-01": "第一学期", "S2-01": "第二学期", "OCT-MY-01": "十月入学"}
+PERIOD_ZH = {
+    "S1-01": "第一学期",
+    "S2-01": "第二学期",
+    "OCT-MY-01": "十月入学",
+    "ME": "Monash English 语言班",
+}
+ITEM_NAME_ZH = {
+    "April": "4月毕业季",
+    "November": "11月毕业季",
+    "May": "5月毕业季",
+    "Sep/Oct": "9至10月毕业季",
+    "20-week Feb": "20周·2月班",
+    "20-week Aug": "20周·8月班",
+    "10-week May": "10周·5月班",
+    "10-week Oct": "10周·10月班",
+}
 KEY_DATES_SHOWN = 6
 
 
@@ -1098,6 +1149,9 @@ def date_kinds(question: str) -> tuple[str, ...] | None:
     for words, topic in DATE_TOPICS:
         if any(w in low for w in words):
             kinds += [k for k in topic if k not in kinds]
+    # "语言班什么时候开学" asks for Monash English dates, not undergraduate semester orientation/start.
+    if "me_start" in kinds and not any(w in low for w in ("本科", "硕士", "正课", "第一学期", "第二学期")):
+        kinds = [k for k in kinds if k not in ("orientation", "teaching_start")]
     asks = (any(w in low for w in DATE_WHEN) or (named and any(w in low for w in HOLIDAY_OFF))
             or ("holiday" in kinds and any(w in low for w in HOLIDAY_LIST)))
     if not asks or any(w in low for w in DATE_NOT):
@@ -1146,8 +1200,12 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
         else:
             what = KEY_DATE_ZH[i["kind"]]
         period = PERIOD_ZH.get(i.get("period") or "", i.get("period") or "")
+        extra = ""
+        if i["kind"] != "holiday" and i.get("name"):
+            extra = ITEM_NAME_ZH.get(i["name"], i["name"])
+        meta = " · ".join(p for p in (period, extra) if p)
         note = "（进行中）" if i["date"] <= today else ""
-        lines.append(f"· {when} {what}" + (f"（{period}）" if period else "") + note)
+        lines.append(f"· {when} {what}" + (f"（{meta}）" if meta else "") + note)
     used = {i["source"] for i in items[:KEY_DATES_SHOWN]}
     sources = [s for slug, s in (data.get("sources") or {}).items() if slug in used and s.get("url")]
     if sources:
@@ -1168,9 +1226,9 @@ async def key_dates(session: aiohttp.ClientSession, question: str, budget_s: flo
     low = question.lower()
     campus = "australia" if any(w in low for w in AUSTRALIA_WORDS) else (config.HUB_CAMPUS or "malaysia")
     holidays = holidays_named(question)
-    # A named holiday can be months away (劳动节 in May), past the first 40 dates: ask for the most the Hub gives.
+    # A named holiday or a far-off graduation/ME/deferred milestone can sit past the first 100 dates.
     status, data = await _call(session, "GET", "/key-dates", budget_s,
-                               params={"campus": campus, "limit": 60 if holidays else 40, "locale": "zh"})
+                               params={"campus": campus, "limit": 180 if holidays else 120, "locale": "zh"})
     if not data:
         return HubError(f"/key-dates {status}") if _down(status) else None
     return format_key_dates(data, kinds, holidays)
