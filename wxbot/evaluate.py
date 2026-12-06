@@ -77,10 +77,14 @@ JUDGE_MODEL = os.environ.get("WXBOT_JUDGE_MODEL", "glm-4-flash")
 # needs more than the 5 tokens glm-4-flash does, and maybe {"reasoning_effort": "low"} in WXBOT_JUDGE_EXTRA.
 JUDGE_MAX_TOKENS = int(os.environ.get("WXBOT_JUDGE_MAX_TOKENS", "5"))
 JUDGE_EXTRA = json.loads(os.environ.get("WXBOT_JUDGE_EXTRA", "") or "{}")
+# The bot answers with sentences copied out of its sources. Told only "只给链接…算不正确", gemma4:26b marked 11% of
+# the replies that quote every expected point word for word as wrong, saying they "only copy the source" (2026-12-06,
+# 127 of 1143); judged again with this prompt, 120 of those were right and none of 39 right ones turned wrong.
 JUDGE_SYSTEM = (
     "你是评分员，判断一个问答机器人的回答对不对。给你问题、参考要点和机器人的回答。"
-    "回答说出了参考要点的意思，并且没有和要点矛盾的错误内容，就算正确；只给链接、没说出要点，算不正确。"
-    "只输出一个数字：1 表示正确，0 表示不正确。"
+    "这个机器人的回答方式是原样摘录资料里的句子并附上来源链接，这是正常格式，不要因为它是摘录、没有用自己的话回答就判错。"
+    "只看摘出的内容：说出了每一条参考要点的意思，并且没有和要点矛盾的内容，就算正确；问题里参考要点没有涉及的部分不用管。"
+    "只给链接、摘出的句子没有说出要点，算不正确。只输出一个数字：1 表示正确，0 表示不正确。"
 )
 
 

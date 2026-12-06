@@ -18,6 +18,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   向量先在知识库副本里算好再搬进来，切换只用了几秒。
 
 ### Fixed / 修复
+- **The eval judge knows the bot answers with quotes.** The judge prompt said a reply with only a link is wrong,
+  and gemma4:26b read our quoted replies that way: 127 of the 1143 replies that hold every expected point word for
+  word were marked wrong, with reasons like "it only copies the source". The prompt now says quoting is how this
+  bot answers and to judge only whether the quotes cover each expected point. Judged again, 120 of the 127 are
+  right and none of 39 right ones turned wrong. Every run reads about 6 points higher (bge-m3: 61% to 67%); the
+  order of the runs and the bge-small to bge-m3 step stay the same. /
+  **评测裁判知道机器人是用摘句回答的。** 原来的提示词说“只给链接算不正确”，gemma4:26b 把我们的摘句回答也当成这种情况：
+  1143 个一字不差地包含所有参考要点的回答里，有 127 个被判错，理由是“只是摘录原文”。现在提示词写明摘句就是这个机器人的回答方式，
+  只看摘出的内容有没有覆盖每条要点。重判后这 127 个里有 120 个是对的，39 个原本判对的没有一个变错。每组的答对率都高了大约
+  6 个百分点（bge-m3 从 61% 到 67%），各组的先后顺序和 bge-small 到 bge-m3 的提升都不变。
 - **The log says when the search model does not match the index.** An eval run without `.env` searched the bge-m3
   index with the default bge-small. Vectors of two models cannot be compared, so it found passages by words only and
   got the right page for 67% of the questions instead of 79%, with nothing in the log. Now it warns
