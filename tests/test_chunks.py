@@ -197,6 +197,20 @@ def test_hybrid_search_finds_by_meaning_what_the_words_miss(kb, monkeypatch):
     assert hits[0].cos > 0.9 and hits[0].lex is None
 
 
+def test_searching_with_another_vector_model_than_the_index_says_so_in_the_log(kb, monkeypatch, caplog):
+    run_build(kb, monkeypatch, embedder=FakeEmbedder())
+
+    class Other(FakeEmbedder):
+        name = "fake-v2"
+
+    with caplog.at_level("WARNING", logger="wxbot.retrieve"):
+        Retriever(kb, FakeEmbedder()).search("学费怎么交")
+        assert not caplog.records
+        hits = Retriever(kb, Other()).search("visa 快过期了")
+    assert "the rest were made with fake-v1" in caplog.text and "WXBOT_EMBED_MODEL" in caplog.text
+    assert all(h.cos is None for h in hits)
+
+
 def test_hybrid_search_ranks_what_both_lists_agree_on_first(kb, monkeypatch):
     run_build(kb, monkeypatch, embedder=FakeEmbedder())
     hits = Retriever(kb, FakeEmbedder()).search("学费怎么交")

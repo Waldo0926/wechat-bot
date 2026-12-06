@@ -18,6 +18,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   向量先在知识库副本里算好再搬进来，切换只用了几秒。
 
 ### Fixed / 修复
+- **The log says when the search model does not match the index.** An eval run without `.env` searched the bge-m3
+  index with the default bge-small. Vectors of two models cannot be compared, so it found passages by words only and
+  got the right page for 67% of the questions instead of 79%, with nothing in the log. Now it warns
+  `search: only N of M passages have … vectors` and names the model the rest were made with. /
+  **检索模型和索引不一致时，日志里会写出来。** 有一次评测没有加载 `.env`，用默认的 bge-small 去搜 bge-m3 的索引。两个模型的向量
+  不能比，所以只能靠词语找，正确页面只找到 67%，正常是 79%，日志里却什么都没有。现在会警告
+  `search: only N of M passages have … vectors`，并写出其他片段是用哪个模型算的。
 - **A sentence found on several pages is quoted once.** An official page and the Hub's copy of it often hold the
   same sentence, and the model quoted it from each, so a student got one line four times (the eduroam answer).
   81 of the 743 passage answers in the bge-m3 eval run had this. The sentence now goes out once, under the
