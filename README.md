@@ -256,6 +256,8 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_MP_APPID`, `WXBOT_MP_SECRET` | none | only for the unused `mamo-sync-api` |
 | `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | local vector model for the chunk index; `BAAI/bge-m3` finds more (operations §10); `off` (or no onnxruntime) = word overlap only |
 | `WXBOT_RERANK_MODEL` | `off` | optional cross-encoder that reorders the first `WXBOT_RERANK_POOL` (10) passages, reading `WXBOT_RERANK_TOKENS` (256) of each |
+| `WXBOT_RERANK_URL` | none | a reranker on another machine (`{query, documents, top_n, model}` in, one score per document out), e.g. `http://127.0.0.1:11436/v1/rerank`; tried before `WXBOT_RERANK_MODEL` |
+| `WXBOT_RERANK_URL_MODEL` / `WXBOT_RERANK_TIMEOUT` | `BAAI/bge-reranker-v2-m3` / `1.5` | model name sent to it, and seconds to wait before falling back (then it is skipped for 60 s) |
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
 | `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |

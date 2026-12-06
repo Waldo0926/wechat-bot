@@ -139,9 +139,10 @@ class Retriever:
             # the search did not find is not added.
             pool = ranked[:config.RERANK_POOL]
             scores = self.reranker.scores(question, [h.text for h in pool])
-            for h, s in zip(pool, scores):
-                h.rerank = float(s)
-            ranked = sorted(pool, key=lambda h: -h.rerank) + ranked[config.RERANK_POOL:]
+            if scores is not None:        # None: a remote reranker that failed, with no local one behind it
+                for h, s in zip(pool, scores):
+                    h.rerank = float(s)
+                ranked = sorted(pool, key=lambda h: -h.rerank) + ranked[config.RERANK_POOL:]
         out, per = [], {}
         for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"

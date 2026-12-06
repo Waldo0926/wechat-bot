@@ -191,6 +191,8 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_MP_APPID`、`WXBOT_MP_SECRET` | 无 | 仅用于没在用的 `mamo-sync-api` |
 | `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | 片段索引用的本地向量模型；`BAAI/bge-m3` 找得更准（运维手册第 10 节）；`off`（或没装 onnxruntime）就只用词语重叠 |
 | `WXBOT_RERANK_MODEL` | `off` | 可选的重排模型，把检索到的前 `WXBOT_RERANK_POOL`（10）段重新排序，每段读 `WXBOT_RERANK_TOKENS`（256）个词元 |
+| `WXBOT_RERANK_URL` | 无 | 放在另一台机器上的重排服务（输入 `{query, documents, top_n, model}`，每段返回一个分数），比如 `http://127.0.0.1:11436/v1/rerank`；先于 `WXBOT_RERANK_MODEL` 调用 |
+| `WXBOT_RERANK_URL_MODEL` / `WXBOT_RERANK_TIMEOUT` | `BAAI/bge-reranker-v2-m3` / `1.5` | 发给它的模型名，以及最多等几秒就退回（之后 60 秒内不再请求它） |
 | `WXBOT_MODELS_DIR` | `data/models` | 向量模型下载到哪 |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | 低于这两个分数的片段不算检索结果（词语覆盖率 / 余弦相似度） |
 | `WXBOT_RAG` | `0` | `1` 打开 RAG 回答（需要先建索引、配 key） |

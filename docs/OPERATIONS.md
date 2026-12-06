@@ -351,7 +351,16 @@ The VPS runs bge-m3 since 2026-12-06: on all 1208 eval questions, answered and j
 right answers from 57% to 61%. `WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` adds a second look at the first 10 passages
 (79% with bge-m3) for about 0.7 s more a question; the search starts before the rules, so most of that is hidden
 while they wait for the Hub. In the same eval it took right answers only from 61% to 63%, not a significant step, so
-it is off.
+it is off. With the pick by number prompt it was significant (63.1% to 66.0%, 77 against 46, chi2 7.3).
+
+**A reranker on another machine.** `WXBOT_RERANK_URL` points at any service that takes
+`{query, documents, top_n, model}` and answers `results` of `{index, relevance_score}`, for example our GPU box's
+`http://127.0.0.1:11436/v1/rerank` through the tunnel, with `WXBOT_RERANK_URL_MODEL` (default
+`BAAI/bge-reranker-v2-m3`). It is asked first. When it fails (a reboot, a 500 because the GPU is full) or takes longer
+than `WXBOT_RERANK_TIMEOUT` (1.5 s), the local `WXBOT_RERANK_MODEL` reranks if it is set, else the search keeps its own
+order, and the log says `reranker … failed (…), skipped for 60 s`; the remote one is asked again after that. Keep the
+local model set as well if the 0.7 s of CPU and 300 MB are fine, so a GPU box that goes away costs speed, not answers.
+Check it with `... -m wxbot search "学生签证怎么续签"`: the lines show an `rr` score when a reranker answered.
 
 The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
 out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).
