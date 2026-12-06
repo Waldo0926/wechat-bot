@@ -344,6 +344,9 @@ inside a page, are left out, for the same reason the bot never pastes English Ha
 passage has to be embedded again (about 40 minutes on the VPS for 11 000 passages). While that runs, passages already
 done with the new model are found by words only for a bot still on the old one, so do it at night: run
 `WXBOT_EMBED_MODEL=BAAI/bge-m3 ... -m wxbot index`, then put the same line in `.env` and restart the bot.
+Every other command that searches (`ask`, `coverage`, `eval`) needs that line too, so run it with `.env` loaded: on the
+default bge-small it finds the bge-m3 passages by words only (67% of the right pages instead of 79% in one eval run),
+and the log says `search: only N of M passages have … vectors`.
 The VPS runs bge-m3 since 2026-12-06: on all 1208 eval questions, answered and judged by one local model, it took the
 right answers from 57% to 61%. `WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` adds a second look at the first 10 passages
 (79% with bge-m3) for about 0.7 s more a question; the search starts before the rules, so most of that is hidden

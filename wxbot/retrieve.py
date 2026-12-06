@@ -6,6 +6,7 @@ scale. Either list alone still works: without onnxruntime the vector list is sim
 """
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import threading
@@ -15,6 +16,8 @@ from . import config
 from .chunks import SCHEMA
 from .embed import Embedder
 from .kb import KB, _Index, synonym_rewriter, tokens
+
+log = logging.getLogger(__name__)
 
 RRF_K = 60
 CANDIDATES = 20     # from each list, before fusing
@@ -93,6 +96,14 @@ class Retriever:
             if with_vec:
                 self._ids = [r["id"] for r in with_vec]
                 self._mat = np.vstack([np.frombuffer(r["vec"], dtype=np.float32) for r in with_vec])
+            # Vectors of another model cannot be compared with this one's, so those passages are found by words
+            # only. An eval run without .env once searched the bge-m3 index with the default bge-small and found
+            # the right page for 67% of the questions instead of 79%, with nothing in the log.
+            others = sorted({r["model"] for r in rows if r["vec"] is not None and r["model"] != self.embedder.name})
+            if others and len(with_vec) < len(rows) / 2:
+                log.warning("search: only %d of %d passages have %s vectors, the rest were made with %s, so they "
+                            "are found by words only; set WXBOT_EMBED_MODEL to match (operations §10)",
+                            len(with_vec), len(rows), self.embedder.name, ", ".join(others))
         self._sig = sig
 
     def search(self, question: str, limit: int = 5, per_url: int = PER_URL,

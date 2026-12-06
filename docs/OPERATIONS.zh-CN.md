@@ -226,7 +226,7 @@ Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址�
 
 建过一次以后它会自己保持更新：`mamo-sync`（每 6 小时）和 `import-qa` 都会更新索引，只有变了的片段才重新算向量。Hub 的页面只有 `last_changed` 变了才重新取，`index --full` 全部重取。在微信里 `教`、`改` 的问答，下一次同步时进索引。没装 onnxruntime 或设置 `WXBOT_EMBED_MODEL=off` 时，索引只用词语重叠。Hub 上没有中文的页面、页面里的英文句子都不收，和机器人从不贴英文 Handbook 段落是同一个原因。
 
-**更好的向量模型。** `WXBOT_EMBED_MODEL=BAAI/bge-m3`（570 MB，运行时大约占 1 GB 内存）在 1081 道有答案的评测题上，前 5 段里有正确页面的比例是 77%，bge-small 是 71%，每题 0.13 秒。换模型要把所有片段重新算一遍向量（服务器上 1.1 万段大约 40 分钟），这段时间里还在用旧模型的机器人只能靠词语找到已经换过的片段，所以放在晚上做：先跑 `WXBOT_EMBED_MODEL=BAAI/bge-m3 ... -m wxbot index`，再把同一行写进 `.env`，重启机器人。服务器从 2026-12-06 起用 bge-m3：1208 道评测题由同一个本地模型回答和打分，答对率从 57% 提到 61%。`WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` 会把前 10 段再重新排一次（和 bge-m3 一起是 79%），每题多大约 0.7 秒；检索在规则之前就开始，所以大部分时间藏在等 Hub 的时候。同一次评测里它只把答对率从 61% 提到 63%，差异不显著，所以没开。
+**更好的向量模型。** `WXBOT_EMBED_MODEL=BAAI/bge-m3`（570 MB，运行时大约占 1 GB 内存）在 1081 道有答案的评测题上，前 5 段里有正确页面的比例是 77%，bge-small 是 71%，每题 0.13 秒。换模型要把所有片段重新算一遍向量（服务器上 1.1 万段大约 40 分钟），这段时间里还在用旧模型的机器人只能靠词语找到已经换过的片段，所以放在晚上做：先跑 `WXBOT_EMBED_MODEL=BAAI/bge-m3 ... -m wxbot index`，再把同一行写进 `.env`，重启机器人。其他要检索的命令（`ask`、`coverage`、`eval`）也要带这一行，所以运行时要加载 `.env`：如果用默认的 bge-small，bge-m3 的片段就只能靠词语找到（有一次评测因此只找到 67% 的正确页面，正常是 79%），日志里会写 `search: only N of M passages have … vectors`。服务器从 2026-12-06 起用 bge-m3：1208 道评测题由同一个本地模型回答和打分，答对率从 57% 提到 61%。`WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` 会把前 10 段再重新排一次（和 bge-m3 一起是 79%），每题多大约 0.7 秒；检索在规则之前就开始，所以大部分时间藏在等 Hub 的时候。同一次评测里它只把答对率从 61% 提到 63%，差异不显著，所以没开。
 
 模型运行时大约占 300 MB 内存。要全部去掉：删掉 `data/models/`，从 `.env` 里去掉 `WXBOT_RAG`，再用 Python 执行 `DELETE FROM chunk`（VPS 上没装 `sqlite3` 命令）。
 
