@@ -2,6 +2,7 @@
 fake embedder: no model is downloaded and nothing leaves the machine."""
 import asyncio
 import copy
+import json
 import sys
 
 import numpy as np
@@ -9,7 +10,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from wxbot import __main__ as cli, chunks, config, embed
+from wxbot import __main__ as cli, chunks, config, embed, rerank
 from wxbot.chunks import MAX_CHARS, OVERLAP, build, guide_text, split_text
 from wxbot.kb import KB
 from wxbot.retrieve import Retriever
@@ -220,6 +221,8 @@ def test_hybrid_search_ranks_what_both_lists_agree_on_first(kb, monkeypatch):
 
 class FakeReranker:
     """Puts one given chunk first and keeps the order of the rest, so the order it gives is known."""
+    name = "fake-reranker"
+
     def __init__(self, text):
         self.text = text
         self.seen = []
@@ -239,6 +242,79 @@ def test_a_reranker_reorders_what_the_search_found_and_adds_nothing(kb, monkeypa
     assert {h.id for h in hits} == {h.id for h in plain} and fake.seen == [len(plain)]
     monkeypatch.setattr(config, "RERANK_POOL", 1)
     assert [h.id for h in Retriever(kb, FakeEmbedder(), fake).search("学费怎么交")] == [h.id for h in plain]
+
+
+class FakeReply:
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, *args):
+        return json.dumps(self.data).encode()
+
+
+def test_a_remote_reranker_gives_its_scores_in_the_order_the_passages_were_sent(monkeypatch):
+    sent = []
+
+    def answer(req, timeout):
+        sent.append((json.loads(req.data), timeout))
+        # The service sorts by score, not by the order it got the documents in.
+        return FakeReply({"results": [{"index": 1, "relevance_score": 0.9}, {"index": 0, "relevance_score": 0.2}]})
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", answer)
+    r = rerank.RemoteReranker("http://gpu:11436/v1/rerank", "BAAI/bge-reranker-v2-m3", 1.5)
+    assert r.scores("签证怎么续", ["图书馆", "续签要交护照"]) == [0.2, 0.9]
+    body, timeout = sent[0]
+    assert body == {"query": "签证怎么续", "documents": ["图书馆", "续签要交护照"], "top_n": 2,
+                    "model": "BAAI/bge-reranker-v2-m3"} and timeout == 1.5
+
+
+def test_when_the_remote_reranker_fails_the_local_one_answers_and_the_remote_one_rests(monkeypatch):
+    calls = []
+
+    def broken(req, timeout):
+        calls.append(1)
+        raise OSError("500 out of memory")
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", broken)
+    local = FakeReranker("续签要交护照")
+    both = rerank.FirstThatAnswers([rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.0), local])
+    first = both.scores("签证怎么续", ["图书馆", "续签要交护照"])
+    assert list(first) == [-0.0, 1.0] and local.seen == [2]
+    both.scores("签证怎么续", ["图书馆", "续签要交护照"])
+    assert len(calls) == 1 and local.seen == [2, 2]       # not asked again within RETRY_AFTER
+
+
+def test_a_remote_reply_missing_a_score_counts_as_a_failure(monkeypatch):
+    monkeypatch.setattr(rerank.urllib.request, "urlopen",
+                        lambda req, timeout: FakeReply({"results": [{"index": 0, "relevance_score": 0.5}]}))
+    assert rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.0).scores("q", ["a", "b"]) is None
+
+
+def test_with_no_reranker_answering_the_search_keeps_its_own_order(kb, monkeypatch):
+    run_build(kb, monkeypatch, embedder=FakeEmbedder())
+    plain = Retriever(kb, FakeEmbedder()).search("学费怎么交")
+
+    class Silent:
+        def scores(self, question, passages):
+            return None
+    hits = Retriever(kb, FakeEmbedder(), Silent()).search("学费怎么交")
+    assert [h.id for h in hits] == [h.id for h in plain] and all(h.rerank is None for h in hits)
+
+
+def test_load_puts_the_remote_reranker_in_front_of_the_local_one(monkeypatch):
+    monkeypatch.setattr(config, "RERANK_URL", "http://gpu/v1/rerank")
+    monkeypatch.setattr(rerank, "_local", lambda name: None)
+    assert isinstance(rerank.load(), rerank.RemoteReranker)
+    local = FakeReranker("x")
+    monkeypatch.setattr(rerank, "_local", lambda name: local)
+    both = rerank.load()
+    assert isinstance(both, rerank.FirstThatAnswers) and both.rerankers[1] is local
+    monkeypatch.setattr(config, "RERANK_URL", "")
+    assert rerank.load() is local
 
 
 def test_one_page_gets_at_most_two_places(kb, monkeypatch):

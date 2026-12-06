@@ -96,6 +96,12 @@ MODELS_DIR = Path(os.environ.get("WXBOT_MODELS_DIR", str(DATA / "models")))
 RERANK_MODEL = os.environ.get("WXBOT_RERANK_MODEL", "off")
 RERANK_POOL = int(os.environ.get("WXBOT_RERANK_POOL", "10"))
 RERANK_TOKENS = int(os.environ.get("WXBOT_RERANK_TOKENS", "256"))
+# Or a reranker on another machine that takes {query, documents, top_n, model}, e.g. our GPU box's
+# http://127.0.0.1:11436/v1/rerank through the tunnel. Tried first; when it fails or takes longer than
+# RERANK_TIMEOUT the local RERANK_MODEL above is used (if set), else the search order stays as it is.
+RERANK_URL = os.environ.get("WXBOT_RERANK_URL", "").strip()
+RERANK_URL_MODEL = os.environ.get("WXBOT_RERANK_URL_MODEL", "BAAI/bge-reranker-v2-m3")
+RERANK_TIMEOUT = float(os.environ.get("WXBOT_RERANK_TIMEOUT", "1.5"))
 
 # RAG mode (wxbot/rag.py): when the rules find nothing or only a weak match, a chat model answers from the chunks
 # above and must cite them. Off unless WXBOT_RAG=1; the rules stay the main path and the fallback. Any

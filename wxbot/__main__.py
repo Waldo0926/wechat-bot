@@ -85,7 +85,8 @@ def _search(question: str, limit: int) -> None:
     for i, h in enumerate(Retriever(kb, embed.load(), rerank.load()).search(question, limit=limit), 1):
         lex = f"{h.lex:.2f}" if h.lex is not None else "-"
         cos = f"{h.cos:.2f}" if h.cos is not None else "-"
-        print(f"{i}. [{h.source} {h.ref_id}] rrf {h.score:.4f} lex {lex} cos {cos}  {h.title}\n   {h.url or ''}\n"
+        rr = f" rr {h.rerank:.2f}" if h.rerank is not None else ""     # only when a reranker answered
+        print(f"{i}. [{h.source} {h.ref_id}] rrf {h.score:.4f} lex {lex} cos {cos}{rr}  {h.title}\n   {h.url or ''}\n"
               f"   {h.text[:120].replace(chr(10), ' ')}")
 
 

@@ -49,6 +49,18 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   的时间长，所以之前 `ask --rag` 总是“rag search timeout”。
 
 ### Added / 新增
+- **The reranker can run on another machine (`WXBOT_RERANK_URL`).** The local bge-reranker-base on the VPS takes
+  about 0.7 s a question on the CPU. With the pick by number prompt it took right answers from 63.1% to 66.0% on
+  the 1081 answerable eval questions (77 wrong to right, 46 the other way, McNemar chi2 7.3), so it is worth having,
+  and a GPU box can run the bigger bge-reranker-v2-m3 much faster. That box can be rebooted or out of GPU memory,
+  so a call that fails or takes longer than `WXBOT_RERANK_TIMEOUT` (1.5 s) falls back to `WXBOT_RERANK_MODEL` when
+  it is set, else the search keeps its own order, and the remote one is not asked again for 60 s. Off unless
+  set. /
+  **重排模型可以放在另一台机器上跑（`WXBOT_RERANK_URL`）。** VPS 上本地的 bge-reranker-base 用 CPU 每题大约 0.7 秒。配合
+  按编号挑句子，它在 1081 道有答案的评测题上把答对率从 63.1% 提到 66.0%（77 题由错变对，46 题由对变错，McNemar 卡方 7.3），
+  值得开；GPU 机器可以更快地跑更大的 bge-reranker-v2-m3。那台机器可能重启或显存不够，所以调用失败或超过
+  `WXBOT_RERANK_TIMEOUT`（1.5 秒）时，设置了 `WXBOT_RERANK_MODEL` 就退回本地模型，没设置就保持检索原来的顺序，
+  并且 60 秒内不再请求远程服务。不设置就不开。
 - **bge-m3 as a vector model, and an optional reranker (`wxbot/rerank.py`).** On the 1081 answerable eval
   questions the right page was in the 5 passages the model sees for 71% of them with bge-small, 77% with
   `WXBOT_EMBED_MODEL=BAAI/bge-m3` (0.13 s a question) and 79% with bge-m3 plus
