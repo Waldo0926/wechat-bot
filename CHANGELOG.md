@@ -18,6 +18,13 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   向量先在知识库副本里算好再搬进来，切换只用了几秒。
 
 ### Fixed / 修复
+- **A sentence found on several pages is quoted once.** An official page and the Hub's copy of it often hold the
+  same sentence, and the model quoted it from each, so a student got one line four times (the eduroam answer).
+  81 of the 743 passage answers in the bge-m3 eval run had this. The sentence now goes out once, under the
+  taught answer or the FAQ when one of them has it, and is not counted as a quote left out. /
+  **同一句话在几个页面里都有时，只摘一次。** 官网页面和 Hub 上的中文版经常有同一句话，模型从每一页各摘一次，学生就会看到同
+  一行出现四遍（eduroam 那题就是这样）。bge-m3 那轮评测的 743 个资料回答里有 81 个是这种情况。现在这句话只发一次，如果问答库或
+  FAQ 里有，就挂在它们下面，也不再算作被删掉的句子。
 - **`ask` and `coverage` read the search index before the first question,** as the bot does at start-up.
   Building the word index of 11 000 passages takes longer than the search may wait, so `ask --rag` always
   answered "rag search timeout". /

@@ -70,6 +70,7 @@ NOTE = "（以上是从资料里原样摘出的句子，完整内容和前后条
 HARD_TIMEOUT_S = 20.0        # a call that ran past the reply keeps going this long, to fill the cache
 PASSAGE_CHARS = 600
 MAX_QUOTES = 4
+CURATED = ("qa", "hub_faq")  # taught Q&A and the Hub FAQ, written for these students and checked
 MIN_QUOTE = 6                # characters, so that a quote says something
 MAX_SENTENCE = 180           # a quote widened past this is a paragraph with no full stop: not sent
 # A list sent whole with the line above it, or a table row with the table's first row. Longer than this
@@ -396,12 +397,16 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
             bad.append(quote)
         elif why:
             lean.append(f"{why}: {whole}")
-        elif (n, whole) not in found:
+        elif (k := next((i for i, (_, w) in enumerate(found) if w == whole), None)) is None:
             found.append((n, whole))
+        # One sentence is often on several pages (an official page and the Hub's copy of it). It is sent once,
+        # under the taught answer or the FAQ when one of them has it.
+        elif hits[n - 1].source in CURATED and hits[found[k][0] - 1].source not in CURATED:
+            found[k] = (n, whole)
     found = _merge(found)
     # Taught Q&A and the Hub's FAQ are written for these students and checked; when they answer, a guide page
     # or an article is not added to them (an old FAQ page said "你必须选择参加考核" next to qa#22's "可以不考").
-    curated = [(n, q) for n, q in found if hits[n - 1].source in ("qa", "hub_faq")]
+    curated = [(n, q) for n, q in found if hits[n - 1].source in CURATED]
     # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia page
     # still says what holds here. A taught answer is the owner's own, and nothing is added to it.
     if curated and not any(hits[n - 1].source == "qa" for n, _ in curated):

@@ -47,6 +47,17 @@ def test_ground_lists_two_chunks_of_one_page_once():
                                            "[1] 马莫百科：续签指南\n" + url + "\n")
 
 
+def test_a_sentence_found_on_several_pages_is_sent_once_under_the_taught_answer():
+    line = "如果你之前连接过 eduroam，你需要先在 Wi-Fi 设置中选择它并选择忘记网络。"
+    hits = [hit(1, "hub_guide", "https://a", "连接 eduroam", line), hit(2, "hub_guide", "https://b", "eduroam", line),
+            hit(3, "qa", None, "eduroam 连不上", "答：" + line)]
+    text, why = ground("[1] " + line + "\n[2] " + line + "\n[3] " + line, hits)
+    assert why == "ok" and text.count("eduroam，你需要") == 1
+    assert text.startswith("资料原文：\n「" + line + "」[1]\n\n参考：\n[1] 问答 #3：eduroam 连不上\n")
+    text, why = ground("[1] " + line + "\n[2] " + line, hits[:2])
+    assert why == "ok" and text.startswith("资料原文：\n「" + line + "」[1]\n\n参考：\n[1] 官网：连接 eduroam\nhttps://a\n")
+
+
 def test_a_quote_that_is_not_in_its_passage_is_never_sent():
     hits = [hit(1, url="https://a", text="请在 Moodle 上传作业，并在三个工作日内提交医生证明。"),
             hit(2, url="https://b", text="ISP 会在贴纸剩 14 天或更少时收护照。")]
