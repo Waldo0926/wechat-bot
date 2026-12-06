@@ -344,9 +344,11 @@ inside a page, are left out, for the same reason the bot never pastes English Ha
 passage has to be embedded again (about 40 minutes on the VPS for 11 000 passages). While that runs, passages already
 done with the new model are found by words only for a bot still on the old one, so do it at night: run
 `WXBOT_EMBED_MODEL=BAAI/bge-m3 ... -m wxbot index`, then put the same line in `.env` and restart the bot.
-`WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` adds a second look at the first 10 passages
+The VPS runs bge-m3 since 2026-12-06: on all 1208 eval questions, answered and judged by one local model, it took the
+right answers from 57% to 61%. `WXBOT_RERANK_MODEL=Xenova/bge-reranker-base:onnx/model_quantized.onnx` adds a second look at the first 10 passages
 (79% with bge-m3) for about 0.7 s more a question; the search starts before the rules, so most of that is hidden
-while they wait for the Hub.
+while they wait for the Hub. In the same eval it took right answers only from 61% to 63%, not a significant step, so
+it is off.
 
 The model needs about 300 MB of memory while it runs. To remove everything: delete `data/models/`, take `WXBOT_RAG`
 out of `.env`, and run `DELETE FROM chunk` in Python (the `sqlite3` CLI is not installed).

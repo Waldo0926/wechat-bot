@@ -5,6 +5,25 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-06
 
+### Changed / 改动
+- **The live bot searches with bge-m3.** All 1208 eval questions were answered three times by the same model
+  (gemma4:26b on a local GPU, which also judged), changing only the search: bge-small 57% right, bge-m3 61%
+  (97 questions went from wrong to right and 54 the other way, McNemar chi2 11.7), bge-m3 with the reranker
+  63%, which is not a significant step over bge-m3 alone (69 against 53, chi2 1.8) and costs 0.4 s more. So
+  `.env` on the VPS now has `WXBOT_EMBED_MODEL=BAAI/bge-m3` and the reranker stays off. The vectors were made
+  in a copy of the knowledge base and copied in, so the switch took seconds. /
+  **线上机器人改用 bge-m3 检索。** 1208 道评测题由同一个模型（本地 GPU 上的 gemma4:26b，同时当裁判）回答了三遍，只换检索：
+  bge-small 答对 57%，bge-m3 61%（97 题由错变对，54 题由对变错，McNemar 卡方 11.7），bge-m3 加重排 63%，比只用 bge-m3
+  的提升不显著（69 对 53，卡方 1.8），还多 0.4 秒。所以服务器的 `.env` 现在是 `WXBOT_EMBED_MODEL=BAAI/bge-m3`，重排不开。
+  向量先在知识库副本里算好再搬进来，切换只用了几秒。
+
+### Fixed / 修复
+- **`ask` and `coverage` read the search index before the first question,** as the bot does at start-up.
+  Building the word index of 11 000 passages takes longer than the search may wait, so `ask --rag` always
+  answered "rag search timeout". /
+  **`ask` 和 `coverage` 在第一个问题之前先读一遍检索索引，** 和机器人启动时一样。给 1.1 万段资料建词语索引的时间比检索能等
+  的时间长，所以之前 `ask --rag` 总是“rag search timeout”。
+
 ### Added / 新增
 - **bge-m3 as a vector model, and an optional reranker (`wxbot/rerank.py`).** On the 1081 answerable eval
   questions the right page was in the 5 passages the model sees for 71% of them with bge-small, 77% with
