@@ -261,6 +261,9 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_RERANK_MODEL` | `off` | optional cross-encoder that reorders the first `WXBOT_RERANK_POOL` (10) passages, reading `WXBOT_RERANK_TOKENS` (256) of each |
 | `WXBOT_RERANK_URL` | none | a reranker on another machine (`{query, documents, top_n, model}` in, one score per document out), e.g. `http://127.0.0.1:11436/v1/rerank`; tried before `WXBOT_RERANK_MODEL` |
 | `WXBOT_RERANK_URL_MODEL` / `WXBOT_RERANK_TIMEOUT` | `BAAI/bge-reranker-v2-m3` / `1.5` | model name sent to it, and seconds to wait before falling back (then it is skipped for 60 s) |
+| `WXBOT_RERANK_REMOTE_POOL` / `WXBOT_RAG_CANDIDATES` | `50` / `80` | diversified remote rerank pool size and per-list RRF candidate count (local CPU reranker stays capped at `WXBOT_RERANK_POOL`, default `10`) |
+| `WXBOT_RERANK_MIN` / `WXBOT_RERANK_CHUNK_MIN` | `0.02` / `0.002` | sigmoid relevance floor for remote rerankers: drop the whole result when top-1 is below `RERANK_MIN`, and drop tail noise chunks below `RERANK_CHUNK_MIN` |
+| `WXBOT_RAG_LIMIT` | `6` | number of top chunks passed into the RAG prompt |
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
 | `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |

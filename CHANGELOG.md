@@ -13,6 +13,55 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   fetch limit to 120 (180 for named holidays), and displays Chinese cohort/round names. /
   **同步Monash Hub新版完整校历节点。** `wxbot/hub.py`现已支持识别并格式化Monash Hub PR #329新增的18类重要日期节点（迎新周、新学期开学、期中假期、最后加课截止、学费缴纳截止、期末考表发布、补考与延期考考表/考试/出成绩与二次延期考、校内转澳开放与截止、毕业申请与毕业典礼、语言班申请/签证截止与开学），将`/key-dates`拉取上限提高至120条（指定假期查询为180条），并展示语言班班次与毕业季中文名称。
 
+### Changed / 改动
+- **Wider URL-diversified remote rerank pool, sigmoid relevance floor, and 6-chunk prompt.** Hybrid search now gathers
+  `WXBOT_RAG_CANDIDATES` (80) lexical and vector hits and feeds a URL-diversified pool of `WXBOT_RERANK_REMOTE_POOL` (50,
+  2 chunks per URL first with backfill) into the remote reranker (`BAAI/bge-reranker-v2-m3`), while keeping the local
+  CPU fallback capped at `WXBOT_RERANK_POOL` (10) so it stays inside the 4 s reply budget. For calibrated `[0, 1]`
+  sigmoid scores, `WXBOT_RERANK_MIN` (0.02) drops off-topic queries before calling the LLM and `WXBOT_RERANK_CHUNK_MIN`
+  (0.002) strips tail noise before sending `WXBOT_RAG_LIMIT` (6) chunks. Taught Q&A chunks pass up to 1200 chars into the
+  prompt so full multi-paragraph answers are not cut in half. /
+  **扩大按链接多样化的远程重排候选池，引入 sigmoid 相关性下限，并将提示词片段数提升至 6 段。** 混合检索现取
+  `WXBOT_RAG_CANDIDATES`（80）条词法与向量候选，按每个链接先取 2 段并补齐至 `WXBOT_RERANK_REMOTE_POOL`（50）送入远程重排
+  （`BAAI/bge-reranker-v2-m3`），本地 CPU 兜底仍限制在 `WXBOT_RERANK_POOL`（10）以守住 4 秒回复预算。对 `[0, 1]` 区间的
+  sigmoid 分数，第一名低于 `WXBOT_RERANK_MIN`（0.02）直接判无命中，低于 `WXBOT_RERANK_CHUNK_MIN`（0.002）的尾部噪声不进提示词，
+  最终送入 `WXBOT_RAG_LIMIT`（6）段。已教问答片段上限放宽至 1200 字，避免较长回答被拦腰截断。
+- **Rank-aware curated filtering, tighter card/Q&A routing, and lower false quote drops.** On the 1208-question
+  benchmark (`WXBOT_RAG_PICK=ids`, `BAAI/bge-m3`, `bge-reranker-v2-m3`), combined retrieval, routing, and quote-filter
+  fixes lifted answerable accuracy from **73.08% (790/1081)** to **82.98% (897/1081)** under the fixed local judge
+  `gemma4:26b` (+137 / -30, net +107, McNemar `chi2 = 67.28`; Hit@5 79.19% to 83.72%, reply link 58% to 68%), and from
+  **69.20% (748/1081)** to **79.56% (860/1081)** under an independent cloud judge `deepseek-flash` (+138 / -26, net +112,
+  McNemar `chi2 = 75.13`). On an 80-question stratified check with the free production model (`qwen/qwen3.8-27b`, `ids`),
+  P50/P95 latency was 0.75 s / 1.85 s with 0% over-4s replies and 0% uncited drops. /
+  **按重排分数做精选过滤、收紧卡片与问答路由，并修复多类误删原句的规则。** 在 1208 题评测集（`WXBOT_RAG_PICK=ids`、
+  `BAAI/bge-m3`、`bge-reranker-v2-m3`）上，本轮组合改动将可回答准确率从 **73.08%（790/1081）** 提升至
+  **82.98%（897/1081）**（固定本地裁判 `gemma4:26b`，+137 / -30，净增 +107，McNemar `chi2 = 67.28`；Hit@5 从 79.19% 升至
+  83.72%，回答带对链接从 58% 升至 68%）；独立云端裁判 `deepseek-flash` 全量复判结果从 **69.20%（748/1081）** 升至
+  **79.56%（860/1081）**（+138 / -26，净增 +112，`chi2 = 75.13`）。线上免费生产模型（`qwen/qwen3.8-27b`，`ids`）在 80 题分层抽检上
+  P50/P95 耗时 0.75s / 1.85s，0% 超 4 秒，0% 无引用。
+
+### Fixed / 修复
+- **False quote drops in `wxbot/rag.py`.** Tightened `_YEAR` so unit codes (`FIT2004`), degree codes (`A2006`), file
+  sizes (`2000 KB`), amounts (`RM2000`), statute names, full effective dates, cohort intake rules, and historical
+  questions are no longer dropped as `past year`. Added URL `?` guard (`_is_url_qmark`), standalone 2-column KV table
+  support, wrapped table header lookup, semicolon list items, `MAX_SENTENCE = 320`, `MAX_BLOCK = 900`, specific entity
+  heading context in `_before()`, and `其(?!他|余|中)` in `_LEANS_BACK`. Curated Q&A/FAQ chunks now only suppress
+  non-curated official guides when they clearly outrank them (`> 0.05` rerank margin, still filtering AU pages next to a
+  Malaysia Q&A unless Australia is asked). /
+  **修复 `wxbot/rag.py` 的多类原句误删。** 收紧 `_YEAR` 正则，不再把课程代码（`FIT2004`）、学位代码（`A2006`）、文件大小
+  （`2000 KB`）、金额（`RM2000`）、法案名称、完整生效日期、入学年份规则和历史类提问误删为往年内容；补充 URL 中 `?` 防误切、
+  两列键值对表格行、换行表头识别、分号结尾列表项、`MAX_SENTENCE = 320`、`MAX_BLOCK = 900`、`_before()` 专有小标题拼接与
+  `_LEANS_BACK` 的 `其(?!他|余|中)` 排除。重排生效时，已教问答/FAQ 仅在分数明显领先（超过 0.05）时才压制官网摘句，非澳洲问题仍会隔离澳洲页面。
+- **Card and Q&A short-circuiting in `wxbot/brain.py` and `wxbot/kb.py`.** Expanded `BEYOND_OVERVIEW`,
+  `BEYOND_KEY_DATES`, `handbook_offering`, and `official_search` routing so specific questions try RAG first and fall
+  back to the Hub card if RAG has nothing; added `_qa_misses_topic` (Latin acronyms and Chinese topic nouns) to demote
+  off-topic strong Q&A matches to `check`; fixed `other unit` verification to inspect full `Result.cited_hits`; and
+  reused the initial retrieval in `wxbot/evaluate.py` to avoid duplicate rerank calls. /
+  **修复 `wxbot/brain.py` 与 `wxbot/kb.py` 的卡片和问答误拦截。** 扩展 `BEYOND_OVERVIEW`、`BEYOND_KEY_DATES`、
+  `handbook_offering` 与 `official_search` 路由，让细节提问优先走 RAG 并在无命中时回退卡片；新增 `_qa_misses_topic` 检查
+  中英文主题词缺口以将跑题强匹配降级为 `check`；修复 `other unit` 校验改为检查 `Result.cited_hits` 全文与链接；并在
+  `wxbot/evaluate.py` 复用检索结果避免重复重排。
+
 ## 2026-12-06
 
 ### Changed / 改动
