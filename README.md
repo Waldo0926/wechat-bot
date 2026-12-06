@@ -122,10 +122,13 @@ never for a unit or degree code:
 1. Hybrid search over the chunk index: word overlap plus local bge-small-zh vectors, fused with RRF, top 5 passages.
 2. A free OpenAI-compatible model (default Zhipu `glm-4-flash`) gets the question and the numbered passages. It does not
    write an answer: it may only pick up to 4 sentences from them, word for word, as `[n] sentence`, or say "这个我不确定".
+   With `WXBOT_RAG_PICK=ids` the passages are cut into numbered sentences (`[2.3] …`) and the model gives only the
+   numbers; the code copies the sentences, so a quote can no longer be misspelt or made up.
 3. The code checks that each quote is in the passage it names (spaces ignored) and drops the ones that are not. A
    quote is sent as the whole sentence it is in, and not at all when it cannot be read right alone: a list item under
-   a condition ("如果你没有满足上述任何一项要求："), a line ending in "；并且" or "：", or one starting with "此流程"
-   or a "不，" with no question in front of it. When a taught Q&A answers, nothing else is mixed in; next to the Hub's
+   a condition ("如果你没有满足上述任何一项要求："), or a line ending in "；并且" or "：". One starting with "此流程",
+   "是的，" or "不，" goes out together with the whole sentence before it ("我需要申请毕业吗？是的，你确实需要申请毕业。"),
+   and not at all when that is a heading or a list item. When a taught Q&A answers, nothing else is mixed in; next to the Hub's
    FAQ only Malaysia pages are. What is about Australia (an Australian campus page, or a sentence with "在澳", CoE,
    OSHC and the like) goes last under its own heading, since the visa and insurance rules differ by country.
    The sentences are sent with their pages and links under them and a line saying they are excerpts. When the model
@@ -261,6 +264,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_MODELS_DIR` | `data/models` | where the vector model is downloaded to |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | below these a chunk is not a search result (word coverage / cosine) |
 | `WXBOT_RAG` | `0` | `1` turns on the RAG answer (needs the index and a key) |
+| `WXBOT_RAG_PICK` | `quote` | how the model picks sentences: `quote` copies them out, `ids` gives their numbers (`[2.3]`) and the code copies them (operations §10) |
 | `WXBOT_LLM_BASE` / `WXBOT_LLM_MODEL` | Zhipu's `https://open.bigmodel.cn/api/paas/v4` / `glm-4-flash` | any OpenAI-compatible endpoint and model |
 | `WXBOT_LLM_KEY` | none | the provider's API key (secret, only in `.env`) |
 | `WXBOT_LLM_EXTRA` | none | extra JSON for the request body, e.g. `'{"reasoning_effort": "low"}'` for Groq's gpt-oss (in single quotes) |

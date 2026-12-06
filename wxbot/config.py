@@ -128,6 +128,9 @@ RAG_CACHE_DAYS = float(os.environ.get("WXBOT_RAG_CACHE_DAYS", "7"))
 # what comes back for the next time the question is asked (wxbot/rag.py, Rag._retry). The student who asked
 # is not kept waiting: they already got the rules' answer or the forward to the owner.
 RAG_RETRY = os.environ.get("WXBOT_RAG_RETRY", "1") == "1"
+# How the model points at the sentences it picks: "quote" copies them out word for word, "ids" gives only their
+# numbers ([2.3]) and the program copies the sentence. Same checks after that either way (wxbot/rag.py).
+RAG_PICK = os.environ.get("WXBOT_RAG_PICK", "quote")
 
 # Admin-only natural language assistant (wxbot/admin_nlp.py). Never runs for normal users.
 # Optional WXBOT_ADMIN_LLM_* overrides let the admin assistant use a separate free model/provider

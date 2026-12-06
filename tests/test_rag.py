@@ -632,3 +632,49 @@ def test_a_hub_card_is_still_sent_when_the_passages_have_nothing(kb, monkeypatch
         return await b.answer("学生签证续签在哪里申请")
     reply, route, detail = run(kb, fake, steps, monkeypatch)
     assert route == "hub" and reply.startswith("🎓 签证指南") and "unsure" in detail
+
+
+def test_with_pick_by_id_the_model_sees_numbered_sentences_and_its_numbers_become_the_quotes(monkeypatch):
+    monkeypatch.setattr(config, "RAG_PICK", "ids")
+    hits = [hit(1, "hub_guide", "https://a", "续签", "续签\n续签要在签证到期前三个月提交。审批大约两周。\n"
+                                                    "续签需要同时满足以下要求：\n· 成绩要求 WAM 至少 50。\n· 出勤率 80%。"),
+            hit(2, "hub_guide", "https://b", "考试", "考试\n入学 | 代码 | 截止\n10 月入学 | OCT-MY-01 | 1 月 6 日")]
+    user = rag.messages("签证怎么续签", hits)[1]["content"]
+    assert "[1.1] 续签要在签证到期前三个月提交。\n[1.2] 审批大约两周。\n[1.3] 续签需要同时满足以下要求：" in user
+    assert "[2.2] 10 月入学 | OCT-MY-01 | 1 月 6 日" in user and rag.messages("x", hits)[0]["content"] == rag.SYSTEM_IDS
+    # A list item goes with its header and the other items, a table row with the first row, as for quotes.
+    text, why = ground("[1.1]\n[1.4]\n[2.2]", hits)
+    assert why == "ok" and text.startswith(
+        "资料原文：\n「续签要在签证到期前三个月提交。」[1]\n「续签需要同时满足以下要求：\n· 成绩要求 WAM 至少 50。\n· 出勤率 80%。」[1]\n"
+        "「入学 | 代码 | 截止\n10 月入学 | OCT-MY-01 | 1 月 6 日」[2]\n")
+    # A number that names no sentence is not found; the model's own words around the numbers are not sent.
+    assert ground("[1.9]\n[3.1]", hits) == (None, "unsupported")
+    text, why = ground("答案是 [1.2]，另外 [1.7]", hits)
+    assert why == "ok cut 1" and "「审批大约两周。」[1]" in text and "答案是" not in text
+    assert ground("这个我不确定。", hits) == (None, "unsure")
+
+
+def test_the_cache_key_changes_with_the_way_sentences_are_picked(kb, monkeypatch):
+    r = Rag(kb, None, None, model="m", cache=False)
+    hits = [hit(1)]
+    quote_key = r._key("签证", hits)
+    monkeypatch.setattr(config, "RAG_PICK", "ids")
+    assert r._key("签证", hits) != quote_key
+    assert "[资料编号.句子编号]" in rag.retry_messages("签证", hits, "[1.5]", "unsupported")[-1]["content"]
+
+
+def test_a_sentence_that_leans_back_goes_with_the_whole_sentence_before_it():
+    grad = hit(1, "hub_guide", "https://a", "毕业常见问题", (
+        "毕业常见问题\n3. 毕业证书上会显示哪些信息？\n毕业证书上显示以下信息：\n· 你的官方姓名\n· 大学印章。\n"
+        "4. 我需要申请毕业吗？\n是的，你确实需要申请毕业。"))
+    mail = hit(2, "hub_guide", "https://b", "学业进度", (
+        "学业进度\n如果你有不达标的风险，你将收到一封发送至你 Monash 账户的电子邮件。该电子邮件会告知你被分配风险级别的原因。"))
+    hits = [grad, mail]
+    text, why = ground("[1] 是的，你确实需要申请毕业。\n[2] 该电子邮件会告知你被分配风险级别的原因。", hits)
+    assert why == "ok"
+    # The question it answers goes with it, but not the list above the question.
+    assert "「我需要申请毕业吗？是的，你确实需要申请毕业。」[1]" in text and "官方姓名" not in text
+    assert "「如果你有不达标的风险，你将收到一封发送至你 Monash 账户的电子邮件。该电子邮件会告知你被分配风险级别的原因。」[2]" in text
+    # Nothing before it in the passage, or only a heading: still left out.
+    lone = hit(3, "hub_guide", "https://c", "说明", "说明\n此流程也适用于休学。")
+    assert ground("[1] 此流程也适用于休学。", [lone]) == (None, "fragment")

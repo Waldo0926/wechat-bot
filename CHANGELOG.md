@@ -6,6 +6,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-06
 
 ### Changed / 改动
+- **A sentence that leans back goes out with the sentence before it, and longer lists can go out.** "是的，你确实需要
+  申请毕业。" alone answers a question nobody sees, so it was never sent. Now it goes with the whole sentence before
+  it ("我需要申请毕业吗？是的，…"), unless that one is a heading, a list item or a table row. A list may now be 10
+  items and 500 characters (was 8 and 360), so a full list of documents is not cut. With the pick by number
+  prompt and the reranker this took right answers from 70.9% to 72.3% (23 wrong to right, 7 the other way, McNemar
+  chi2 7.5). The check is the same for both ways of picking, so it changes the live bot too. /
+  **承接上文的句子会连同前一句一起发，较长的列表也能发了。** “是的，你确实需要申请毕业。”单独发出去，看的人不知道在回答什么，
+  所以以前不发。现在会连同前面的整句一起发（“我需要申请毕业吗？是的，…”），前一句是标题、列表项或表格行时除外。列表现在最多
+  10 项、500 字（原来是 8 项、360 字），一份完整的材料清单不会被截掉。配合按编号挑句子和重排，答对率从 70.9% 提到 72.3%
+  （23 题由错变对，7 题由对变错，McNemar 卡方 7.5）。两种挑句方式用的是同一套检查，所以线上机器人也会受影响。
 - **The live bot searches with bge-m3.** All 1208 eval questions were answered three times by the same model
   (gemma4:26b on a local GPU, which also judged), changing only the search: bge-small 57% right, bge-m3 61%
   (97 questions went from wrong to right and 54 the other way, McNemar chi2 11.7), bge-m3 with the reranker
@@ -72,6 +82,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   值得开；GPU 机器可以更快地跑更大的 bge-reranker-v2-m3。那台机器可能重启或显存不够，所以调用失败或超过
   `WXBOT_RERANK_TIMEOUT`（1.5 秒）时，设置了 `WXBOT_RERANK_MODEL` 就退回本地模型，没设置就保持检索原来的顺序，
   并且 60 秒内不再请求远程服务。不设置就不开。
+- **The model can pick sentences by number (`WXBOT_RAG_PICK=ids`, off by default).** Passages are shown as numbered
+  sentences (`[2.3] …`) and the model gives only the numbers, so it cannot misspell or invent a quote. On the 1081
+  answerable eval questions (gemma4:26b answering and judging): 67.1% to 69.0% right (59 against 38, chi2 4.1),
+  quotes not found 38 to 5, forwards 146 to 108, p50 1.51 s to 1.22 s, about 20% more prompt tokens. Off until set
+  in `.env`, because these numbers come from one local model and the live one should be checked first. /
+  **模型可以按编号挑句子（`WXBOT_RAG_PICK=ids`，默认关闭）。** 资料显示成带编号的句子（`[2.3] …`），模型只回编号，所以不会
+  抄错或编句子。在 1081 道有答案的评测题上（gemma4:26b 回答并打分）：答对率 67.1% 到 69.0%（59 对 38，卡方 4.1），摘句对不上
+  原文的 38 次降到 5 次，转给作者的 146 题降到 108 题，P50 从 1.51 秒到 1.22 秒，提示词多用大约 20% 的 token。要在 `.env`
+  里设置才会打开，因为这些数字来自一个本地模型，线上模型要先确认。
 - **bge-m3 as a vector model, and an optional reranker (`wxbot/rerank.py`).** On the 1081 answerable eval
   questions the right page was in the 5 passages the model sees for 71% of them with bge-small, 77% with
   `WXBOT_EMBED_MODEL=BAAI/bge-m3` (0.13 s a question) and 79% with bge-m3 plus
