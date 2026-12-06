@@ -128,6 +128,19 @@ CARDS = ("key_dates", "course_overview", "handbook_overview")
 BEYOND_CARD = ("怎么", "怎样", "如何", "在哪", "哪里", "能不能", "可不可以", "能否", "是否", "要不要", "需不需要", "为什么",
                "认证", "学费", "年费", "费用", "多少钱", "雅思", "ielts", "托福", "toefl", "入学要求", "英语要求", "申请",
                "报名", "先修", "前置", "免修", "学分转换", "credit transfer", "奖学金")
+# Additional terms that degree/unit overview cards rarely cover; RAG runs first and falls back to the card.
+BEYOND_OVERVIEW = ("什么时候", "啥时候", "几月", "几号", "多少", "哪些", "哪几", "哪家", "主修", "辅修",
+                   "必修", "通识", "实习", "准备", "论文", "最高", "入学", "开学", "allocate", "选课")
+# Additional terms that the generic upcoming key_dates list does not answer.
+BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census")
+_LATIN_TERM = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
+_GENERIC_LATIN = frozenset({
+    "monash", "malaysia", "australia", "student", "pass", "campus", "university", "mum", "sunway", "visa",
+    "english", "chinese", "study", "course", "unit", "exam", "final", "quiz", "master", "bachelor", "degree",
+    "year", "semester", "letter", "email", "pdf", "online", "gpa", "wam", "the", "and", "for", "with", "from",
+    "this", "that", "how", "what", "when", "where", "which", "can", "could", "should", "would", "will", "are",
+    "was", "were", "does", "did", "have", "has", "not", "you", "your", "our", "its", "any", "all",
+})
 
 
 def beyond_card(question: str, card) -> bool:
@@ -135,7 +148,26 @@ def beyond_card(question: str, card) -> bool:
     if card.answer_type not in CARDS:
         return False
     q, text = question.lower(), card.text.lower()
-    return any(w in q and w not in text for w in BEYOND_CARD)
+    words = BEYOND_CARD + (BEYOND_KEY_DATES if card.answer_type == "key_dates" else BEYOND_OVERVIEW)
+    return any(w in q and w not in text for w in words)
+
+
+def _qa_misses_latin(kb: KB, question: str, qa_id: int) -> bool:
+    """True when the question names a specific English term or acronym (CGPA, OSHC, Allocate, Caulfield, CAN)
+    that appears in neither the matched Q&A's phrasings nor its answer."""
+    raw_caps = {w.lower() for w in _LATIN_TERM.findall(question) if w.isupper() and len(w) >= 3}
+    rw = kb.rewrite(question)
+    terms = {w.lower() for w in _LATIN_TERM.findall(rw) if w.lower() not in _GENERIC_LATIN} | (
+        raw_caps - {"mum", "pdf", "gpa", "wam", "faq", "the", "and", "for"}
+    )
+    if not terms:
+        return False
+    row = kb.get_qa(qa_id)
+    if not row:
+        return False
+    phrases = [r["text"] for r in kb.db.execute("SELECT text FROM qa_phrase WHERE qa_id=?", (qa_id,))]
+    blob = kb.rewrite(" ".join(phrases + [row["answer"]])).lower()
+    return any(t not in blob for t in terms)
 
 
 def _card_level(question: str, card) -> str:
@@ -474,11 +506,12 @@ class Brain:
             self.kb.hit(top.id)
             row = self.kb.get_qa(top.id)
             body = self._fmt_qa(top, unsure=False)
+            level = "check" if _qa_misses_latin(self.kb, question, top.id) else "sure"
             if row and row["source"] == "auto_ai":
                 tail = ask_owner_tail()
                 out = self._with_hub(body, question, sep="\n\n", room=config.REPLY_BYTES - len(tail.encode()))
-                return out + tail, "qa", f"qa#{top.id} {top.score:.2f} (auto_ai)", "sure"
-            return self._with_hub(body, question), "qa", f"qa#{top.id} {top.score:.2f}", "sure"
+                return out + tail, "qa", f"qa#{top.id} {top.score:.2f} (auto_ai)", level
+            return self._with_hub(body, question), "qa", f"qa#{top.id} {top.score:.2f}", level
 
         # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
         # pages, before the FAQ search, which would answer with a page to read instead of the date.

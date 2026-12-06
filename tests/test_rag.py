@@ -678,3 +678,53 @@ def test_a_sentence_that_leans_back_goes_with_the_whole_sentence_before_it():
     # Nothing before it in the passage, or only a heading: still left out.
     lone = hit(3, "hub_guide", "https://c", "说明", "说明\n此流程也适用于休学。")
     assert ground("[1] 此流程也适用于休学。", [lone]) == (None, "fragment")
+
+
+def test_non_year_numbers_statutes_and_historical_questions_are_not_dropped_as_past_year(monkeypatch):
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2026, 12, 6, 0, 0, 0, 6, 340, 0)))
+    h = hit(1, "article", "https://mp.weixin.qq.com/s/sors", "SORS 上传指南",
+            "SORS 上传指南\n文件大小需小于 2000 KB。\n每月提供 RM2000 的生活津贴。\nFIT2004 是二年级核心算法课。\n"
+            "根据《2003年高等教育支持法》，符合条件的澳洲公民可申请 CSP。\n"
+            "2012年，该教授获得了青年科学家奖。")
+    assert ground("[1] 文件大小需小于 2000 KB", [h])[1] == "ok"
+    assert ground("[1] 每月提供 RM2000 的生活津贴", [h])[1] == "ok"
+    assert ground("[1] FIT2004 是二年级核心算法课", [h])[1] == "ok"
+    assert ground("[1] 根据《2003年高等教育支持法》，符合条件的澳洲公民可申请 CSP", [h])[1] == "ok"
+    # Past event without historical question is still dropped; asked directly, it is kept.
+    assert ground("[1] 2012年，该教授获得了青年科学家奖", [h]) == (None, "fragment")
+    assert ground("[1] 2012年，该教授获得了青年科学家奖", [h], question="该教授2012年获得了什么奖？")[1] == "ok"
+
+
+def test_url_question_mark_semicolon_items_kv_table_and_specific_heading():
+    u = hit(1, "qa", None, "无考试课程",
+            "问：有没有只有quiz没有final的课？\n答：没考试但有小测的课在这里：https://monashhub.secureview.tech/electives?exam=none")
+    text, why = ground("[1] 没考试但有小测的课在这里：https://monashhub.secureview.tech/electives?exam=none", [u])
+    assert why == "ok" and "electives?exam=none" in text
+
+    semi = hit(2, "hub_guide", "https://a", "材料清单",
+               "材料清单\n请准备以下材料：\n· 护照个人信息页扫描件；\n· 成绩单复印件。")
+    text, why = ground("[1] 护照个人信息页扫描件；", [semi])
+    assert why == "ok" and "请准备以下材料：" in text and "成绩单复印件" in text
+
+    kv = hit(3, "hub_guide", "https://b", "联系我们",
+             "联系我们\n荣誉学位咨询、录取和管理 | 通过 Monash Connect 联系我们")
+    text, why = ground("[1] 荣誉学位咨询、录取和管理 | 通过 Monash Connect 联系我们", [kv])
+    assert why == "ok" and "Monash Connect" in text
+
+    award = hit(4, "hub_guide", "https://c", "奖项",
+                "奖项\nDaniel Dorall 美术奖\n该奖项每年向表现最佳的学生颁发 $3000 奖金。")
+    text, why = ground("[1] 该奖项每年向表现最佳的学生颁发 $3000 奖金。", [award])
+    assert why == "ok" and "Daniel Dorall 美术奖：该奖项每年向表现最佳的学生颁发 $3000 奖金。" in text
+
+
+def test_qa_missing_specific_latin_term_defers_to_rag_check(kb, monkeypatch):
+    kb.add_qa("可以申请奖学金吗", "学校有多种学术奖学金可以申请。")
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "sch", 0, "https://www.monash.edu.my/scholarships", "奖学金要求",
+                                      "奖学金要求\n申请本科奖学金的最低 CGPA 要求为 3.5。")])
+    fake = FakeLLM()
+    fake.reply = "[1] 申请本科奖学金的最低 CGPA 要求为 3.5"
+
+    async def steps(b):
+        return await b.answer("申请奖学金最低CGPA要求？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "CGPA 要求为 3.5" in reply

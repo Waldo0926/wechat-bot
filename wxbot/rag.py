@@ -86,7 +86,7 @@ PASSAGE_CHARS = 600
 MAX_QUOTES = 4
 CURATED = ("qa", "hub_faq")  # taught Q&A and the Hub FAQ, written for these students and checked
 MIN_QUOTE = 6                # characters, so that a quote says something
-MAX_SENTENCE = 180           # a quote widened past this is a paragraph with no full stop: not sent
+MAX_SENTENCE = 320           # a quote widened past this is a paragraph with no full stop: not sent
 # A list sent whole with the line above it, or a table row with the table's first row. Longer than this
 # and the reply is a page, not an answer.
 MAX_BLOCK = 500
@@ -103,8 +103,9 @@ _FAQ_PREFIX = re.compile(r"^(?:答|问|A|Q)\s*[:：]\s*")
 # A sentence that starts like this leans on the one before it, or answers a question that is not shown.
 _LEANS_BACK = re.compile(r"^(?:此|该|上述|以上|这|那些|那么|其|它|如果这|如果不|不[，,。]|否[，,]|是的?[，,]|可以[，,]"
                          r"|不可以|不能[，,]|对[，,]|没错|同样|另外|此外|但|然而|因此|所以|并且|而且|或者)")
-# A sentence that ends like this goes on in what is not shown.
-_LEANS_ON = re.compile(r"(?:[:：，,、；;]|并且|而且|或者|以及|或|和|及)$")
+# A sentence that ends like this goes on in what is not shown. Plain Chinese semicolons (；) close
+# standalone list/clause items, while "；并且" / "；而且" are still caught by the conjunctions.
+_LEANS_ON = re.compile(r"(?:[:：，,、]|并且|而且|或者|以及|或|和|及)$")
 # A list header that points back at what came before it ("如果你没有满足上述任何一项要求："): even with its
 # list under it, it cannot be read alone.
 _POINTS_UP = re.compile(r"上述|以上|上面|前述|前面")
@@ -115,7 +116,16 @@ _OUTSIDE_AUSTRALIA = re.compile(r"(?:澳洲|澳大利亚)以外|outside\s+(?:of\
 # Student Pass with no CoE.
 _AUSTRALIAN_TERMS = re.compile(
     r"(?<![A-Za-z])(?:CoE|OSHC|ESOS|Centrelink|HECS-HELP|FEE-HELP|OS-HELP|Confirmation of Enrolment)(?![A-Za-z])")
-_YEAR = re.compile(r"(?<!\d)(20\d\d)(?!\d)")
+# Match real calendar years (20xx), not unit/degree codes (FIT2004, A2006), file sizes (2000 KB), or amounts (RM2000).
+_YEAR = re.compile(
+    r"(?<![A-Za-z0-9$￥€£])(20\d\d)(?!\d|\s*(?:KB|MB|GB|TB|kB|字节|字|元|令吉|马币|澳元|美元|人|名|个|份|小时|分钟|米|公里|%|RM|MYR|AUD|USD))",
+    re.I,
+)
+_ACT_YEAR = re.compile(r"《[^》]*20\d\d[^》]*法》|\bAct\s+20\d\d\b", re.I)
+_ONGOING_YEAR = re.compile(r"20\d\d\s*年(?:\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?)?\s*(?:或之后|及以后|以后|以来)")
+_HISTORICAL_Q = re.compile(r"认可日期|认证|何时|获奖|最佳|哪一届|哪届|演讲|成立|创立|启动|峰会|grant|奖|拿过", re.I)
+_GENERIC_HEAD = {"常见问题", "说明", "注意", "注意事项", "简介", "备注", "概述", "提醒", "温馨提示", "提示", "faq", "faqs"}
+_TABLE_HEAD_WORDS = {"项目", "类别", "日期", "时间", "名称", "学位", "课程", "说明", "阶段", "学院", "地区", "国家", "费用", "学费", "内容", "角色"}
 # Services Monash has switched off: Ask Mira became MoVA and Monash Connect in October 2026, but old
 # articles and some official pages still send students there.
 _RETIRED = re.compile(r"ask\s*\.?\s*mira", re.I)
@@ -202,6 +212,20 @@ def _soft_break(text: str, i: int, h: Hit) -> bool:
     return bool(before) and bool(after) and before[-1] not in _LINE_DONE and not _LIST_ITEM.match(after)
 
 
+def _is_url_qmark(text: str, i: int) -> bool:
+    """True when text[i] is a '?' inside an http(s) URL query string, not a sentence terminator."""
+    if text[i] != "?":
+        return False
+    start = i
+    while start > 0 and not text[start - 1].isspace() and text[start - 1] not in "：:，,。！？（）()【】[]「」<>\"'":
+        start -= 1
+    return text[start:i].lower().startswith(("http://", "https://")) or "://" in text[max(0, start - 8):i]
+
+
+def _ends_sentence(text: str, i: int) -> bool:
+    return text[i] in _END and not _is_url_qmark(text, i)
+
+
 def sentence(quote: str, h: Hit) -> tuple[int, int] | None:
     """Where the sentence holding `quote` starts and ends in the passage (spaces ignored when finding it),
     or None when the quote is not in it. Never reaches back into the title line in front of every chunk."""
@@ -213,10 +237,10 @@ def sentence(quote: str, h: Hit) -> tuple[int, int] | None:
         return None
     start, end = idx[at], idx[at + len(q) - 1] + 1
     floor = text.find("\n") + 1 if text.startswith(h.title + "\n") else 0
-    while start > floor and text[start - 1] not in _END + _STOP \
+    while start > floor and not _ends_sentence(text, start - 1) and text[start - 1] not in _STOP \
             and not (text[start - 1] == "\n" and not _soft_break(text, start - 1, h)):
         start -= 1
-    while end < len(text) and text[end - 1] not in _END and text[end] not in _STOP \
+    while end < len(text) and not _ends_sentence(text, end - 1) and text[end] not in _STOP \
             and not (text[end] == "\n" and not _soft_break(text, end, h)):
         end += 1
     return start, end
@@ -239,7 +263,7 @@ def _spans(h: Hit, limit: int = PASSAGE_CHARS) -> list[tuple[int, int]]:
             end = line_end
         else:
             end = i + 1
-            while end < len(text) and text[end - 1] not in _END and text[end] not in _STOP \
+            while end < len(text) and not _ends_sentence(text, end - 1) and text[end] not in _STOP \
                     and not (text[end] == "\n" and not _soft_break(text, end, h)):
                 end += 1
         if text[i:end].strip():
@@ -267,9 +291,9 @@ def _from_ids(reply: str, hits: list[Hit]) -> str:
     return "\n".join(lines)
 
 
-def _before(h: Hit, start: int) -> int | None:
-    """Where the sentence just before the one at `start` starts, when that one can be read on its own, so the two
-    can go out together ("4. 我需要申请毕业吗？" over "是的，你确实需要申请毕业。"); None when it cannot."""
+def _before(h: Hit, start: int) -> tuple[int, bool] | None:
+    """Where the sentence (or specific section heading) just before `start` starts, when it makes the leaning
+    sentence readable on its own, plus whether it is a heading (joined with '：'); None when it cannot."""
     prev = [sp for sp in _spans(h, len(h.text)) if sp[1] <= start and not h.text[sp[1]:start].strip()]
     if not prev:
         return None
@@ -277,11 +301,15 @@ def _before(h: Hit, start: int) -> int | None:
     text = _tidy(h.text[a:b])
     bare = _LIST_ITEM.sub("", _FAQ_PREFIX.sub("", text), count=1).strip()
     asks = bare.endswith(("？", "?"))
-    # A heading ("常见问题") is not a sentence: "不，你必须…" under it still answers a question not shown.
-    if not bare.endswith(tuple(_END)) or _LEANS_BACK.match(bare) or " | " in bare \
-            or (_LIST_ITEM.match(text) and not asks):
+    if _LEANS_BACK.match(bare) or " | " in bare or (_LIST_ITEM.match(text) and not asks):
         return None
-    return a
+    if bare.endswith(tuple(_END)):
+        return a, False
+    # A specific entity/section heading ("Daniel Dorall 美术奖") makes "该奖项每年..." self-contained,
+    # whereas a generic label ("常见问题", "说明") does not.
+    if 4 <= len(bare) <= 40 and bare.lower() not in _GENERIC_HEAD and not _LEANS_ON.search(bare):
+        return a, True
+    return None
 
 
 def _tidy(text: str) -> str:
@@ -351,7 +379,24 @@ def _table_block(h: Hit, i: int) -> str | None:
     return block if block and len(block) <= MAX_BLOCK else None
 
 
-def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
+def _is_standalone_kv_row(h: Hit, i: int, bare: str) -> bool:
+    """True for a 2-column 'Label | Value' row (e.g. '荣誉学位咨询 | 通过 Monash Connect 联系我们')
+    that has no header row in the chunk and is clearly a data row rather than a column header."""
+    if bare.count(" | ") != 1:
+        return False
+    left, right = (p.strip() for p in bare.split(" | ", 1))
+    if not left or not right or left in _TABLE_HEAD_WORDS or right in _TABLE_HEAD_WORDS:
+        return False
+    # Reject a short 2-column header row sitting right above longer data rows.
+    _, end = _line_at(h.text, i)
+    rest = h.text[end:].lstrip("\n")
+    next_line = rest.split("\n", 1)[0].strip() if rest else ""
+    if " | " in next_line and len(left) <= 6 and len(right) <= 6:
+        return False
+    return True
+
+
+def _why_not(n: int, quote: str, hits: list[Hit], question: str = "") -> tuple[str, str]:
     """(the text to send, "") or (the quote, why it is not sent). The text is the whole sentence the quote
     is in; a list header goes with its list, a list item with its header and the rest of the list, and a
     table row with the first row of its table."""
@@ -370,27 +415,24 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
     opens_answer = h.source in ("qa", "hub_faq") and bool(_FAQ_PREFIX.match(whole))
     if _LEANS_BACK.match(bare) and not opens_answer:
         # Sent with the sentence before it when that one reads right alone: "该电子邮件会告知你…" after the one
-        # that says which e-mail, "是的，…" under the FAQ question it answers. 156 quotes were left out as
-        # "needs context" in one 1208 question eval run, many of them like these.
-        at = _before(h, span[0])
-        if at is None:
+        # that says which e-mail, "是的，…" under the FAQ question it answers.
+        prev = _before(h, span[0])
+        if prev is None:
             return whole, "needs context"
-        span = (at, span[1])
-        whole = _tidy(h.text[at:span[1]])
-        bare = _LIST_ITEM.sub("", _FAQ_PREFIX.sub("", whole), count=1).strip()
+        at, is_head = prev
+        if is_head:
+            head_txt = _tidy(h.text[at:span[0]]).strip()
+            whole = f"{head_txt}：{bare}"
+            bare = whole
+        else:
+            span = (at, span[1])
+            whole = _tidy(h.text[at:span[1]])
+            bare = _LIST_ITEM.sub("", _FAQ_PREFIX.sub("", whole), count=1).strip()
         header = None           # the two read alone; a list above the question is not theirs
         if len(bare) > 2 * MAX_SENTENCE:
             return whole, "too long"
     shown = bare
-    if _LEANS_ON.search(bare):
-        # "MPU 从 4 门变成 6 门：" with the list it opens.
-        block = _list_block(h, _line_at(h.text, span[0])[0]) if bare.endswith((":", "：")) else None
-        if block is None:
-            return whole, "needs context"
-        shown = block
-    elif bare.endswith(("？", "?")):
-        return whole, "a question"
-    elif header is not None and header.endswith((":", "：")):
+    if header is not None and header.endswith((":", "：")) and not bare.endswith((":", "：")):
         line_start = _line_at(h.text, span[0])[0]
         head_at = line_start
         while head_at > 0:
@@ -401,17 +443,34 @@ def _why_not(n: int, quote: str, hits: list[Hit]) -> tuple[str, str]:
         if block is None:
             return whole, "list item"
         shown = block
-    # A table row without its header row ("10 月入学 | OCT-MY-01 | 2025年1月6日 | …") cannot be read right.
+    elif _LEANS_ON.search(bare):
+        # "MPU 从 4 门变成 6 门：" with the list it opens.
+        block = _list_block(h, _line_at(h.text, span[0])[0]) if bare.endswith((":", "：")) else None
+        if block is None:
+            return whole, "needs context"
+        shown = block
+    # A table row without its header row ("10 月入学 | OCT-MY-01 | 2025年1月6日 | …") cannot be read right,
+    # unless it is a self-contained 2-column "Label | Value" row. Checked before bare.endswith("？") so a
+    # table cell containing example questions ("行动： | 你做了什么？...") is treated as a table row, not a question.
     elif " | " in bare:
         block = _table_block(h, span[0])
         if block is None:
-            return whole, "table row"
-        shown = block
-    # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now. A rule that
-    # runs from 2025 to 2026 or later still holds.
-    years = [int(y) for y in _YEAR.findall(shown)]
-    if years and max(years) < time.localtime().tm_year:
-        return whole, "past year"
+            if not _is_standalone_kv_row(h, span[0], bare):
+                return whole, "table row"
+            shown = bare
+        else:
+            shown = block
+    elif bare.endswith(("？", "?")) and not _is_url_qmark(bare, len(bare) - 1):
+        return whole, "a question"
+    # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now.
+    # Keep ongoing rules ("2018年1月1日或之后", "自2016年以来"), statute names, and historical questions.
+    now_year = time.localtime().tm_year
+    years = [int(y) for y in _YEAR.findall(_ONGOING_YEAR.sub("", _ACT_YEAR.sub("", shown)))]
+    if years and max(years) < now_year:
+        q_years = [int(y) for y in _YEAR.findall(question)] if question else []
+        asked_past = any(y < now_year for y in q_years) or bool(question and _HISTORICAL_Q.search(question))
+        if not asked_past:
+            return whole, "past year"
     if _RETIRED.search(shown):
         return whole, "retired service"
     return shown, ""
@@ -440,11 +499,11 @@ def _parse(reply: str) -> list[tuple[int, str]]:
     return out
 
 
-def rejected(reply: str, hits: list[Hit]) -> list[tuple[int, str, str]]:
+def rejected(reply: str, hits: list[Hit], question: str = "") -> list[tuple[int, str, str]]:
     """(passage number, quote, reason) for every quote in a reply that would not be sent."""
     out = []
     for n, quote in _parse(_from_ids(reply, hits)):
-        _, why = _why_not(n, quote, hits)
+        _, why = _why_not(n, quote, hits, question)
         if why:
             out.append((n, quote, why))
     return out
@@ -457,7 +516,7 @@ def retry_messages(question: str, hits: list[Hit], reply: str, why: str) -> list
     if why == "uncited":
         said = f"你上一次的回答没有按格式写，程序找不到任何“{form}”这样的行。"
     else:
-        lines = [f"· [{n}] {q[:60]}：{WHY_ZH.get(w, w)}" for n, q, w in rejected(reply, hits)[:MAX_QUOTES]]
+        lines = [f"· [{n}] {q[:60]}：{WHY_ZH.get(w, w)}" for n, q, w in rejected(reply, hits, question)[:MAX_QUOTES]]
         said = f"你上一次{verb}的句子都不能发出去：\n" + "\n".join(lines)
     pick = "只能挑单独拿出来也读得懂的句子" if ids else "只能用资料里一字不改、单独拿出来也读得懂的完整句子"
     feedback = (said + f"\n请重新{verb}。{pick}，避开上面这些问题，格式还是每行“{form}”。"
@@ -480,7 +539,7 @@ def _merge(found: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return out
 
 
-def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
+def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[int, str]], str]:
     """[(passage number, sentence)] for the quotes found word for word in the passage they name, each as the
     whole sentence it is in, and "ok" ("ok cut N" when N quotes were left out), or ([], why) when nothing can
     be shown: "unsure", "uncited" (no quote lines), "unsupported" (none found), "fragment" (found, but none
@@ -490,7 +549,7 @@ def quotes(reply: str, hits: list[Hit]) -> tuple[list[tuple[int, str]], str]:
         return [], "unsure"
     found, bad, lean = [], [], []
     for n, quote in _parse(text):
-        whole, why = _why_not(n, quote, hits)
+        whole, why = _why_not(n, quote, hits, question)
         if why == "not found":
             bad.append(quote)
         elif why:
@@ -562,9 +621,9 @@ def _render(found: list[tuple[int, str]], hits: list[Hit]) -> str:
     return "资料原文：\n" + "\n".join(lines) + f"\n\n参考：\n{sources}\n{NOTE}"
 
 
-def ground(reply: str, hits: list[Hit]) -> tuple[str | None, str]:
+def ground(reply: str, hits: list[Hit], question: str = "") -> tuple[str | None, str]:
     """(the quotes with their sources listed, "ok"), or (None, why) when nothing can be shown."""
-    found, why = quotes(reply, hits)
+    found, why = quotes(reply, hits, question)
     return (render(found, hits), why) if found else (None, why)
 
 
@@ -608,7 +667,7 @@ class Rag:
             # Not cached: a passing failure must not stick to the question for a week.
             log.warning("rag: %s failed: %s", self.model, str(exc) or type(exc).__name__)
             return Result(None, f"chunks {ids} error", hits)
-        text, why = ground(reply.text, hits)
+        text, why = ground(reply.text, hits, question)
         tokens = reply.prompt_tokens + reply.completion_tokens
         detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
         if why == "uncited":
@@ -631,7 +690,7 @@ class Rag:
         except (llm.LLMError, TimeoutError) as exc:
             log.info("rag: retry for %s failed: %s", ids, str(exc) or type(exc).__name__)
             return None
-        text, why2 = ground(reply.text, hits)
+        text, why2 = ground(reply.text, hits, question)
         if text is None:
             log.info("rag: retry for %s still has nothing to send (%s, first %s)", ids, why2, why)
             return None

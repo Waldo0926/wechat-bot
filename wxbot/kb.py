@@ -135,13 +135,14 @@ _PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))
 # with "最晚什么时候到学校" and got the Student Pass answer at 0.75, and so did six other deadline questions in
 # the 1208 eval questions. A pair that shares nothing but these with the question counts half: never a direct
 # answer or a "你问的是不是…", still an "almost hit" in 未命中.
-_FRAME_CHARS = set("最晚早时候久多长提前截止期限间日号几月")
-_FRAME_WORDS = {"deadline", "due", "when"}
+_FRAME_CHARS = set("最晚早时候久多长提前截止期限间日号几月年读开始结束有效一学期")
+_FRAME_WORDS = {"deadline", "due", "when", "start", "end"}
+_FRAME_YEAR = re.compile(r"20\d\d")
 FRAME_ONLY = 0.5
 
 
 def _only_frame(common: set[str]) -> bool:
-    return all(t in _FRAME_WORDS or set(t) <= _FRAME_CHARS for t in common)
+    return all(t in _FRAME_WORDS or set(t) <= _FRAME_CHARS or bool(_FRAME_YEAR.fullmatch(t)) for t in common)
 
 
 def _clash(q: set[str], toks: set[str]) -> bool:
