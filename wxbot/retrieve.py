@@ -158,6 +158,14 @@ class Retriever:
                 for h, s in zip(pool, scores):
                     h.rerank = float(s)
                 ranked = sorted(pool, key=lambda h: -h.rerank) + rest
+                # Remote cross-encoders (e.g. bge-reranker-v2-m3 on :11436) return calibrated [0, 1] sigmoid
+                # probabilities; raw-logit local models can return values outside [0, 1].
+                if uses_remote and isinstance(scores, list) and all(0.0 <= float(s) <= 1.0 for s in scores):
+                    top_score = ranked[0].rerank if ranked and ranked[0].rerank is not None else 0.0
+                    if config.RERANK_MIN > 0 and top_score < config.RERANK_MIN:
+                        return []
+                    if config.RERANK_CHUNK_MIN > 0:
+                        ranked = [h for h in ranked if h.rerank is not None and h.rerank >= config.RERANK_CHUNK_MIN]
         out, per = [], {}
         for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"

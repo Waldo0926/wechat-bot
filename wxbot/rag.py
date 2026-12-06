@@ -578,15 +578,23 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
     found = _merge(found)
     # Taught Q&A and the Hub's FAQ are written for these students and checked; when they answer, a guide page
     # or an article is not added to them (an old FAQ page said "你必须选择参加考核" next to qa#22's "可以不考").
+    # When a reranker ran, only apply this suppression if the curated hit actually ranks near the best cited
+    # non-curated hit: otherwise a low-relevance Q&A at rank 5 deletes the exact official guide at rank 1.
     curated = [(n, q) for n, q in found if hits[n - 1].source in CURATED]
-    # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia page
-    # still says what holds here. A taught answer is the owner's own, and nothing is added to it.
-    if curated and not any(hits[n - 1].source == "qa" for n, _ in curated):
-        curated += [(n, q) for n, q in found if (n, q) not in curated and campus(hits[n - 1], q) == "my"]
-        curated.sort(key=found.index)
-    if curated and len(curated) < len(found):
-        lean += [f"not curated: {q}" for n, q in found if (n, q) not in curated]
-        found = curated
+    other = [(n, q) for n, q in found if (n, q) not in curated]
+    if curated and other:
+        c_scores = [hits[n - 1].rerank for n, _ in curated if hits[n - 1].rerank is not None]
+        o_scores = [hits[n - 1].rerank for n, _ in other if hits[n - 1].rerank is not None]
+        curated_wins = (not c_scores or not o_scores) or (max(c_scores) >= max(o_scores) - 0.15)
+        if curated_wins:
+            # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia
+            # page still says what holds here. A taught answer is the owner's own, and nothing is added to it.
+            if not any(hits[n - 1].source == "qa" for n, _ in curated):
+                curated += [(n, q) for n, q in other if campus(hits[n - 1], q) == "my"]
+                curated.sort(key=found.index)
+            if len(curated) < len(found):
+                lean += [f"not curated: {q}" for n, q in found if (n, q) not in curated]
+                found = curated
     # Malaysia first, then what holds on every campus, then Australia, which render() heads as such.
     order = ("my", "all", "au")
     found.sort(key=lambda f: order.index(campus(hits[f[0] - 1], f[1])))

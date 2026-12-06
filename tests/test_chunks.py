@@ -340,6 +340,24 @@ def test_remote_reranker_uses_wider_diversified_pool(kb, monkeypatch):
     assert seen and seen[0] > 2 and len(hits) <= 5
 
 
+def test_remote_reranker_filters_off_topic_and_tail_noise_chunks(kb, monkeypatch):
+    run_build(kb, monkeypatch, embedder=FakeEmbedder())
+
+    def all_low(req, timeout):
+        n = len(json.loads(req.data)["documents"])
+        return FakeReply({"results": [{"index": i, "relevance_score": 0.01} for i in range(n)]})
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", all_low)
+    r = rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.5)
+    assert Retriever(kb, FakeEmbedder(), r).search("新生报到要带护照和录取信", limit=5) == []
+
+    def mixed(req, timeout):
+        n = len(json.loads(req.data)["documents"])
+        return FakeReply({"results": [{"index": i, "relevance_score": 0.9 if i == 0 else 0.001} for i in range(n)]})
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", mixed)
+    hits = Retriever(kb, FakeEmbedder(), r).search("新生报到要带护照和录取信", limit=5)
+    assert len(hits) == 1 and hits[0].rerank == 0.9
+
+
 def test_search_sees_a_new_index_without_a_restart(kb, monkeypatch):
     r = Retriever(kb)
     assert r.search("宿舍怎么申请") == []

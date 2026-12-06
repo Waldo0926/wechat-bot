@@ -754,3 +754,25 @@ def test_wrapped_table_header_and_long_qa_chunk_and_cited_hit_unit_code(kb, monk
         return await b.answer("LAW4327论文要写多少字？")
     reply, route, _ = run(kb, fake, steps, monkeypatch)
     assert route == "rag" and "8000-10000字" in reply
+
+
+def test_low_ranked_qa_does_not_drop_top_ranked_official_guide_quote():
+    guide = hit(1, "hub_guide", "https://www.monash.edu.my/it/authcate", "激活账号", "激活账号\n请访问账户激活门户激活 authcate 账号。")
+    guide.rerank = 0.96
+    qa = hit(2, "qa", None, "选课系统在哪", "问：选课系统在哪\n答：选课在 WES 系统操作。")
+    qa.rerank = 0.12
+    text, why = ground("[1] 请访问账户激活门户激活 authcate 账号\n[2] 选课在 WES 系统操作", [guide, qa])
+    assert why == "ok" and "激活 authcate 账号" in text
+
+
+def test_qa_missing_specific_cn_topic_word_defers_to_rag_check(kb, monkeypatch):
+    kb.add_qa("毕业典礼怎么报名", "请通过毕业典礼门户网站在线报名参加。")
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "grad-hotel", 0, "https://www.monash.edu.my/grad/hotel", "毕业典礼住宿",
+                                      "毕业典礼住宿\n毕业生预订双威合作酒店可享受 20% 住宿折扣。")])
+    fake = FakeLLM()
+    fake.reply = "[1] 毕业生预订双威合作酒店可享受 20% 住宿折扣"
+
+    async def steps(b):
+        return await b.answer("毕业典礼住宿折扣是多少？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "20% 住宿折扣" in reply
