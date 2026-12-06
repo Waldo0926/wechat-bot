@@ -18,6 +18,17 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   向量先在知识库副本里算好再搬进来，切换只用了几秒。
 
 ### Fixed / 修复
+- **A deadline question about one thing no longer gets the answer about another.** "护照最晚什么时候要交？" shared only
+  最晚 and 什么时候 with the taught phrasing "最晚什么时候到学校" and got the Student Pass answer at 0.75. Those words
+  say what kind of answer is wanted, not what it is about, and they are rare among the phrasings, so they weighed a
+  lot. A phrasing that shares only such words with a question now counts half (a question made of nothing else
+  still matches on them). In the 1208 eval questions this changes the answer of 6 deadline questions, all of
+  which got the visa answer before; with the passages instead, 5 of them were answered right in the eval run that
+  tried it and none got worse. No hand written question changes. /
+  **问某件事截止时间的问题，不会再拿到另一件事的回答。** "护照最晚什么时候要交？"和教过的问法"最晚什么时候到学校"只共有
+  "最晚""什么时候"，却以 0.75 拿到了学生签证的回答。这些词只说明想要什么样的答案，不说明问的是什么事，又很少出现在教过的问法里，
+  所以权重很高。现在如果问法和问题只共有这类词，分数只算一半（问题本身只有这些词时照常匹配）。1208 道评测题里这会改变 6 道
+  截止时间题的回答，它们原来都拿到签证的回答；改走资料检索后，在试过的那组评测里有 5 道答对，没有一道变差。手写的题一道都没变。
 - **The eval judge knows the bot answers with quotes.** The judge prompt said a reply with only a link is wrong,
   and gemma4:26b read our quoted replies that way: 127 of the 1143 replies that hold every expected point word for
   word were marked wrong, with reasons like "it only copies the source". The prompt now says quoting is how this
