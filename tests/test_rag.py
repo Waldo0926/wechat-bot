@@ -728,3 +728,29 @@ def test_qa_missing_specific_latin_term_defers_to_rag_check(kb, monkeypatch):
         return await b.answer("申请奖学金最低CGPA要求？")
     reply, route, _ = run(kb, fake, steps, monkeypatch)
     assert route == "rag" and "CGPA 要求为 3.5" in reply
+
+
+def test_wrapped_table_header_and_long_qa_chunk_and_cited_hit_unit_code(kb, monkeypatch):
+    tbl = hit(1, "hub_guide", "https://www.monash.edu.my/pharm", "认证",
+              "认证\n认证机构 | 授予机构 | 授予日期 | 有效期 | 注册号 /\n认证代码\n"
+              "马来西亚资格局 (MQA) | 马来西亚政府 | 2023年2月7日 | 2028年2月6日 | MQA/PSA16429")
+    text, why = ground("[1] 马来西亚资格局 (MQA) | 马来西亚政府 | 2023年2月7日 | 2028年2月6日 | MQA/PSA16429", [tbl])
+    assert why == "ok" and "认证机构 | 授予机构" in text and "MQA/PSA16429" in text
+
+    long_qa = hit(2, "qa", None, "MPU", "问：" + "本地生MPU / " * 80 + "\n答：2026年第2学期入学需修MPU3182与MPU3192。")
+    assert "MPU3182与MPU3192" in rag.messages("本地生MPU", [long_qa])[1]["content"]
+
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "law", 0, "https://www.monash.edu/law/honours", "荣誉学位论文",
+                                      "荣誉学位论文\nLAW4327 - 荣誉学位论文。\n在荣誉学位论文研究课程中，需撰写一篇8000-10000字的学位论文。")])
+    unit_card = hub.HubAnswer("strong", "LAW4327 · 荣誉学位论文（2026 Handbook）\n12 学分", "handbook_overview")
+
+    async def fake_hub(http, q, **kw):
+        return unit_card
+    monkeypatch.setattr(hub, "ask", fake_hub)
+    fake = FakeLLM()
+    fake.reply = "[1] 在荣誉学位论文研究课程中，需撰写一篇8000-10000字的学位论文"
+
+    async def steps(b):
+        return await b.answer("LAW4327论文要写多少字？")
+    reply, route, _ = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "8000-10000字" in reply

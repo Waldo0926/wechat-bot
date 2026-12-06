@@ -95,7 +95,11 @@ MODELS_DIR = Path(os.environ.get("WXBOT_MODELS_DIR", str(DATA / "models")))
 # 20 chunks of 512 took 1.5 s a question and 10 of 256 took 0.7 s, out of a 4 s reply budget.
 RERANK_MODEL = os.environ.get("WXBOT_RERANK_MODEL", "off")
 RERANK_POOL = int(os.environ.get("WXBOT_RERANK_POOL", "10"))
+# Remote GPU rerankers (e.g. bge-reranker-v2-m3 on :11436) score 30 chunks in ~150 ms, whereas the local
+# CPU fallback stays capped at RERANK_POOL (10) so it never exceeds the 4 s WeChat reply budget.
+RERANK_REMOTE_POOL = int(os.environ.get("WXBOT_RERANK_REMOTE_POOL", "30"))
 RERANK_TOKENS = int(os.environ.get("WXBOT_RERANK_TOKENS", "256"))
+RAG_LIMIT = int(os.environ.get("WXBOT_RAG_LIMIT", "6"))
 # Or a reranker on another machine that takes {query, documents, top_n, model}, e.g. our GPU box's
 # http://127.0.0.1:11436/v1/rerank through the tunnel. Tried first; when it fails or takes longer than
 # RERANK_TIMEOUT the local RERANK_MODEL above is used (if set), else the search order stays as it is.

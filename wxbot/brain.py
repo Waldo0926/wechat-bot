@@ -147,6 +147,8 @@ def beyond_card(question: str, card) -> bool:
     """Whether a Hub card is likely not the answer: the question asks something the card says nothing of."""
     if card.answer_type not in CARDS:
         return False
+    if card.answer_type == "handbook_overview" and len(codes_in(question)) >= 2:
+        return True
     q, text = question.lower(), card.text.lower()
     words = BEYOND_CARD + (BEYOND_KEY_DATES if card.answer_type == "key_dates" else BEYOND_OVERVIEW)
     return any(w in q and w not in text for w in words)
@@ -430,8 +432,12 @@ class Brain:
                 timeout = min(timeout, budget_s - (time.monotonic() - start))
             if not (has_answer and timeout < 0.5):
                 got = await self.rag.answer(question, timeout, pending)
-                if got.text and codes and not codes & codes_in(got.text):
-                    got.text, got.detail = None, f"{got.detail} other unit"
+                if got.text and codes:
+                    cited_blob = "\n".join(
+                        [got.text] + [f"{h.title} {h.url or ''} {h.text}" for h in got.cited_hits]
+                    )
+                    if not codes & codes_in(cited_blob):
+                        got.text, got.detail = None, f"{got.detail} other unit"
                 if got.text:
                     quoted, sep, sources = got.text.partition("\n\n参考：\n")
                     room = config.REPLY_BYTES - len((quoted + sep).encode())

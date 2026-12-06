@@ -136,6 +136,7 @@ class Result:
     text: str | None             # the reply with its sources, or None: use the rules' answer
     detail: str                  # for the log: chunk ids, tokens, time, or why there is no reply
     hits: list[Hit] = field(default_factory=list)
+    cited_hits: list[Hit] = field(default_factory=list)
     timed_out: bool = False
     unsure: bool = False         # the passages do not back an answer: the model said so, or none of its
                                  # quotes is in them
@@ -176,13 +177,20 @@ def system() -> str:
     return SYSTEM_IDS if config.RAG_PICK == "ids" else SYSTEM
 
 
+def _passage_limit(h: Hit) -> int:
+    # Taught Q&As are stored as one unsplit chunk (often 800-1200 chars with all phrasings in front);
+    # cutting them at 600 drops the second half of the owner's own answer.
+    return 1200 if h.source == "qa" else PASSAGE_CHARS
+
+
 def messages(question: str, hits: list[Hit]) -> list[dict]:
     parts = [f"问题：{question}", "", "资料："]
     for i, h in enumerate(hits, 1):
+        limit = _passage_limit(h)
         if config.RAG_PICK == "ids":
-            body = "\n".join(f"[{i}.{k}] {_tidy(h.text[a:b])}" for k, (a, b) in enumerate(_spans(h), 1))
+            body = "\n".join(f"[{i}.{k}] {_tidy(h.text[a:b])}" for k, (a, b) in enumerate(_spans(h, limit), 1))
         else:
-            body = h.text[:PASSAGE_CHARS]
+            body = h.text[:limit]
         parts.append(f"[{i}] {_label(h)}《{h.title}》\n{body}")
     return [{"role": "system", "content": system()}, {"role": "user", "content": "\n\n".join(parts)}]
 
@@ -282,7 +290,8 @@ def _from_ids(reply: str, hits: list[Hit]) -> str:
     lines = []
     for n, k in _ID.findall(reply):
         n, k = int(n), int(k)
-        spans = _spans(hits[n - 1]) if 1 <= n <= len(hits) else []
+        h = hits[n - 1] if 1 <= n <= len(hits) else None
+        spans = _spans(h, _passage_limit(h)) if h is not None else []
         if 1 <= k <= len(spans):
             a, b = spans[k - 1]
             lines.append(f"[{n}] {_tidy(hits[n - 1].text[a:b])}")
@@ -371,9 +380,15 @@ def _table_block(h: Hit, i: int) -> str | None:
     row = text[start:end].strip()
     top = None
     above = text[:start].rstrip("\n").split("\n")
+    skipped = 0
     for line in reversed(above[1:] if text.startswith(h.title + "\n") else above):
         if " | " not in line:
+            # Allow a single short wrapped continuation line inside a table cell/header (e.g. "认证代码", "A6003").
+            if skipped == 0 and 0 < len(line.strip()) <= 20:
+                skipped += 1
+                continue
             break
+        skipped = 0
         top = line.strip()
     block = f"{top}\n{row}" if top else None
     return block if block and len(block) <= MAX_BLOCK else None
@@ -667,7 +682,9 @@ class Rag:
             # Not cached: a passing failure must not stick to the question for a week.
             log.warning("rag: %s failed: %s", self.model, str(exc) or type(exc).__name__)
             return Result(None, f"chunks {ids} error", hits)
-        text, why = ground(reply.text, hits, question)
+        found, why = quotes(reply.text, hits, question)
+        text = render(found, hits) if found else None
+        cited = [hits[n - 1] for n in dict.fromkeys(n for n, _ in found)] if found else []
         tokens = reply.prompt_tokens + reply.completion_tokens
         detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
         if why == "uncited":
@@ -677,7 +694,7 @@ class Rag:
         if text is None and self.retry and why in ("uncited", "unsupported", "fragment"):
             spawn(self._retry(key, question, hits, reply.text, why))
         # Both mean the passages do not back an answer: the question goes to the owner (Brain.answer).
-        return Result(text, detail, hits, seconds=reply.seconds, tokens=tokens,
+        return Result(text, detail, hits, cited, seconds=reply.seconds, tokens=tokens,
                       unsure=why in ("unsure", "unsupported", "fragment"))
 
     async def _retry(self, key: str, question: str, hits: list[Hit], first: str, why: str) -> str | None:
@@ -704,7 +721,7 @@ class Rag:
         before the rules, so a reranker's half second or so runs while the rules wait for the Hub, not after
         (eval 2026-12: run one after the other, 40% of the answers in the 4 s budget timed out). When the rules
         answer on their own the result is just not used."""
-        fut = asyncio.get_running_loop().run_in_executor(None, self.retriever.search, question)
+        fut = asyncio.get_running_loop().run_in_executor(None, self.retriever.search, question, config.RAG_LIMIT)
         fut.add_done_callback(lambda f: f.cancelled() or f.exception())   # never "exception was never retrieved"
         return fut
 

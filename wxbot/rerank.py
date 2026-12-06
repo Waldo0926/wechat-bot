@@ -110,15 +110,24 @@ class OnnxReranker:
     def scores(self, question: str, passages: list[str]) -> Any:
         """One score per passage, higher is a better answer. Only the order means anything."""
         import numpy as np
+        # When acting as fallback behind a remote GPU reranker, passages may be up to RERANK_REMOTE_POOL (30).
+        # Cap local CPU inference to RERANK_POOL (10) and keep the tail in its RRF order behind the scored prefix.
+        cap = max(1, config.RERANK_POOL)
+        head = passages[:cap]
         out = []
-        for i in range(0, len(passages), BATCH):
-            enc = self.tokenizer.encode_batch([(question, p) for p in passages[i:i + BATCH]])
+        for i in range(0, len(head), BATCH):
+            enc = self.tokenizer.encode_batch([(question, p) for p in head[i:i + BATCH]])
             feed = {"input_ids": np.array([e.ids for e in enc], dtype=np.int64),
                     "attention_mask": np.array([e.attention_mask for e in enc], dtype=np.int64),
                     "token_type_ids": np.array([e.type_ids for e in enc], dtype=np.int64)}
             logits = self.session.run(None, {k: v for k, v in feed.items() if k in self.inputs})[0]
             out.append(np.asarray(logits, dtype=np.float32).reshape(len(enc), -1)[:, 0])
-        return np.concatenate(out) if out else np.zeros(0, dtype=np.float32)
+        scored = np.concatenate(out) if out else np.zeros(0, dtype=np.float32)
+        if len(passages) <= cap:
+            return scored
+        floor = float(np.min(scored)) - 1.0 if len(scored) else 0.0
+        tail = np.array([floor - (j + 1) * 1e-3 for j in range(len(passages) - cap)], dtype=np.float32)
+        return np.concatenate([scored, tail])
 
 
 def load(name: str | None = None):

@@ -204,7 +204,26 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
               variants: bool = False, baseline: bool = False, progress: Path | None = None) -> list[Row]:
     """progress: a file each finished question is added to at once, so a run that stops (a day's quota, a
     restart) goes on from there the next time with the same name, and nothing is asked twice."""
-    retriever = Retriever(kb, embed.load(), rerank.load())
+    base_retriever = Retriever(kb, embed.load(), rerank.load())
+
+    class _EvalRetriever:
+        """Avoid running the exact same search twice per eval question (once for Hit@5, once inside Brain)."""
+        def __init__(self, inner: Retriever):
+            self._inner = inner
+            self._last: tuple[str, list] | None = None
+
+        def search(self, question: str, limit: int = 5, *a, **kw):
+            if not a and not kw and self._last and self._last[0] == question and len(self._last[1]) >= limit:
+                return self._last[1][:limit]
+            res = self._inner.search(question, limit, *a, **kw)
+            if not a and not kw:
+                self._last = (question, res)
+            return res
+
+        def __getattr__(self, name: str):
+            return getattr(self._inner, name)
+
+    retriever = _EvalRetriever(base_retriever)
     rag = Rag(kb, http, retriever, model, cache=False) if use_rag and not baseline else None
     brain = Brain(kb, http, set(), rag)
     models = ([model or config.LLM_MODEL] if rag else []) + ([JUDGE_MODEL] if with_judge else [])
@@ -218,7 +237,8 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
             rows.append(Row(**done[qid]))
             continue
         await _mind_quota(models)
-        hits = retriever.search(text)
+        all_hits = retriever.search(text, max(5, config.RAG_LIMIT))
+        hits = all_hits[:5]
 
         async def ask():
             start = time.monotonic()
