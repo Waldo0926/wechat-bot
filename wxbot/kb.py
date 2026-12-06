@@ -130,6 +130,20 @@ _LEVEL = re.compile(r"\blevel\s*([1-9])(?!\d)")
 _PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))
 
 
+# Words that say what kind of answer is wanted (a time, a deadline, how long) and not what it is about.
+# They are rare among the taught phrasings, so they weigh a lot: "护照最晚什么时候要交？" shared only 最晚 and 时候
+# with "最晚什么时候到学校" and got the Student Pass answer at 0.75, and so did six other deadline questions in
+# the 1208 eval questions. A pair that shares nothing but these with the question counts half: never a direct
+# answer or a "你问的是不是…", still an "almost hit" in 未命中.
+_FRAME_CHARS = set("最晚早时候久多长提前截止期限间日号几月")
+_FRAME_WORDS = {"deadline", "due", "when"}
+FRAME_ONLY = 0.5
+
+
+def _only_frame(common: set[str]) -> bool:
+    return all(t in _FRAME_WORDS or set(t) <= _FRAME_CHARS for t in common)
+
+
 def _clash(q: set[str], toks: set[str]) -> bool:
     """True when the question and the pair each name a level (or unit code) and not the same one."""
     for pin in _PINS:
@@ -363,6 +377,12 @@ class _Index:
             return []
         qw = {t: self.idf(t) for t in q}
         qsum = sum(qw.values())
+        # Only when the question has a topic of its own: "什么时候要到" (马来西亚 taken out as a campus) has none,
+        # so its frame words are all there is to match on.
+        asks_about = not _only_frame(q)
+
+        def off_topic(common: set[str]) -> bool:
+            return asks_about and _only_frame(common)
         best: dict[int, tuple[float, str]] = {}
         for doc_id, phrase, toks in self.docs:
             common = q & toks
@@ -378,6 +398,8 @@ class _Index:
                 # A shared unit code (FIT2004) is a strong signal the question is about the same thing.
                 if _UNIT.search(" ".join(common)):
                     score = min(1.0, score + 0.1)
+                if off_topic(common):
+                    score *= FRAME_ONLY
             else:
                 score = qc
             score *= weight
