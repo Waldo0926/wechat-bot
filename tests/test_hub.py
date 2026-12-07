@@ -654,7 +654,7 @@ KEY_DATES = {
     ("补考什么时候开始", "deferred_exams"),
     ("学费什么时候截止", "fees_due"),
     ("最后加课截止日期", "add_unit"),
-    ("校内转澳什么时候开放", "transfer_open"),
+    ("转澳洲校区什么时候开放", "transfer_open"),
     ("毕业典礼什么时候", "graduation_ceremony"),
     ("语言班什么时候开学", "me_start"),
 ])
