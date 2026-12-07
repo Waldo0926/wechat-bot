@@ -41,6 +41,14 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   P50/P95 耗时 0.75s / 1.85s，0% 超 4 秒，0% 无引用。
 
 ### Fixed / 修复
+- **Reduce alert noise from transient remote reranker timeouts.** `wxbot/rerank.py` now logs the first two consecutive
+  remote reranker failures at `INFO` while falling back to the local ONNX reranker, escalating to `WARNING` only after
+  `ALERT_AFTER` (3) consecutive failures across cooldown windows and resetting on the next successful call. Added a
+  plain-language 6-hour-cooldown rule in `wxbot/alerts.py` so repeated reranker outages explain the local fallback
+  instead of sending a generic error alert. /
+  **消除远程重排偶发超时导致的误报告警。** `wxbot/rerank.py`在远程重排单次或两次超时回退本地ONNX模型时改为记录`INFO`日志，
+  仅在跨越冷却窗口连续失败3次（`ALERT_AFTER`）时升级为`WARNING`，成功一次即清零；同时在`wxbot/alerts.py`补充6小时冷却的
+  中文提示，避免再发送笼统的“程序报了一个错误”。
 - **False quote drops in `wxbot/rag.py`.** Tightened `_YEAR` so unit codes (`FIT2004`), degree codes (`A2006`), file
   sizes (`2000 KB`), amounts (`RM2000`), statute names, full effective dates, cohort intake rules, and historical
   questions are no longer dropped as `past year`. Added URL `?` guard (`_is_url_qmark`), standalone 2-column KV table

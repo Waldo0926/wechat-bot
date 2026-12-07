@@ -178,3 +178,40 @@ def test_no_reachable_recipient_is_a_delivery_failure():
     send = bot.alert_sender(_ILink(False, _KB()), {"mp:x"}, None, "")
     with pytest.raises(RuntimeError, match="No reachable"):
         asyncio.run(send("safe"))
+
+
+def test_transient_remote_reranker_timeout_is_info_until_repeated(monkeypatch, caplog):
+    """Single cold-start timeouts fall back to local ONNX quietly; ALERT_AFTER in a row raises a plain alert."""
+    import io
+    import json
+    from wxbot import rerank
+
+    now = [1000.0]
+    outcomes = iter([
+        TimeoutError("timed out"),
+        TimeoutError("timed out"),
+        {"results": [{"index": 0, "relevance_score": 0.8}]},
+        TimeoutError("timed out"),
+        TimeoutError("timed out"),
+        TimeoutError("timed out"),
+    ])
+
+    def fake_urlopen(req, timeout):
+        result = next(outcomes)
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(json.dumps(result).encode())
+
+    monkeypatch.setattr(rerank.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", fake_urlopen)
+    caplog.set_level("INFO", logger="wxbot.rerank")
+
+    remote = rerank.RemoteReranker("http://gpu/v1/rerank", "BAAI/bge-reranker-v2-m3", 1.5)
+    for _ in range(6):
+        remote.scores("签证", ["段落"])
+        now[0] += rerank.RETRY_AFTER + 1.0
+
+    records = [(r.levelno, r.getMessage()) for r in caplog.records if r.name == "wxbot.rerank"]
+    assert [lvl for lvl, _ in records] == [logging.INFO, logging.INFO, logging.INFO, logging.INFO, logging.WARNING]
+    _, plain, cooldown = alerts._match(records[-1][1])
+    assert "远程重排服务" in plain and cooldown == 6 * 3600

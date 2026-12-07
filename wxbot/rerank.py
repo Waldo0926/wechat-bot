@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 
 BATCH = 8
 RETRY_AFTER = 60.0        # seconds a failed remote reranker is skipped
+ALERT_AFTER = 3           # consecutive failures (each after RETRY_AFTER) before logging WARNING to alerts
 MAX_CHARS = 2000          # of one passage sent to the remote reranker; it cuts to its own limit anyway
 _cache: dict[str, "OnnxReranker | None"] = {}
 
@@ -43,6 +44,7 @@ class RemoteReranker:
         self.timeout = timeout
         self.name = f"{model}@{url}"
         self._skip_until = 0.0
+        self._failures = 0
         self._lock = threading.Lock()
 
     def scores(self, question: str, passages: list[str]) -> list[float] | None:
@@ -62,11 +64,16 @@ class RemoteReranker:
                 out[int(item["index"])] = float(score)
             if any(s is None for s in out):
                 raise ValueError(f"{out.count(None)} of {len(passages)} documents came back without a score")
+            with self._lock:
+                self._failures = 0
             return out
         except Exception as exc:              # noqa: BLE001  a timeout, a 500, a reply in another shape
             with self._lock:
                 if time.monotonic() >= self._skip_until:
-                    log.warning("reranker %s failed (%s), skipped for %.0f s", self.url, exc, RETRY_AFTER)
+                    self._failures += 1
+                    emit = log.warning if self._failures >= ALERT_AFTER else log.info
+                    emit("reranker %s failed (%s; %d in a row), skipped for %.0f s",
+                         self.url, exc, self._failures, RETRY_AFTER)
                 self._skip_until = time.monotonic() + RETRY_AFTER
             return None
 
