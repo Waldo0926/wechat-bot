@@ -34,6 +34,8 @@ PLAIN = [
     (re.compile(r"send to .* failed|dropped message"), "有一条消息没能发出去", COOLDOWN_S),
     (re.compile(r"bad signature"), "有请求用错误的签名访问公众号接口（可能是扫描器，一般可以忽略）", COOLDOWN_S),
     (re.compile(r"i18n files unavailable"), "读不到 Monash Hub 的中文词典，课程答案暂时会是英文", COOLDOWN_S),
+    # Remote reranker falls back to local ONNX when unavailable; only warn on repeated failures.
+    (re.compile(r"^reranker .* failed"), "远程重排服务连续超时或不可用，已自动切回本地模型继续回复，不影响正常使用", 6 * 3600),
 ]
 
 
