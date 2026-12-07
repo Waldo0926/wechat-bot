@@ -340,6 +340,42 @@ def test_remote_reranker_uses_wider_diversified_pool(kb, monkeypatch):
     assert seen and seen[0] > 2 and len(hits) <= 5
 
 
+def test_split_guide_preserves_headings_table_headers_and_intro_lists():
+    blocks = [
+        {"type": "heading", "text": "课程考核材料"},
+        {"type": "paragraph", "spans": [{"text": "这是一段关于补充学习的说明文字。" * 24}]},
+        {"type": "paragraph", "spans": [{"text": "你必须为课程考核提交以下文件："}]},
+        {"type": "list", "items": [
+            [{"text": "合作院校课程的教学大纲。"}],
+            [{"text": "学科协调员的批准邮件。"}],
+            [{"text": "最新学位课程地图。"}],
+        ]},
+        {"type": "heading", "text": "学费一览"},
+        {"type": "table", "columns": ["学位", "马来西亚学生", "国际学生"], "rows": [
+            [f"第{i}个本科学位课程名称测试", f"RM{40000 + i * 1000}", f"RM{50000 + i * 1000}"] for i in range(1, 22)
+        ]},
+    ]
+    parts = chunks.split_guide("补充学习指南", blocks)
+    assert len(parts) >= 3
+    # Colon intro and all 3 bullet items stay together in one chunk.
+    list_chunk = [p for p in parts if "你必须为课程考核提交以下文件：" in p]
+    assert len(list_chunk) == 1
+    assert "教学大纲" in list_chunk[0] and "最新学位课程地图" in list_chunk[0]
+    # Split table chunks every single one repeats the table header row.
+    table_chunks = [p for p in parts if "第20个本科学位" in p or "第1个本科学位" in p]
+    assert len(table_chunks) >= 2
+    assert all("学位 | 马来西亚学生 | 国际学生" in c for c in table_chunks)
+
+
+def test_retriever_default_bilingual_synonyms(kb):
+    chunks.Chunks(kb).sync("hub_guide", [chunks.Doc(
+        "hub_guide", "overload", 0, "https://www.monash.edu.my/overload",
+        "Overload application", "Overload application\n学生可以通过 SORS 提交 overload 申请修读 5 门课。"
+    )])
+    hits = Retriever(kb).search("想超负荷修读5门课怎么申请", limit=3)
+    assert hits and hits[0].ref_id == "overload"
+
+
 def test_remote_reranker_filters_off_topic_and_tail_noise_chunks(kb, monkeypatch):
     run_build(kb, monkeypatch, embedder=FakeEmbedder())
 

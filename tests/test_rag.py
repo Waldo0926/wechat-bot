@@ -891,3 +891,44 @@ def test_official_search_with_unit_code_and_honours_card_defer_to_rag(kb, monkey
         return await b.answer("马来西亚本地学生修 MPU2183 要选哪门课？")
     reply, route, _ = run(kb, fake, steps, monkeypatch)
     assert route == "rag" and "MPU2183" in reply
+
+
+def test_colon_table_block_wide_curated_margin_and_sync_retry(kb, monkeypatch):
+    # 1. Colon intro immediately followed by table rows passes as one block.
+    tbl = hit(1, "hub_guide", "https://www.monash.edu.my/exam", "考试快捷键",
+              "考试快捷键\n右键复制文本不生效，请改用以下键盘快捷键：\n复制 | Ctrl + C | 命令 + C\n粘贴 | Ctrl + V | 命令 + V")
+    text, why = ground("[1] 右键复制文本不生效，请改用以下键盘快捷键：", [tbl])
+    assert why == "ok" and "Ctrl + C" in text and "Ctrl + V" in text
+
+    # 2. High-relevance Malaysia guide (>=0.50 and within 0.35 of QA) is kept alongside QA; noisy (<0.50) dropped.
+    qa = hit(2, "qa", None, "病假证明", "问：病假证明\n答：在马来西亚看病要找当地注册医生开证明。")
+    qa.rerank = 0.97
+    good_guide = hit(3, "hub_guide", "https://www.monash.edu.my/health", "医疗证明",
+                     "医疗证明\n可使用 Monash Health Professional Report 表格。")
+    good_guide.rerank = 0.85
+    noisy_guide = hit(4, "hub_guide", "https://www.monash.edu.my/other", "其他说明",
+                      "其他说明\n校园咖啡厅周一至周五开放。")
+    noisy_guide.rerank = 0.35
+    text_g, why_g = ground("[1] 在马来西亚看病要找当地注册医生开证明\n[2] 可使用 Monash Health Professional Report 表格",
+                           [qa, good_guide])
+    assert why_g == "ok" and "Health Professional Report" in text_g
+    text_n, why_n = ground("[1] 在马来西亚看病要找当地注册医生开证明\n[2] 校园咖啡厅周一至周五开放", [qa, noisy_guide])
+    assert why_n == "ok cut 1" and "咖啡厅" not in text_n
+
+    # 3. In-budget sync retry recovers on the very first ask when WXBOT_RAG_SYNC_RETRY=1.
+    monkeypatch.setattr(config, "RAG_SYNC_RETRY", True)
+    fake = TwoReplies("[1] 签证可以在网上续签，记得早点办")
+    fake.reply = "[1] 在 EMGS 网站提交续签申请"
+
+    async def steps(b):
+        return await b.answer("学生签证怎么续签")
+    reply, route, detail = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "EMGS" in reply and "sync-retry after unsupported" in detail
+    assert len(fake.requests) == 2
+
+
+def test_default_synonyms_keep_campuses_apart():
+    from wxbot.retrieve import DEFAULT_SYNONYMS
+    words = {w.lower() for group in DEFAULT_SYNONYMS for w in group}
+    # Australia-only names must not become synonyms of general words (AGENTS.md: keep campuses separate).
+    assert not words & {"oshc", "coe", "esos", "centrelink", "hecs-help", "fee-help", "os-help"}

@@ -275,6 +275,7 @@ For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub f
 | `WXBOT_LLM_TIMEOUT` | `8` | seconds a question with no rule answer may wait for the model |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | how long an answer is reused for the same question |
 | `WXBOT_RAG_RETRY` | `1` | when none of the model's quotes could be sent, tell it why and ask once more in the background; a reply that passes the same checks is cached for the next person who asks |
+| `WXBOT_RAG_SYNC_RETRY` | `0` | `1`: when none of the quotes could be sent and at least `WXBOT_RAG_SYNC_RETRY_MIN_S` (1.5 s) of the reply budget is left, ask once more right away instead of only in the background |
 | `WXBOT_ADMIN_NLP` | `1` | admin-only natural-language command help and edit/delete parser (`0` disables the LLM fallback) |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | falls back to `WXBOT_LLM_*` | optional separate OpenAI-compatible model for the admin assistant only |
 | `WXBOT_TAVILY_KEY` | none | Tavily API key: turns on LLM query rewriting + official-site search (`WXBOT_TAVILY_DOMAINS`, default `monash.edu.my,monash.edu`) through the same verbatim quote check when local KB/RAG misses |

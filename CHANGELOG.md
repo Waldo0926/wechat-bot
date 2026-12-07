@@ -17,6 +17,20 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - Queue a late Official Account reply once per incoming message, including when timeout and completion race. /
   公众号每条消息的迟到回复只入队一次，同时处理超时和完成几乎同时发生的情况。
 
+### Changed / 改动
+- **Monash Hub guides are cut along their structure, a quote-less RAG reply can be asked again at once, and common
+  terms have English synonyms.** Guide chunks follow section headings, keep a short intro and its bullet list
+  together and repeat a table's header row when a table is split, so the quote checks no longer drop them as cut off.
+  With `WXBOT_RAG_SYNC_RETRY=1` (off by default) a reply whose quotes were all dropped is asked once more inside the
+  reply budget when at least `WXBOT_RAG_SYNC_RETRY_MIN_S` (1.5 s) is left. Retrieval now knows pairs such as 补考 /
+  supplementary, 休学 / intermission and 成绩单 / transcript, on top of the owner's own synonyms; Australia-only terms
+  such as OSHC are left out. Run `index --full` once after deploy so guides are cut the new way. /
+  **Monash Hub 指南按结构切块，没引用的 RAG 回复可以马上重问一次，常用词加了中英同义词。** 指南切块跟着小标题走，
+  引导句和下面的列表放在一起，表格拆开时每段都重复表头，摘句检查不会再当成截断的内容丢掉。设置
+  `WXBOT_RAG_SYNC_RETRY=1`（默认关）后，摘句全被丢掉的回复会在回复预算还剩至少 `WXBOT_RAG_SYNC_RETRY_MIN_S`（1.5 秒）
+  时马上再问一次。检索加了补考 / supplementary、休学 / intermission、成绩单 / transcript 这类中英对照，和作者自己设的
+  同义词一起用；OSHC 这种只属于澳洲的词不放进去。部署后跑一次 `index --full`，让指南按新方式重新切块
+
 ## 2026-12-07
 
 ### Added / 新增
