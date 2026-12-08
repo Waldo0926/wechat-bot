@@ -322,6 +322,58 @@ def test_the_same_question_again_comes_from_the_cache(kb, monkeypatch):
     assert second[0].split("📘")[0] == first[0].split("📘")[0] and second[2].endswith(" cached")
 
 
+def test_cached_quote_keeps_the_unit_source_when_the_code_is_only_in_passage_metadata(kb, monkeypatch):
+    source = hit(1, url="https://example.test/assessment-a", title="作业说明",
+                 text="课程代码为 FIT2004。项目有两份，需通过学校平台提交。")
+    unrelated = hit(2, url="https://example.test/FIT1008", title="作业说明",
+                    text="作业需要通过学校平台上传。")
+    question = "FIT2004 作业如何提交"
+    calls = []
+
+    async def chat(*args, **kwargs):
+        calls.append(True)
+        return llm.Reply("[1] 项目有两份，需通过学校平台提交。", 0, 0, 0)
+
+    async def ask(http, question):
+        return hub.HubAnswer("strong", "FIT2004｜6 学分", "handbook_overview")
+
+    monkeypatch.setattr(llm, "chat", chat)
+    monkeypatch.setattr(hub, "ask", ask)
+    monkeypatch.setattr(Retriever, "search", lambda *args: [source, unrelated])
+    # Simulate the previous release's table before starting the bot.
+    kb.db.execute("CREATE TABLE rag_cache (key TEXT PRIMARY KEY, answer TEXT, detail TEXT, created_at REAL)")
+    instance = Rag(kb, None, Retriever(kb, None), retry=False)
+    brain = Brain(kb, http=None, admins=set(), rag=instance)
+
+    async def check():
+        first = await brain.answer(question)
+        cached = await instance.answer(question, timeout=1)
+        second = await brain.answer(question)
+        return first, cached, second
+
+    first, cached, second = asyncio.run(check())
+    assert first[1] == second[1] == "rag"
+    assert cached.cited_hits == [source]
+    assert "FIT2004" not in first[0]
+    assert first[0] == second[0] and second[2].endswith(" cached")
+    assert len(calls) == 1
+
+
+def test_passage_search_failure_does_not_override_a_rule_answer(kb, monkeypatch):
+    def broken_search(*args):
+        raise RuntimeError("retriever unavailable")
+
+    async def ask(http, question):
+        return hub.HubAnswer("medium", "续签需要护照", "official_faq")
+
+    monkeypatch.setattr(Retriever, "search", broken_search)
+    monkeypatch.setattr(hub, "ask", ask)
+    instance = Rag(kb, None, Retriever(kb, None), retry=False)
+    brain = Brain(kb, http=None, admins=set(), rag=instance)
+    reply, route, detail = asyncio.run(brain.answer("签证续签需要哪些材料"))
+    assert route == "hub" and "续签需要护照" in reply and "search error" in detail
+
+
 def test_an_answer_cached_before_the_prompt_changed_is_not_reused(kb, monkeypatch):
     fake = FakeLLM()
 
