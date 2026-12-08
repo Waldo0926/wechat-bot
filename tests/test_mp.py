@@ -188,6 +188,37 @@ def test_a_late_answer_waits_in_the_outbox(env, monkeypatch):
     assert "Waldo 的回复" in later and "迟到的答案" in later and "小助手" not in later
 
 
+def test_late_retries_queue_the_same_answer_only_once(env):
+    kb, _, server, _ = env
+    user = "mp:u9"
+
+    async def go():
+        started, finish = asyncio.Event(), asyncio.Event()
+
+        async def reply():
+            started.set()
+            await finish.wait()
+            return "迟到的答案"
+
+        task = asyncio.create_task(server._once("77", reply))
+        await started.wait()
+        server._deliver_late("77", user)
+        server._deliver_late("77", user)
+        finish.set()
+        assert await task == ""
+        assert await server._once("77", reply) == ""
+        server._deliver_late("77", user)
+
+        assert await server._once("78", reply) == "迟到的答案"
+        server._deliver_late("78", user)  # the task finished before the timeout handler ran
+        server._deliver_late("78", user)
+        assert await server._once("78", reply) == ""
+
+    asyncio.run(go())
+    assert mp.take_queued(kb, user) == ["迟到的答案", "迟到的答案"]
+    assert mp.take_queued(kb, user) == []
+
+
 def brain_mod_out(to, text):
     from wxbot.brain import Out
     return Out(to, text)

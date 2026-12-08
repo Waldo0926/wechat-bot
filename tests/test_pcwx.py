@@ -139,6 +139,26 @@ def test_group_question_is_answered_with_an_at_and_misses_reach_the_owner(tmp_pa
     assert not kb.db.execute("SELECT 1 FROM log WHERE question LIKE '%闲聊%'").fetchone()
 
 
+def test_group_transcript_request_uses_the_official_application_route(pc):
+    pc.kb.add_qa("怎么申请毕业", "学校按月自动授予学位",
+                 "https://mp.weixin.qq.com/s/DXwDRcdt0dtNzjMVlY0sgQ")
+    pc.brain = Brain(pc.kb, http=None, admins=set())
+    delivered = []
+
+    async def route(outs):
+        delivered.extend(outs)
+
+    pc.route = route
+    asyncio.run(pc.process(group_msg("@马莫百科 申请成绩单")))
+    assert len(delivered) == 1
+    assert delivered[0].to == pcwx.user_id(ROOM, ASKER)
+    reply = delivered[0].text
+    assert "sors.monash.edu.my/sites/student-online-forms/course/academic-transcript" in reply
+    assert "mum.studentadmin@monash.edu" in reply
+    assert "WES" in reply
+    assert "DXwDR" not in reply
+
+
 OWNER, OTHER = "wxid_waldo", "wxid_student2"
 
 

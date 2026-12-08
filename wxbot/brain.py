@@ -208,6 +208,30 @@ def _card_level(question: str, card) -> str:
     return "check" if beyond_card(question, card) else "sure"
 
 
+# Short requests can share only "申请" with the taught graduation Q&A. Resolve
+# explicit transcript requests before fuzzy matching, even if the Hub is down.
+_TRANSCRIPT = r"(?:(?:正式|官方|非正式|电子|紙質|纸质)?(?:成绩单|學業成績單|成績單|学业成绩单)|(?:academic\s+)?transcripts?)"
+_TRANSCRIPT_ACTION = r"(?:申请|申請|办理|辦理|开具?|開具?|下载|下載|查看|查询|查詢|打印|列印|补办|補辦)"
+_TRANSCRIPT_HOW = r"(?:怎么|怎麼|如何|怎样|怎樣|在哪里|在哪裡|在哪|哪里|哪裡|到哪|去哪)"
+_TRANSCRIPT_REQUEST = re.compile(
+    rf"(?:请问[，,\s]*)?(?:(?:monash(?:\s+malaysia)?|马莫|马来西亚校区|毕业后|在读期间)\s*(?:的)?\s*)?"
+    rf"(?:(?:我?(?:想|要|想要|需要))?\s*{_TRANSCRIPT_HOW}?\s*{_TRANSCRIPT_ACTION}\s*{_TRANSCRIPT}"
+    rf"|{_TRANSCRIPT}\s*{_TRANSCRIPT_HOW}?\s*(?:{_TRANSCRIPT_ACTION}|办|辦|查|弄)"
+    rf"|(?:how\s+(?:(?:can|do)\s+i|to)\s+)?(?:order|get|download|request|apply\s+for)\s+"
+    rf"(?:(?:an?|my|the|official)\s+)*{_TRANSCRIPT})"
+    rf"(?:\s*(?:呢|呀|啊|吗|嗎))?",
+    re.IGNORECASE,
+)
+_TRANSCRIPT_REPLY = (
+    "Monash Malaysia 成绩单（Academic Transcript）\n"
+    "• 在读生申请正式成绩单：用 Monash 账号登录 SORS，进入 Course → Academic Transcript 提交申请。\n"
+    "https://sors.monash.edu.my/sites/student-online-forms/course/academic-transcript\n"
+    "• 校友或已退学的学生：发邮件到 mum.studentadmin@monash.edu 申请。\n"
+    "• 只想查看非正式成绩记录：登录 WES 查看 Unofficial Academic Record。\n"
+    "🔗 https://www.monash.edu.my/student-services/student-admin/document-identity/academic-record-transcript"
+)
+
+
 MP_BUDGET_S = 3.5
 
 
@@ -437,7 +461,7 @@ class Brain:
 
     async def answer(self, question: str, budget_s: float | None = None, *,
                      allow_auto: bool = True, context: str = "") -> tuple[str | None, str, str]:
-        """(reply or None, route, detail). route is qa | hub | article | mixed | rag | rag_rewrite | web_rag | ai_life | miss.
+        """(reply or None, route, detail). route is official | qa | hub | article | mixed | rag | rag_rewrite | web_rag | ai_life | miss.
 
         The rules go first. Only when they found nothing or only a weak match, and the question names no
         unit or degree (those are the Handbook's), the RAG mode is asked, if it is on. If local rules and
@@ -447,6 +471,9 @@ class Brain:
         context is what the same person sent in the last PENDING_QUIET_S seconds. Only Layer 3 reads it, so a
         question split over several messages is judged for risk as a whole.
         """
+        if _TRANSCRIPT_REQUEST.fullmatch(question.strip().rstrip("？?。！!").rstrip()):
+            return self._with_hub(_TRANSCRIPT_REPLY, question), "official", "academic_transcript"
+
         start = time.monotonic()
         codes = codes_in(question)
         # The passage search starts before the rules, so with a reranker on it runs while they wait for the Hub.

@@ -17,6 +17,8 @@ from pathlib import Path
 
 import jieba
 
+from . import config
+
 jieba.setLogLevel(60)
 
 SCHEMA = """
@@ -138,11 +140,16 @@ _PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))
 _FRAME_CHARS = set("最晚早时候久多长提前截止期限间日号几月年读开始结束有效一学期")
 _FRAME_WORDS = {"deadline", "due", "when", "start", "end"}
 _FRAME_YEAR = re.compile(r"20\d\d")
+_APPLICATION_FRAME = {"申请", "申請", "请申", "請申", "apply", "applying", "application", "applications", "request"}
 FRAME_ONLY = 0.5
 
 
 def _only_frame(common: set[str]) -> bool:
     return all(t in _FRAME_WORDS or set(t) <= _FRAME_CHARS or bool(_FRAME_YEAR.fullmatch(t)) for t in common)
+
+
+def _only_application_frame(tokens: set[str]) -> bool:
+    return _only_frame(tokens - _APPLICATION_FRAME)
 
 
 def _clash(q: set[str], toks: set[str]) -> bool:
@@ -381,6 +388,7 @@ class _Index:
         # Only when the question has a topic of its own: "什么时候要到" (马来西亚 taken out as a campus) has none,
         # so its frame words are all there is to match on.
         asks_about = not _only_frame(q)
+        has_application_topic = not _only_application_frame(q)
 
         def off_topic(common: set[str]) -> bool:
             return asks_about and _only_frame(common)
@@ -392,6 +400,9 @@ class _Index:
                 continue
             hit = sum(qw[t] for t in common)
             qc = hit / qsum
+            application_only = bool(common & _APPLICATION_FRAME) and has_application_topic and _only_application_frame(common)
+            if application_only and not symmetric:
+                continue
             if symmetric:
                 dsum = sum(self.idf(t) for t in toks)
                 dc = hit / dsum if dsum else 0.0
@@ -404,6 +415,9 @@ class _Index:
             else:
                 score = qc
             score *= weight
+            if application_only:
+                # Keep near misses visible to the owner's diagnostics, below either reply threshold.
+                score = min(score, 0.95 * min(config.QA_WEAK, config.QA_STRONG))
             if score > best.get(doc_id, (0.0, ""))[0]:
                 best[doc_id] = (score, phrase)
         ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:limit]
@@ -565,17 +579,24 @@ class KB:
             # score the same 1.0 (没有 is dropped), and the tie turned a sure answer into "你问的是不是…"
             # about the wrong one. Only when exactly one pair has the phrasing: taught twice is a real tie.
             # "马来西亚校区没有高考成绩可以申请吗" is still word for word "没有高考成绩可以申请吗".
-            asked = {squeeze(question)} | ({squeeze(without_context(question))} if asks else set())
+            original = squeeze(question)
+            asked = {original} | ({squeeze(without_context(question))} if asks else set())
             asked.discard("")
-            same = {doc_id for doc_id, phrase, _ in idx.docs if squeeze(phrase) in asked}
+            same, verbatim = set(), set()
+            for doc_id, phrase, _ in idx.docs:
+                normalised = squeeze(phrase)
+                if normalised in asked:
+                    same.add(doc_id)
+                    if normalised == original:
+                        verbatim.add(doc_id)
         out = [Match("qa", i, s, p) for i, s, p in hits]
-        if len(same) == 1:
+        if limit > 0 and len(same) == 1:
             (exact,) = same
             found = next((m for m in out if m.id == exact), None)
-            if found:
+            if found or exact in verbatim:
                 rest = [m for m in out if m.id != exact]
-                lead = max([found.score] + [m.score + EXACT_LEAD for m in rest])
-                out = [Match("qa", exact, lead, question)] + rest
+                lead = max([found.score if found else 1.0] + [m.score + EXACT_LEAD for m in rest])
+                out = [Match("qa", exact, lead, question)] + rest[:limit - 1]
         return out
 
     def match_articles(self, question: str, limit: int = 3) -> list[Match]:
@@ -588,10 +609,10 @@ class KB:
             q = {t for t in full.query(expand_for_articles(question)) if len(t) >= 2}
             head_scores = {i: s for i, s, _ in heads.search(q, symmetric=False, limit=len(heads.docs))}
             head_toks = {d: t for d, _, t in heads.docs}
+            full_toks = {d: t for d, _, t in full.docs}
             out = []
             for i, s, title in full.search(q, symmetric=False, limit=len(full.docs)):
-                toks = next(t for d, _, t in full.docs if d == i)
-                matched = {t for t in q & toks if len(t) >= 2}
+                matched = q & full_toks[i]
                 # At least two distinct matched terms, so one common word in a body can't pull in an article.
                 # One is enough when it is what this article's title or summary is about and few others
                 # share it: "怎么选课" is a fair question, while 指南 or monash is in every title.

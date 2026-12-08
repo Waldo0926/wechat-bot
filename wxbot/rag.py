@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS rag_cache (
     key TEXT PRIMARY KEY,
     answer TEXT,                   -- NULL: the model could not answer from the passages
     detail TEXT,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    cited_ids TEXT NOT NULL DEFAULT ''
 );
 """
 
@@ -627,11 +628,15 @@ def render(found: list[tuple[int, str]], hits: list[Hit]) -> str:
     """The quotes with their pages numbered 1, 2, ... in the order used and listed under them. Two chunks
     of one page are one source. Four long quotes with their links and Hub lines are more than one WeChat
     reply, which then cuts the last quote off in the middle; the last quotes are left out instead."""
+    return _render_cited(found, hits)[0]
+
+
+def _render_cited(found: list[tuple[int, str]], hits: list[Hit]) -> tuple[str, list[Hit]]:
     while True:
         text = _render(found, hits)
         size = len(text.encode()) + HUB_LINE_BYTES * text.count("\nhttp")
         if size <= config.REPLY_BYTES or len(found) == 1:
-            return text
+            return text, [hits[n - 1] for n in dict.fromkeys(n for n, _ in found)]
         found = found[:-1]
 
 
@@ -672,6 +677,9 @@ class Rag:
         # A retry only fills the cache, so without one there is nothing for it to do.
         self.retry = cache and (config.RAG_RETRY if retry is None else retry)
         kb.db.executescript(SCHEMA)
+        columns = {row["name"] for row in kb.db.execute("PRAGMA table_info(rag_cache)")}
+        if "cited_ids" not in columns:
+            kb.db.execute("ALTER TABLE rag_cache ADD COLUMN cited_ids TEXT NOT NULL DEFAULT ''")
 
     async def warm(self) -> None:
         """Read the index once at start-up, so the first question does not wait for it."""
@@ -680,18 +688,25 @@ class Rag:
     def _key(self, question: str, hits: list[Hit]) -> str:
         # The prompt is part of the key: an answer made before it changed is not reused.
         passages = "\0".join(f"{h.id}:{h.text}" for h in hits)
-        return hashlib.sha1(f"{self.model}\0{system()}\0{normalise(question)}\0{passages}".encode()).hexdigest()
+        return hashlib.sha1(f"cited-v1\0{self.model}\0{system()}\0{normalise(question)}\0{passages}".encode()).hexdigest()
 
-    def _cached(self, key: str) -> tuple[bool, str | None, str]:
-        row = self.kb.db.execute("SELECT answer, detail FROM rag_cache WHERE key=? AND created_at>?",
+    def _cached(self, key: str, hits: list[Hit]) -> Result | None:
+        row = self.kb.db.execute("SELECT answer, detail, cited_ids FROM rag_cache WHERE key=? AND created_at>?",
                                  (key, time.time() - config.RAG_CACHE_DAYS * 86400)).fetchone()
-        return (True, row["answer"], row["detail"]) if row else (False, None, "")
+        if row is None:
+            return None
+        ids = set(row["cited_ids"].split(","))
+        cited = [h for h in hits if str(h.id) in ids]
+        detail = row["detail"]
+        return Result(row["answer"], f"{detail} cached", hits, cited,
+                      unsure=row["answer"] is None and any(
+                          f" {w} " in detail for w in ("unsure", "unsupported", "fragment")))
 
-    def _store(self, key: str, answer: str | None, detail: str) -> None:
+    def _store(self, key: str, answer: str | None, detail: str, cited: list[Hit]) -> None:
         now = time.time()
         self.kb.db.execute("DELETE FROM rag_cache WHERE created_at<?", (now - config.RAG_CACHE_DAYS * 86400,))
-        self.kb.db.execute("INSERT OR REPLACE INTO rag_cache(key, answer, detail, created_at) VALUES (?,?,?,?)",
-                           (key, answer, detail, now))
+        self.kb.db.execute("INSERT OR REPLACE INTO rag_cache(key, answer, detail, created_at, cited_ids)"
+                           " VALUES (?,?,?,?,?)", (key, answer, detail, now, ",".join(str(h.id) for h in cited)))
 
     async def _generate(self, key: str, question: str, hits: list[Hit]) -> Result:
         ids = ",".join(str(h.id) for h in hits)
@@ -702,14 +717,13 @@ class Rag:
             log.warning("rag: %s failed: %s", self.model, str(exc) or type(exc).__name__)
             return Result(None, f"chunks {ids} error", hits)
         found, why = quotes(reply.text, hits, question)
-        text = render(found, hits) if found else None
-        cited = [hits[n - 1] for n in dict.fromkeys(n for n, _ in found)] if found else []
+        text, cited = _render_cited(found, hits) if found else (None, [])
         tokens = reply.prompt_tokens + reply.completion_tokens
         detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
         if why == "uncited":
             log.info("rag: %s quoted nothing: %r", self.model, reply.text[:160])
         if self.cache:
-            self._store(key, text, detail)
+            self._store(key, text, detail, cited)
         if text is None and self.retry and why in ("uncited", "unsupported", "fragment"):
             spawn(self._retry(key, question, hits, reply.text, why))
         # Both mean the passages do not back an answer: the question goes to the owner (Brain.answer).
@@ -726,12 +740,13 @@ class Rag:
         except (llm.LLMError, TimeoutError) as exc:
             log.info("rag: retry for %s failed: %s", ids, str(exc) or type(exc).__name__)
             return None
-        text, why2 = ground(reply.text, hits, question)
-        if text is None:
+        found, why2 = quotes(reply.text, hits, question)
+        if not found:
             log.info("rag: retry for %s still has nothing to send (%s, first %s)", ids, why2, why)
             return None
         tokens = reply.prompt_tokens + reply.completion_tokens
-        self._store(key, text, f"chunks {ids} {why2} {tokens}t {reply.seconds:.1f}s retry after {why}")
+        text, cited = _render_cited(found, hits)
+        self._store(key, text, f"chunks {ids} {why2} {tokens}t {reply.seconds:.1f}s retry after {why}", cited)
         log.info("rag: retry for %s found quotes after %s", ids, why)
         return text
 
@@ -752,13 +767,16 @@ class Rag:
             hits = await asyncio.wait_for(asyncio.shield(pending), max(timeout, 0.05))
         except TimeoutError:
             return Result(None, f"search timeout {timeout:.1f}s", timed_out=True, seconds=time.monotonic() - start)
+        except Exception:
+            log.exception("rag: passage search failed")
+            return Result(None, "search error", seconds=time.monotonic() - start)
         if not hits:
             return Result(None, "no chunks")
         key = self._key(question, hits)
-        found, text, detail = self._cached(key) if self.cache else (False, None, "")
-        if found:
-            return Result(text, f"{detail} cached", hits, seconds=time.monotonic() - start,
-                          unsure=text is None and any(f" {w} " in detail for w in ("unsure", "unsupported", "fragment")))
+        cached = self._cached(key, hits) if self.cache else None
+        if cached is not None:
+            cached.seconds = time.monotonic() - start
+            return cached
         task = spawn(self._generate(key, question, hits))
         left = timeout - (time.monotonic() - start)
         try:

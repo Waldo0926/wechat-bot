@@ -131,6 +131,39 @@ def test_command_without_space_before_id(b):
     assert any(o.to == USER and "周边商场" in o.text for o in out)
 
 
+@pytest.mark.parametrize("question", [
+    "申请成绩单", "怎么申请正式成绩单？", "成绩单在哪里下载", "毕业后怎么申请成绩单",
+    "申請成績單", "How do I order an official academic transcript?", "我要申请成绩单",
+    "请问，怎么申请官方成绩单？", "成绩单申请", "成绩单去哪开",
+])
+def test_transcript_requests_use_official_source(b, question):
+    reply, route, detail = asyncio.run(b.answer(question))
+    assert (route, detail) == ("official", "academic_transcript")
+    assert "Academic Transcript" in reply and "monash.edu.my" in reply
+    assert config.HUB_SITE in reply
+
+
+@pytest.mark.parametrize("question", [
+    "怎么申请毕业", "申请入学要提交成绩单吗", "成绩单上会显示退课吗", "FIT2004怎么申请成绩单复核",
+])
+def test_other_transcript_and_graduation_questions_keep_normal_routing(b, question):
+    say(b, ADMIN, f"教 {question} | 专题答复")
+    reply, route, _ = asyncio.run(b.answer(question))
+    assert route == "qa"
+    assert "专题答复" in reply
+
+
+@pytest.mark.parametrize("question", [
+    "成绩证明申请", "申请医保", "我怎么申请课程豁免", "how do I apply for a transcript",
+])
+def test_application_word_alone_does_not_match_an_unrelated_qa_or_article(b, question):
+    b.kb.add_qa("怎么申请毕业", "毕业流程")
+    b.kb.add_qa("apply for a graduation ceremony", "Graduation procedure")
+    b.kb.upsert_article("https://example.test/graduation", "申请毕业的方式", "", "毕业安排", None)
+    assert all(match.score < min(config.QA_WEAK, config.QA_STRONG) for match in b.kb.match_qa(question))
+    assert b.kb.match_articles(question) == []
+
+
 def test_unit_question_is_not_taken_by_an_unrelated_qa(b, monkeypatch):
     async def hub_answer(http, q, timeout=3.0):
         return hub.HubAnswer("strong", "FIT2004 开课安排", "handbook_offering")
@@ -386,6 +419,15 @@ def test_a_question_taught_word_for_word_is_answered_surely_despite_a_tie(b):
     reply = say(b, USER, "没有高考成绩可以申请吗")[0].text
     assert "可以读预科" in reply and "你问的是不是" not in reply
     assert "按总分的百分比算" in say(b, USER, "高考成绩可以申请吗")[0].text
+
+
+def test_verbatim_answer_wins_even_beyond_the_fuzzy_candidate_limit(b):
+    for question in ("怎么打印", "在哪里打印", "请问怎么打印", "能打印吗", "可以打印吗"):
+        b.kb.add_qa(question, "其他打印问答")
+    expected = b.kb.add_qa("我想打印", "对应这条原句的答复")
+    matches = b.kb.match_qa("我想打印", limit=3)
+    assert len(matches) == 3 and matches[0].id == expected
+    assert "对应这条原句的答复" in say(b, USER, "我想打印")[0].text
 
 
 def test_a_denial_is_not_answered_with_the_pair_for_the_opposite_case(b):
