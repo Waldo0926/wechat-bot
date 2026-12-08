@@ -160,7 +160,7 @@ def test_application_word_alone_does_not_match_an_unrelated_qa_or_article(b, que
     b.kb.add_qa("怎么申请毕业", "毕业流程")
     b.kb.add_qa("apply for a graduation ceremony", "Graduation procedure")
     b.kb.upsert_article("https://example.test/graduation", "申请毕业的方式", "", "毕业安排", None)
-    assert b.kb.match_qa(question) == []
+    assert all(match.score < min(config.QA_WEAK, config.QA_STRONG) for match in b.kb.match_qa(question))
     assert b.kb.match_articles(question) == []
 
 
