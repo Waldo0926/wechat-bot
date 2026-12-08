@@ -3,6 +3,20 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-08
+
+### Fixed / 修复
+- Direct requests to order or download an academic transcript now use Monash Malaysia's transcript instructions
+  before fuzzy Q&A matching can select the graduation guide. /
+  申请或下载成绩单的明确问法优先使用马来西亚校区的官方办理指引，避免误命中毕业问答。
+- Require topic overlap for application questions in Q&A and article matching, and promote a unique verbatim
+  taught phrasing even when it falls outside the fuzzy shortlist. /
+  申请类问答与文章匹配要求有主题重合。唯一的已教原句即使掉出模糊候选，也会优先使用。
+- Retain cited passages for cached retrieval answers and use rule-based replies when passage search fails. /
+  缓存摘录答案时保留实际引用片段，检索故障时回退到规则答案。
+- Queue a late Official Account reply once per incoming message, including when timeout and completion race. /
+  公众号每条消息的迟到回复只入队一次，同时处理超时和完成几乎同时发生的情况。
+
 ## 2026-12-07
 
 ### Added / 新增

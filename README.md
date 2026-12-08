@@ -35,7 +35,8 @@ Guide for students: [docs.secureview.tech/wechat-bot](https://docs.secureview.te
 
 ## How it answers
 
-For each message the bot tries, in order:
+Direct requests for an academic transcript return Monash Malaysia's application instructions. For other
+questions the bot tries, in order:
 
 1. **Answers the owner taught it** (`教 问题 | 答案`): fuzzy-matched, with extra phrasings (`也问`).
 2. **[Monash Hub](https://monashhub.secureview.tech)** (the sister project, `POST /api/v1/ask?locale=zh`):
