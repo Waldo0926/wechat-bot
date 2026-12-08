@@ -33,7 +33,9 @@
 
 1. **Admin & privacy commands**: owner commands / natural-language Q&A intake (`teach.py`, `admin_nlp.py`) and user self-service data deletion (`删除我的数据`).
 2. **Early screening (`triage.screen_early`)**: filters spam, small talk, adverts, and graded-work requests before lookup.
-3. **Curated knowledge base (`kb.py`)**: deterministic match against verified Q&A entries and aliases in `kb.sqlite`.
+3. **Official transcript instructions and curated knowledge base (`brain.py`, `kb.py`)**. Direct transcript requests
+   use Monash Malaysia's official guide. Other queries proceed through taught Q&A and aliases, with application
+   matches requiring a shared topic.
 4. **Live Monash Hub (`hub.py`)**: unit codes/names, year-specific Handbook rules, degrees, curated FAQs, guides, and relevant community posts.
 5. **Optional retrieval & quote-only fallback (`rag.py`, `websearch.py`, `llm.py`)**: only grounded official snippets (filtering non-Malaysia noise when answering Malaysia questions) within the reply latency budget.
 6. **Miss screening & human escalation (`triage.screen_miss`, `alerts.py`)**: vague remarks are held quietly; genuine unanswered questions are queued for owner review (suppressed during transient Monash Hub outages).
