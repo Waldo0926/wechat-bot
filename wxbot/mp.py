@@ -121,6 +121,7 @@ class MPServer:
         self.forward = forward        # delivers messages meant for someone other than the sender
         self.inflight: dict[str, asyncio.Task[str]] = {}
         self.done: dict[str, tuple[float, str]] = {}
+        self.late: dict[str, str] = {}
 
     # WeChat retries the same message up to 3 times; all attempts must get one answer.
     async def _once(self, key: str, make: Callable[[], Awaitable[str]]) -> str:
@@ -134,27 +135,30 @@ class MPServer:
             task = asyncio.ensure_future(make())
             self.inflight[key] = task
             task.add_done_callback(lambda t: self._finish(key, t))
-        return await asyncio.shield(task)
+        await asyncio.shield(task)
+        return self.done.get(key, (now, ""))[1]
 
     def _finish(self, key: str, task: asyncio.Task[str]) -> None:
         self.inflight.pop(key, None)
+        user = self.late.pop(key, None)
         if not task.cancelled() and task.exception() is None:
             self.done[key] = (time.time(), task.result())
+            if user is not None:
+                self._deliver_late(key, user)
 
     def _deliver_late(self, key: str, user: str) -> None:
         """The answer missed WeChat's window but is still being worked out. It may already hold
         outbox messages (marked delivered when it took them), so the whole of it goes back into the
         outbox for the user's next message instead of being dropped."""
-        task = self.inflight.get(key)
-        if task is None:
+        if key in self.inflight:
+            self.late[key] = user
             return
-
-        def done(t: asyncio.Task[str]) -> None:
-            if t.cancelled() or t.exception() is not None or not t.result():
-                return
-            self.kb.queue_outbox(user, t.result())
-            self.done[key] = (time.time(), "")     # a WeChat retry must not deliver it a second time
-        task.add_done_callback(done)
+        # Completion can race with the caller's timeout. Move an already-completed
+        # reply too, and consume it so later retries cannot enqueue it again.
+        reply = self.done.get(key, (0, ""))[1]
+        if reply:
+            self.kb.queue_outbox(user, reply)
+            self.done[key] = (time.time(), "")
 
     def welcome(self, allow_forward: bool = True) -> str:
         custom = self.kb.kv_get("mp_welcome")
