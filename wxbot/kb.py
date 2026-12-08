@@ -17,6 +17,8 @@ from pathlib import Path
 
 import jieba
 
+from . import config
+
 jieba.setLogLevel(60)
 
 SCHEMA = """
@@ -398,8 +400,8 @@ class _Index:
                 continue
             hit = sum(qw[t] for t in common)
             qc = hit / qsum
-            if common & _APPLICATION_FRAME and has_application_topic and _only_application_frame(common):
-                # The operation alone cannot tell which form or service someone is asking about.
+            application_only = bool(common & _APPLICATION_FRAME) and has_application_topic and _only_application_frame(common)
+            if application_only and not symmetric:
                 continue
             if symmetric:
                 dsum = sum(self.idf(t) for t in toks)
@@ -413,6 +415,9 @@ class _Index:
             else:
                 score = qc
             score *= weight
+            if application_only:
+                # Keep near misses visible to the owner's diagnostics, below either reply threshold.
+                score = min(score, 0.95 * min(config.QA_WEAK, config.QA_STRONG))
             if score > best.get(doc_id, (0.0, ""))[0]:
                 best[doc_id] = (score, phrase)
         ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:limit]
