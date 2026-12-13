@@ -6,6 +6,9 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-13
 
 ### Added / 新增
+- **Pre-write Q&A conflict guard and `crosscheck` update proposals.** `KB.check_qa_conflict()` detects exact normalized answer duplicates (blocking accidental duplicate `教` entries with an `也问` hint) and high-overlap near duplicates (warning to use `改` / `删` instead of leaving contradictory pairs). Nightly `crosscheck` findings with single-sentence mismatches also queue owner-reviewable `update_qa` proposals (`crosscheck.queue_proposals()`) surfaced once in the 22:00 digest so accepting via `采纳 P编号` updates the answer with `qa_revision` history and `撤销` / `回滚` protection. /
+  **新增写前问答冲突守卫与官网核对更新提案。** 新增 `KB.check_qa_conflict()`，在 `教` 新增前拦截答案完全一致的重复条目并提示改用 `也问`，对高度相似问法/答案给出防覆盖提醒；夜间 `crosscheck` 检出单句数值与官网不一致时会自动生成待确认的 `update_qa` 优化建议并在 22:00 汇总里提醒一次，确认 `采纳 P编号` 即可带 `qa_revision` 历史留存地更新并支持 `撤销` 与 `回滚`
+
 - **Optional RAG prompt character budget with 10% safety margin (`WXBOT_RAG_PROMPT_BUDGET`).** Deduplicates identical retrieved passages before calling the model, reserves a 10% safety margin when a character budget is configured (`0` = off by default), omits trailing passages atomically without cutting mid-sentence, keeps the top passage, and records omitted chunk ids/reasons on `rag.Result` and in `detail` (for issue #114). /
   **可选 RAG 提示词字符预算与 10% 安全余量（`WXBOT_RAG_PROMPT_BUDGET`）。** 调用模型前先去除完全重复的检索片段；开启字符预算（默认 `0` 关闭）时预留 10% 安全余量并整段剔除超出预算的尾部片段，至少保留首条片段，同时把跳过片段的编号与原因记入 `rag.Result` 和日志 `detail`（服务 #114 本地模型延迟调优）
 - **Old versions of every Q&A pair, and 撤销 that survives a deploy.** Before an answer, a phrasing or a link changes,

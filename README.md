@@ -186,7 +186,7 @@ gets about 80 questions a day, so use `--sample N`; eval keeps part of the live 
 
 | Command | Meaning |
 |---|---|
-| `教 问题 \| 答案 [\| 链接]` | add a Q&A |
+| `教 问题 \| 答案 [\| 链接]` | add a Q&A (blocks exact duplicate answers, warns on near duplicates) |
 | `也问 编号 另一种问法` | add a phrasing to a Q&A |
 | `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
