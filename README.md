@@ -191,6 +191,7 @@ gets about 80 questions a day, so use `--sample N`; eval keeps part of the live 
 | `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
 | `历史 编号` · `回滚 编号 [序号]` | old versions of a pair (the newest 20) / put one back, a deleted pair too |
+| `复查 编号 日期或多久` · `复查` | remind me in the 22:00 digest from that day (`2027-02-01`, `3个月`, `不用` to drop) / list reminders |
 | `删数据 编号` | delete everything stored about the person who asked 待答 #编号 (when they ask for it) |
 | `不转 编号` · `拉黑 编号` · `黑名单` · `解除 序号` | stop forwarding a user to the owner (bot still answers what it knows, without mentioning human handoff) / mute a user completely (bot stays silent) / list or lift restrictions (MonashGuide `wxid` applies across private chats and all groups) |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |

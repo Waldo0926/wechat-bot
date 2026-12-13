@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS qa (
     updated_at REAL NOT NULL,
     hits INTEGER NOT NULL DEFAULT 0,
     source TEXT NOT NULL DEFAULT 'owner', -- owner | auto_web | auto_ai
-    synced_at REAL                        -- updated_at when import-qa last found it the same as a file
+    synced_at REAL,                       -- updated_at when import-qa last found it the same as a file
+    review_after REAL                     -- 复查: remind the owner in the 22:00 digest from this time on
 );
 -- Every way of asking a qa row. The first one added is the "main" question.
 CREATE TABLE IF NOT EXISTS qa_phrase (
@@ -475,6 +476,8 @@ class KB:
             self.db.execute("ALTER TABLE qa ADD COLUMN source TEXT NOT NULL DEFAULT 'owner'")
         if "synced_at" not in qa_cols:
             self.db.execute("ALTER TABLE qa ADD COLUMN synced_at REAL")
+        if "review_after" not in qa_cols:
+            self.db.execute("ALTER TABLE qa ADD COLUMN review_after REAL")
 
     # -- indexes ---------------------------------------------------------------------------
     def _current_data_version(self) -> int:
@@ -784,9 +787,33 @@ class KB:
                 return False
             if row["answer"] != answer or (url is not None and url != row["url"]):
                 self._keep_version(qa_id, action)
-            cur = self.db.execute("UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=? WHERE id=?",
-                                  (answer, url, time.time(), qa_id))
+            now = time.time()
+            # A new answer after the 复查 date came is the check itself; a date still ahead stays.
+            due = row["review_after"] is not None and row["review_after"] <= now
+            cur = self.db.execute(
+                "UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=?, "
+                "review_after=CASE WHEN ? THEN NULL ELSE review_after END WHERE id=?",
+                (answer, url, now, due, qa_id))
         return cur.rowcount > 0
+
+    # -- 复查: answers that go stale on a date (the group filling up, this year's deadlines) ---------------
+    def set_review(self, qa_id: int, at: float | None) -> bool:
+        cur = self.db.execute("UPDATE qa SET review_after=? WHERE id=?", (at, qa_id))
+        return cur.rowcount > 0
+
+    def due_reviews(self, now: float | None = None) -> list[sqlite3.Row]:
+        """Pairs whose 复查 date has come, with their first phrasing as question."""
+        return self.db.execute(
+            "SELECT qa.id, qa.answer, qa.review_after, "
+            "(SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa WHERE review_after IS NOT NULL AND review_after<=? ORDER BY review_after",
+            (now if now is not None else time.time(),)).fetchall()
+
+    def upcoming_reviews(self, limit: int = 20) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT qa.id, qa.review_after, "
+            "(SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa WHERE review_after IS NOT NULL ORDER BY review_after LIMIT ?", (limit,)).fetchall()
 
     def delete_qa(self, qa_id: int) -> bool:
         with self._lock:
@@ -947,6 +974,20 @@ class KB:
 
     def get_pending(self, pid: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM pending WHERE id=?", (pid,)).fetchone()
+
+    def forward_stats(self, days: float) -> dict[str, int]:
+        """Questions sent to the owner in the last `days`, by what became of them: open, answered, ignored.
+        What he ignores is mostly what should not have reached him (owner, 2026-11-16)."""
+        rows = self.db.execute("SELECT status, COUNT(*) FROM pending WHERE created_at>? GROUP BY status",
+                               (time.time() - days * 86400,)).fetchall()
+        out = {"open": 0, "answered": 0, "ignored": 0}
+        out.update({status: n for status, n in rows})
+        return out
+
+    def ignored_questions(self, days: float, limit: int = 5) -> list[str]:
+        rows = self.db.execute("SELECT question FROM pending WHERE status='ignored' AND created_at>? "
+                               "ORDER BY id DESC LIMIT ?", (time.time() - days * 86400, limit)).fetchall()
+        return [r["question"].replace("\n", " / ") for r in rows]
 
     def close_pending(self, pid: int, status: str, qa_id: int | None = None) -> None:
         self.db.execute("UPDATE pending SET status=?, qa_id=? WHERE id=?", (status, qa_id, pid))

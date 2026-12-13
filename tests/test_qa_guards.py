@@ -3,11 +3,12 @@ answers changed on the bot."""
 import asyncio
 import json
 import sys
+import time
 
 import pytest
 
 from wxbot import __main__ as cli, brain as brain_mod, config, evaluate, hub
-from wxbot.brain import Brain, forward_topic
+from wxbot.brain import REVIEW_AGAIN_S, Brain, forward_topic, review_time
 from wxbot.kb import KB, REVISIONS_KEPT
 
 ADMIN, USER = "admin@im.wechat", "mp:student_1"
@@ -236,4 +237,62 @@ def test_import_and_diff_commands(tmp_path, monkeypatch, capsys):
 
 
 def test_help_lists_the_new_commands():
-    assert "历史 编号" in brain_mod.ADMIN_HELP and "回滚 编号" in brain_mod.ADMIN_HELP
+    assert all(c in brain_mod.ADMIN_HELP for c in ("历史 编号", "回滚 编号", "复查 编号"))
+
+
+# -- 复查 -------------------------------------------------------------------------------------------------
+def _local(y, m, d):
+    return time.mktime((y, m, d, 9, 0, 0, 0, 0, -1))
+
+
+def test_review_time_reads_dates_and_spans():
+    now = _local(2026, 12, 13)
+    assert review_time("2027-02-01", now) == _local(2027, 2, 1)
+    assert review_time("2027年2月1日", now) == _local(2027, 2, 1)
+    assert review_time("3-1", now) == _local(2027, 3, 1)            # no year and already past: next year
+    assert review_time("12-20", now) == _local(2026, 12, 20)
+    assert review_time("3个月", now) == now + 90 * 86400
+    assert review_time("2周", now) == now + 14 * 86400
+    assert review_time("不用", now) == 0
+    assert review_time("2-30", now) is None and review_time("明年", now) is None
+
+
+def test_review_reminder_shows_once_a_week_until_handled(b):
+    qa_id = b.kb.add_qa("怎么进群", "群满 200 人了，加 MonashGuide 邀请")
+    assert "会在" in say(b, ADMIN, f"复查 {qa_id} 3天")[0].text
+    assert "提醒复查" in say(b, ADMIN, f"看 {qa_id}")[0].text
+    assert f"#{qa_id}" in say(b, ADMIN, "复查")[0].text
+    assert b.auto_digest(time.time()) is None                       # not due yet
+
+    b.kb.set_review(qa_id, time.time() - 60)
+    digest = b.auto_digest(time.time())
+    assert "到了复查时间" in digest and "怎么进群" in digest
+    assert b.auto_digest(time.time()) is None                       # not again tomorrow
+    b.kb.kv_set(f"review_shown.{qa_id}", str(int(time.time() - REVIEW_AGAIN_S)))
+    assert "到了复查时间" in b.auto_digest(time.time())              # back a week later
+
+    say(b, ADMIN, f"改 {qa_id} 群还没满，扫码进群")                   # a new answer is the check
+    assert b.kb.get_qa(qa_id)["review_after"] is None
+
+
+def test_review_can_be_switched_off_and_needs_a_real_pair(b):
+    qa_id = b.kb.add_qa("怎么进群", "加 MonashGuide")
+    say(b, ADMIN, f"复查 {qa_id} 2027-02-01")
+    assert "不再提醒" in say(b, ADMIN, f"复查 {qa_id} 不用")[0].text
+    assert b.kb.get_qa(qa_id)["review_after"] is None
+    assert "没有 #99" in say(b, ADMIN, "复查 99 3天")[0].text
+    assert "格式" in say(b, ADMIN, f"复查 {qa_id} 下学期")[0].text
+
+
+# -- how much of what reaches the owner he skips ------------------------------------------------------------
+def test_weekly_summary_counts_what_he_ignored(b):
+    for q in ("食堂哪家好吃", "图书馆的打印机坏了吗", "宿舍可以养猫吗"):
+        say(b, USER + q, q)
+    ids = [p["id"] for p in b.kb.open_pending()]
+    assert len(ids) == 3
+    say(b, ADMIN, f"忽略 {ids[2]}")
+    say(b, ADMIN, f"答 {ids[0]} 三号楼那家")
+    text = b.forward_summary(7)
+    assert "转给你 3 条：回答 1，忽略 1，还没处理 1，忽略的占处理过的 50%" in text
+    assert "宿舍可以养猫吗" in text.split("你忽略的")[1]
+    assert "近 30 天转给你 3 条" in say(b, ADMIN, "统计")[0].text

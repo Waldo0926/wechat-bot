@@ -306,6 +306,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 删 编号 / 看 编号        —— 删除 / 查看问答
 历史 编号              —— 这组问答改过、删过的旧版本（最多留 20 个）
 回滚 编号 [序号]         —— 换回「历史」里的某个旧版本，删掉的问答也能这样恢复
+复查 编号 日期或多久     —— 到时候在 22:00 汇总里提醒你复查（复查 12 2027-02-01、复查 12 3个月、复查 12 不用）；只发「复查」看列表
 删数据 编号            —— 删掉待答 #编号 那位提问人留下的所有记录（对方要求时用）
 不转 编号              —— 不再把待答 #编号 这位用户转给你（机器人能答的照常答，不再提人工）
 拉黑 编号              —— 彻底忽略待答 #编号 这位用户的所有消息，机器人完全不回复
@@ -330,7 +331,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
 _CMD = re.compile(
-    r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|历史|回滚|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
+    r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|历史|回滚|复查|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
     r"不转此人|不转发|不转|拉黑|屏蔽列表|屏蔽|不理|黑名单|取消拉黑|解除|解封|优化建议|建议|采纳|驳回)"
     r"(?:\s+|$|(?=[#Pp]?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
@@ -441,6 +442,44 @@ class _UndoLog:
             return json.loads(raw)
         except ValueError:
             return default
+
+
+# 「复查 12 2027-02-01」「复查 12 3个月」「复查 12 不用」
+_REVIEW_DATE = re.compile(r"^(?:(\d{4})[-./年])?(\d{1,2})[-./月](\d{1,2})日?$")
+_REVIEW_SPAN = re.compile(r"^(\d+)\s*(天|日|周|星期|个月|月|年)(?:后)?$")
+_REVIEW_OFF = {"不用", "取消", "不复查", "关", "off"}
+_SPAN_DAYS = {"天": 1, "日": 1, "周": 7, "星期": 7, "个月": 30, "月": 30, "年": 365}
+# A due pair shown in the 22:00 digest but not handled comes back a week later, not every night.
+REVIEW_AGAIN_S = 7 * 86400
+
+
+def review_time(text: str, now: float | None = None) -> float | None:
+    """When 「复查 编号 …」 asks to be reminded: a date (this year's date if no year, next year's once it has
+    passed) or a span from now. 0 means switch it off; None means it could not be read."""
+    text = text.strip().replace(" ", "")
+    now = time.time() if now is None else now
+    if text.lower() in _REVIEW_OFF:
+        return 0
+    m = _REVIEW_SPAN.match(text)
+    if m:
+        return now + int(m.group(1)) * _SPAN_DAYS[m.group(2)] * 86400
+    m = _REVIEW_DATE.match(text)
+    if not m:
+        return None
+    year = int(m.group(1)) if m.group(1) else time.localtime(now).tm_year
+    try:
+        at = time.mktime((year, int(m.group(2)), int(m.group(3)), 9, 0, 0, 0, 0, -1))
+    except (OverflowError, ValueError):
+        return None
+    if not m.group(1) and at < now:
+        at = time.mktime((year + 1, int(m.group(2)), int(m.group(3)), 9, 0, 0, 0, 0, -1))
+    if time.localtime(at)[1:3] != (int(m.group(2)), int(m.group(3))):
+        return None                              # 2-30 and the like
+    return at
+
+
+def _day(at: float) -> str:
+    return time.strftime("%Y-%m-%d", time.localtime(at))
 
 
 _ACTION_WORDS = {"update": "改答案前", "phrases": "改问法前", "delete": "删除前", "import": "导入覆盖前",
@@ -1023,6 +1062,23 @@ class Brain:
         lines.append("答得不对的，用「教」或「也问」补上；换个词就答不上的，用「同义词 词=词」。")
         return "\n".join(lines)
 
+    def forward_summary(self, days: int = 7) -> str | None:
+        """For the weekly digest: how many questions reached the owner and how many he skipped. What he
+        skips is mostly what should not have reached him, so those are the cases to add to triage."""
+        sent = self.kb.forward_stats(days)
+        total = sum(sent.values())
+        if not total:
+            return None
+        done = sent["answered"] + sent["ignored"]
+        share = f"，忽略的占处理过的 {sent['ignored'] * 100 // done}%" if done else ""
+        lines = [f"近 {days} 天转给你 {total} 条：回答 {sent['answered']}，忽略 {sent['ignored']}，"
+                 f"还没处理 {sent['open']}{share}"]
+        ignored = self.kb.ignored_questions(days)
+        if ignored:
+            lines.append("你忽略的（像这样的可以告诉我以后别转）：")
+            lines.extend(f"· {q[:40]}" for q in ignored)
+        return "\n".join(lines)
+
     def learn(self, asker: str, answer: str) -> int | None:
         """The owner answered an asker himself (in the group): close their latest open question and
         remember the pair. Returns the new Q&A id, or None when the asker had nothing open."""
@@ -1308,6 +1364,25 @@ class Brain:
             return self._remember(user_id, note)
         return "好，没有改动" if n == 0 else f"没有待答 #{n}，这句先不处理"
 
+    def _review(self, rest: str) -> str:
+        """「复查」 lists the reminders; 「复查 12 2027-02-01」 sets one, 「复查 12 不用」 drops it."""
+        kb = self.kb
+        if not rest.strip():
+            rows = kb.upcoming_reviews()
+            if not rows:
+                return "还没有设复查提醒。答案会过期的（比如人数、今年的日期），发「复查 编号 日期」，到时候 22:00 汇总里会提醒你"
+            return "复查提醒（按时间）：\n" + "\n".join(
+                f"· {_day(r['review_after'])} #{r['id']} {r['question'][:30]}" for r in rows)
+        m = _ID.match(rest)
+        when = review_time(m.group(2)) if m and m.group(2).strip() else None
+        if not m or when is None:
+            return "格式：复查 编号 日期或多久，比如「复查 12 2027-02-01」「复查 12 3个月」，取消就「复查 12 不用」"
+        n = int(m.group(1))
+        if not kb.set_review(n, when or None):
+            return f"没有 #{n} 这组问答"
+        kb.kv_set(f"review_shown.{n}", "")              # a new date is reminded on that date, not a week later
+        return f"好，#{n} 不再提醒复查" if not when else f"⏰ #{n} 会在 {_day(when)} 的 22:00 汇总里提醒你复查"
+
     def _undo_last(self, user_id: str) -> str:
         last = self._undo.pop(user_id, None)
         if not last:
@@ -1453,7 +1528,14 @@ class Brain:
         dropped = self._drop_conflicting_phrases()
         stale = self._stale_answers()
         props = self.kb.open_proposals(20)
-        if not added and not props and not dropped and not stale:
+        now = time.time()
+        # Shown once; if nothing is done about it, it comes back in a week, not every night. The date itself
+        # stays, so a new answer (update_qa) still counts as the check.
+        due = [r for r in self.kb.due_reviews(now)
+               if now - float(self.kb.kv_get(f"review_shown.{r['id']}") or 0) >= REVIEW_AGAIN_S]
+        for r in due:
+            self.kb.kv_set(f"review_shown.{r['id']}", str(int(now)))
+        if not added and not props and not dropped and not stale and not due:
             return None
         lines = ["🌙 今日知识库动态（22:00 汇总）"]
         if added:
@@ -1476,6 +1558,10 @@ class Brain:
             for f in stale:
                 link = f"\n  🔗 {f.url}" if f.url else ""
                 lines.append(f"· #{f.qa_id}「{f.ours[:50]}」\n  官网：「{f.theirs[:60]}」{link}")
+        if due:
+            lines.append(f"\n【到了复查时间的问答（{len(due)} 条）】")
+            for r in due:
+                lines.append(f"· #{r['id']} {r['question'][:30]}\n  答：{r['answer'].replace(chr(10), ' ')[:60]}")
         hints = []
         if added:
             hints.append("自动补充有不妥可直接说「把 #编号 删掉」或「把 #编号 改成 …」")
@@ -1483,6 +1569,8 @@ class Brain:
             hints.append("问答过期了就发「改 编号 新答案」，没过期不用管，同一处不会再提")
         if props:
             hints.append("优化建议回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」跳过")
+        if due:
+            hints.append("要复查的改了答案就算复查过了，还对就发「复查 编号 下次日期」，不用再提醒就「复查 编号 不用」，不处理的一周后再提醒")
         lines.append("\n" + "；".join(hints) + "。")
         return "\n".join(lines)
 
@@ -1627,6 +1715,9 @@ class Brain:
         if cmd in ("解除", "解封", "取消拉黑"):
             return self._remove_user_rule(rest)
 
+        if cmd == "复查":
+            return self._review(rest)
+
         if cmd == "教":
             if "|" not in rest and "｜" not in rest and "\n" not in rest:
                 return "格式：教 问题 | 答案 [| 链接]"
@@ -1708,6 +1799,7 @@ class Brain:
                 phrases = "\n".join(f"· {p}" for p in kb.phrases(n))
                 return f"#{n}（命中 {row['hits']} 次）\n问法：\n{phrases}\n答：{row['answer']}" + \
                     (f"\n🔗 {row['url']}" if row["url"] else "") + \
+                    (f"\n⏰ {_day(row['review_after'])} 提醒复查" if row["review_after"] else "") + \
                     (f"\n\n有 {olds} 个旧版本，发「历史 {n}」查看" if olds else "")
             if cmd == "删数据":
                 p = kb.get_pending(n)
@@ -1832,7 +1924,11 @@ class Brain:
             r = "，".join(f"{a} {b}" for a, b in routes) or "无"
             expired = kb.expired_outbox(config.OUTBOX_DAYS * 86400)
             stale = f"\n超过 {config.OUTBOX_DAYS:g} 天没送出、已作废的回复：{expired} 条" if expired else ""
+            sent = kb.forward_stats(30)
+            forwarded = (f"\n近 30 天转给你 {sum(sent.values())} 条：回答 {sent['answered']}，忽略 {sent['ignored']}，"
+                         f"还没处理 {sent['open']}") if sum(sent.values()) else ""
             return (f"问答 {kb.count('qa')} 组（{kb.count('qa_phrase')} 种问法），文章 {kb.count('article')} 篇，"
-                    f"联系人 {kb.count('contact')} 个，待答 {len(kb.open_pending(999))} 个\n近 24 小时：{r}" + stale)
+                    f"联系人 {kb.count('contact')} 个，待答 {len(kb.open_pending(999))} 个\n近 24 小时：{r}"
+                    + forwarded + stale)
 
         return ADMIN_HELP

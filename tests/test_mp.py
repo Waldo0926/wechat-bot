@@ -134,6 +134,25 @@ def test_retries_get_one_answer(env):
     assert kb.db.execute("SELECT COUNT(*) FROM log").fetchone()[0] == 1
 
 
+
+def test_a_retry_in_the_gap_before_the_callback_gets_the_answer(env):
+    """The answer is done but _finish is still queued: the retry must not read an empty reply."""
+    _, _, server, _ = env
+
+    async def go():
+        fut = asyncio.get_running_loop().create_future()
+        server.inflight["m1"] = fut
+        fut.add_done_callback(lambda t: server._finish("m1", t))
+        fut.set_result("晚上十点")                 # its callbacks are scheduled, not run yet
+
+        async def never():
+            raise AssertionError("the answer is worked out once")
+        first = await server._once("m1", never)
+        await asyncio.sleep(0)                   # the queued callback runs now and must change nothing
+        return first, await server._once("m1", never)
+    assert asyncio.run(go()) == ("晚上十点", "晚上十点")
+
+
 def test_fit_bytes_keeps_links():
     text = "标题\n" + "很长的正文" * 300 + "\n🔗 官网：https://www.monash.edu/x"
     out = mp.fit_bytes(text, 600)

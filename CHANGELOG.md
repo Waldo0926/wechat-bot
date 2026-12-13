@@ -22,6 +22,26 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
   **只由作者回答的主题。** GWP、MPU3999、Level 1 / Level 3 能选哪些课和几门课的问题直接转给 Waldo
   （`brain.FORWARD_TOPICS`）。以前只是不教这几条，RAG 和网页搜索兜底时还是可能摘到官网的句子答出去。他自己教过的答案
   照常回复，很短的问法也不会被未命中筛选拦下。`eval/questions.jsonl` 加了三道这类题，正确结果是转给作者
+- **复查 reminders for answers that go stale on a date.** `复查 <编号> 2027-02-01` (or `3个月`, `2周`) puts the pair in
+  the 22:00 digest from that day on; `复查` lists them, `复查 <编号> 不用` drops one, and `看` shows the date. A pair shown
+  once and not handled comes back a week later, not every night. A new answer after the date counts as the check. /
+  **按日期提醒复查。** `复查 编号 2027-02-01`（也可以写 `3个月`、`2周`），到那天起 22:00 汇总里会提醒你复查这组问答。
+  只发 `复查` 看列表，`复查 编号 不用` 取消，`看` 也会显示复查日期。提醒过一次没处理的一周后再提醒，不会每晚都提。
+  到期后改了答案就算复查过了
+- **How much of what reaches the owner he skips.** The weekly summary and `统计` count the questions forwarded to him
+  and how many he answered, ignored or left open, and the weekly summary lists the last ones he ignored, so the screen
+  can learn to hold them. /
+  **统计转给作者的消息里有多少被忽略。** 每周小结和 `统计` 会列出转给你多少条、回答了几条、忽略了几条、还有几条没处理，
+  每周小结还会列出最近被你忽略的几条，方便以后让筛选直接拦下
+
+### Fixed / 修复
+- **A 公众号 retry could get an empty reply.** When a retry of the same message arrived right after the answer was
+  ready but before its callback had stored it, the retry read an empty reply and WeChat showed nothing.
+  `MPServer._once` now stores the answer itself in that case, and `tests/test_mp.py` reproduces the gap every time
+  (the old test only hit it now and then, on Python 3.14). /
+  **公众号重试可能拿到空回复。** 同一条消息的重试刚好在答案算完、回调还没把它存好的那一刻到达时，会读到空字符串，
+  微信那边就什么都不显示。现在 `MPServer._once` 遇到这种情况会自己把答案存好，`tests/test_mp.py` 加了每次都能复现的
+  测试（原来的测试只是偶尔在 Python 3.14 上撞到）
 
 ### Changed / 改动
 - **`import-qa --replace` keeps answers changed on the bot.** A pair taught or edited by chat since an import last found

@@ -142,7 +142,7 @@ async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
             if not digest_due(time.time(), brain.kb.kv_get("digest_sent")):
                 continue
             brain.kb.kv_set("digest_sent", str(int(time.time())))
-            text = brain.near_misses(7)
+            text = "\n\n".join(t for t in (brain.near_misses(7), brain.forward_summary(7)) if t)
             if text:
                 await deliver([Out(a, "📊 本周小结\n" + text) for a in brain.note_targets()])
         except asyncio.CancelledError:
