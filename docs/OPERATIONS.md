@@ -249,7 +249,10 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 It changes nothing. It lists pairs that answer differently from the files (and whether they changed on the bot), and
 pairs taught on the bot that are in no file; copy those into a file with `export-qa` and a pull request. When the file is
 the right side, import again with `--replace --force`. A replaced answer is not lost: `历史 <编号>` lists the old versions
-of a pair and `回滚 <编号> [序号]` puts one back (the newest 20 are kept in the `qa_revision` table).
+of a pair and `回滚 <编号> [序号]` puts one back (the newest 20 are kept in the `qa_revision` table). Adding a pair via
+`教` runs a deterministic pre-write check (`KB.check_qa_conflict()`): exact duplicate answers are blocked with an `也问`
+hint, and near-duplicate phrasings/answers warn to use `改`. Nightly `crosscheck` findings with single-sentence
+disagreements also queue `update_qa` proposals (`采纳 P编号`) once in the 22:00 digest.
 
 ## 7. Troubleshooting
 

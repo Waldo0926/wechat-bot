@@ -1527,7 +1527,16 @@ class Brain:
         added = self.kb.auto_qa_since(since)
         dropped = self._drop_conflicting_phrases()
         stale = self._stale_answers()
-        props = self.kb.open_proposals(20)
+        crosscheck.queue_proposals(self.kb, stale)
+        all_props = self.kb.open_proposals(20)
+        # Crosscheck proposals are surfaced once in the nightly digest (still available via 「建议」).
+        props = [
+            p for p in all_props
+            if not (p["reason"].startswith(crosscheck.PROPOSAL_PREFIX) and self.kb.kv_get(f"crosscheck_prop_shown.{p['id']}"))
+        ]
+        for p in props:
+            if p["reason"].startswith(crosscheck.PROPOSAL_PREFIX):
+                self.kb.kv_set(f"crosscheck_prop_shown.{p['id']}", "1")
         now = time.time()
         # Shown once; if nothing is done about it, it comes back in a week, not every night. The date itself
         # stays, so a new answer (update_qa) still counts as the check.
@@ -1725,10 +1734,18 @@ class Brain:
             answer, url = _split_answer(a)
             if not q.strip() or not answer:
                 return "问题和答案都不能为空。格式：教 问题 | 答案 [| 链接]"
+            conflict = kb.check_qa_conflict(q.strip(), answer)
+            if conflict["kind"] == "duplicate_answer":
+                return (f"⚠️ 答案和 #{conflict['qa_id']}「{conflict['question']}」完全一致，未重复新增。"
+                        f"想补问法请发「也问 {conflict['qa_id']} {q.strip()}」。")
             qa_id = kb.add_qa(q.strip(), answer, url)
             self._sync_qa(qa_id, check_merges=True)
-            return f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "") + \
-                f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。"
+            warn = ""
+            if conflict["kind"] == "possible_missing_supersede":
+                warn = (f"\n⚠️ 提醒：这条和 #{conflict['qa_id']}「{conflict['question']}」高度相似；"
+                        f"如果是更新旧规则，建议改用「改 {conflict['qa_id']} 新答案」并「删 {qa_id}」。")
+            return (f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "")
+                    + warn + f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。")
 
         if cmd in ("也问", "不问", "改", "删", "删数据", "看", "答", "忽略", "删文", "历史", "回滚"):
             m = _ID.match(rest)

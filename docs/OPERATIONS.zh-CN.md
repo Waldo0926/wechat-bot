@@ -164,7 +164,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot qa-diff /opt/wechat-bot/qa/*.json
 ```
 
-这个命令只比较不修改，会列出答案和文件不一样的问答（以及是不是线上改过的），还有只在线上教过、哪个文件里都没有的问答，后者用 `export-qa` 导出来写进文件再提 PR。确认文件那边是对的，再用 `--replace --force` 导入。被覆盖的答案不会丢：`历史 <编号>` 看这组问答的旧版本，`回滚 <编号> [序号]` 换回去（`qa_revision` 表里每组留最新的 20 个）。
+这个命令只比较不修改，会列出答案和文件不一样的问答（以及是不是线上改过的），还有只在线上教过、哪个文件里都没有的问答，后者用 `export-qa` 导出来写进文件再提 PR。确认文件那边是对的，再用 `--replace --force` 导入。被覆盖的答案不会丢：`历史 <编号>` 看这组问答的旧版本，`回滚 <编号> [序号]` 换回去（`qa_revision` 表里每组留最新的 20 个）。通过 `教` 新增时也会先做确定性冲突检查（`KB.check_qa_conflict()`）：完全一致的答案会直接拦截并提示改用 `也问`，高度相似的条目会提醒改用 `改`；夜间 `crosscheck` 检出单句与官网不一致时，还会在 22:00 汇总里生成一次待确认的 `update_qa` 建议（用 `采纳 P编号` 即可留存旧版并更新）。
 
 ## 7. 故障排查
 

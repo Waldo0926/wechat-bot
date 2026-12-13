@@ -68,3 +68,51 @@ def test_nightly_checks_a_share_each_night_and_wraps_around(tmp_path):
     assert kb.kv_get("crosscheck_next") == str(ids[2] + 1)
     crosscheck.nightly(kb, r, per_night=3)
     assert kb.kv_get("crosscheck_next") == str(ids[0] + 1)      # the last two, then back to the first
+
+
+def test_qa_conflict_guard_detects_duplicates_and_possible_supersede(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    qa_id = kb.add_qa("学生签证续签要多少钱", "马来西亚学生签证续签费用是 RM 1,060，请在到期前三个月在 EMGS 网站缴费。")
+
+    dup = kb.check_qa_conflict("换个问法：签证续费多少钱", "马来西亚学生签证续签费用是 RM 1,060，请在到期前三个月在 EMGS 网站缴费。")
+    assert dup["kind"] == "duplicate_answer" and dup["qa_id"] == qa_id
+
+    near_q = kb.check_qa_conflict("学生签证续签要多少钱？", "今年涨到了 RM 1,200。")
+    assert near_q["kind"] == "possible_missing_supersede" and near_q["qa_id"] == qa_id
+
+    near_a = kb.check_qa_conflict("新问题标题完全不同", "马来西亚学生签证续签费用改为 RM 1,200，请在到期前三个月在 EMGS 网站缴费。")
+    assert near_a["kind"] == "possible_missing_supersede" and near_a["qa_id"] == qa_id
+
+    assert kb.check_qa_conflict("图书馆几点开门", "工作日早上八点开门，周末十点开门。")["kind"] == "safe"
+
+
+def test_teach_command_blocks_exact_duplicate_and_warns_near_supersede(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    b = Brain(kb, http=None, admins={ADMIN})
+    import asyncio
+    first = asyncio.run(b.handle(ADMIN, "教 签证续签多少钱 | 续签费用 RM 1,060，在 EMGS 缴费 | https://www.monash.edu.my/visa"))[0].text
+    assert "✅ 记住了 #1" in first
+
+    dup = asyncio.run(b.handle(ADMIN, "教 EMGS 续签交多少 | 续签费用 RM 1,060，在 EMGS 缴费"))[0].text
+    assert "完全一致，未重复新增" in dup and "也问 1" in dup
+    assert kb.count("qa") == 1
+
+    warn = asyncio.run(b.handle(ADMIN, "教 签证续签多少钱啊 | 最新续签费用是 RM 1,200"))[0].text
+    assert "✅ 记住了 #2" in warn and "高度相似" in warn and "改 1 新答案" in warn
+
+
+def test_crosscheck_queues_update_proposal_and_supports_rollback(tmp_path):
+    kb, qa = _kb(tmp_path, "答：学生签证续签费用是 RM 1,200，在 EMGS 网站缴纳。")
+    b = Brain(kb, http=object(), admins={ADMIN})
+    digest = b.auto_digest(time.time() - 86400)
+    assert "待你确认的优化建议（1 条" in digest and "官网核对(money)" in digest
+    props = kb.open_proposals()
+    assert len(props) == 1 and props[0]["kind"] == "update_qa" and "RM 1,200" in props[0]["answer"]
+
+    import asyncio
+    applied = asyncio.run(b.handle(ADMIN, f"采纳 P{props[0]['id']}"))[0].text
+    assert f"已更新 #{qa}" in applied
+    assert "RM 1,200" in kb.get_qa(qa)["answer"]
+    assert "RM 1,060" in asyncio.run(b.handle(ADMIN, f"历史 {qa}"))[0].text
+    reverted = asyncio.run(b.handle(ADMIN, f"回滚 {qa}"))[0].text
+    assert f"#{qa} 换回了第" in reverted and "RM 1,060" in kb.get_qa(qa)["answer"]

@@ -6,6 +6,7 @@ every answer can be traced back to the row it came from.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -15,6 +16,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import jieba
 
@@ -708,6 +710,61 @@ class KB:
             self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, text))
             self._invalidate()
         return True
+
+    def check_qa_conflict(
+        self,
+        question: str,
+        answer: str,
+        *,
+        exclude_id: int | None = None,
+    ) -> dict[str, Any]:
+        """Deterministic pre-write check for exact duplicate answers or near-duplicate Q&As."""
+        target_hash = hashlib.sha256(squeeze(answer).encode("utf-8")).hexdigest()
+        rows = self.db.execute("SELECT id, answer FROM qa ORDER BY id").fetchall()
+        for r in rows:
+            rid = r["id"]
+            if exclude_id is not None and rid == exclude_id:
+                continue
+            if hashlib.sha256(squeeze(r["answer"]).encode("utf-8")).hexdigest() == target_hash:
+                return {
+                    "kind": "duplicate_answer",
+                    "qa_id": rid,
+                    "question": (self.phrases(rid) or [""])[0],
+                }
+
+        for m in self.match_qa(question, limit=3):
+            if exclude_id is not None and m.id == exclude_id:
+                continue
+            if m.score >= config.QA_STRONG:
+                return {
+                    "kind": "possible_missing_supersede",
+                    "qa_id": m.id,
+                    "question": (self.phrases(m.id) or [""])[0],
+                    "score": round(m.score, 2),
+                }
+
+        new_toks = tokens(answer)
+        if len(new_toks) >= 6:
+            best: dict[str, Any] | None = None
+            for r in rows:
+                rid = r["id"]
+                if exclude_id is not None and rid == exclude_id:
+                    continue
+                old_toks = tokens(r["answer"])
+                if len(old_toks) < 6:
+                    continue
+                overlap = len(new_toks & old_toks) / min(len(new_toks), len(old_toks))
+                if overlap >= 0.75 and (best is None or overlap > best["score"]):
+                    best = {
+                        "kind": "possible_missing_supersede",
+                        "qa_id": rid,
+                        "question": (self.phrases(rid) or [""])[0],
+                        "score": round(overlap, 2),
+                    }
+            if best is not None:
+                return best
+
+        return {"kind": "safe"}
 
     def phrase_conflicts(self, qa_id: int, phrase: str, extra: list[str] | None = None) -> list[tuple[str, int]]:
         """What adding `phrase` to pair `qa_id` would take from other pairs: (question, the pair it goes to now)

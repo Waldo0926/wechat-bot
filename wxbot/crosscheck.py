@@ -141,3 +141,34 @@ def nightly(kb: KB, retriever: Retriever, per_night: int = PER_NIGHT) -> list[Fi
                 out.append(f)
     kb.kv_set("crosscheck_seen", ",".join(seen[-SEEN_KEEP:]))
     return out
+
+
+PROPOSAL_PREFIX = "官网核对("
+
+
+def queue_proposals(kb: KB, findings: list[Finding]) -> list[int]:
+    """Turn single-sentence crosscheck findings into owner-reviewable update_qa proposals."""
+    queued: list[int] = []
+    for f in findings:
+        if f.ours == f.theirs:
+            continue
+        row = kb.get_qa(f.qa_id)
+        if not row or row["answer"].count(f.ours) != 1:
+            continue
+        proposed = row["answer"].replace(f.ours, f.theirs, 1)
+        if proposed == row["answer"]:
+            continue
+        main_q = (kb.phrases(f.qa_id) or [""])[0]
+        if kb.check_qa_conflict(main_q, proposed, exclude_id=f.qa_id)["kind"] == "duplicate_answer":
+            continue
+        reason = f"{PROPOSAL_PREFIX}{f.kind})：「{f.ours[:30]}」与官网不一致"
+        pid = kb.add_proposal(
+            "update_qa",
+            f.qa_id,
+            reason,
+            answer=proposed,
+            url=f.url or row["url"],
+        )
+        if pid is not None:
+            queued.append(pid)
+    return queued
