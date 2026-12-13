@@ -1,6 +1,7 @@
 """What the bot says. Pure logic: no WeChat I/O here, so it can be exercised from the CLI and tests."""
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import time
@@ -232,6 +233,25 @@ _TRANSCRIPT_REPLY = (
 )
 
 
+# Topics the owner answers himself (his words, 2026-11: GWP, Level 1, Level 3 and MPU3999 go to him). Leaving them
+# untaught was not enough: the RAG answer and the web search could still quote an official page about them. They
+# are checked before anything else, so they always reach him, and the miss screen does not hold them back.
+FORWARD_TOPICS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("GWP", re.compile(r"(?<![a-z])gwp(?![a-z])", re.I)),
+    ("MPU3999", re.compile(r"mpu\s*-?\s*3999", re.I)),
+    # Only about which or how many units: "Level 1" is also a floor (Monash Connect, Building 3, Level 1).
+    ("Level 1 / Level 3", re.compile(
+        r"level\s*[13](?!\d).{0,12}(课|门|unit|学分|credit|上限|最多|几|限制|cap|要求|规定)"
+        r"|(课|门|unit|学分|credit|上限|最多|几门|限制).{0,12}level\s*[13](?!\d)", re.I | re.S)),
+)
+FORWARD_DETAIL = "forward_topic:"
+
+
+def forward_topic(question: str) -> str | None:
+    """The name of the owner-only topic this question is about, or None."""
+    return next((name for name, pattern in FORWARD_TOPICS if pattern.search(question)), None)
+
+
 MP_BUDGET_S = 3.5
 
 
@@ -284,6 +304,8 @@ ADMIN_HELP = """管理命令（只有你能用）：
 不问 编号 问法          —— 去掉一种问法（第一种不能去）
 改 编号 新答案 [| 链接]  —— 修改答案
 删 编号 / 看 编号        —— 删除 / 查看问答
+历史 编号              —— 这组问答改过、删过的旧版本（最多留 20 个）
+回滚 编号 [序号]         —— 换回「历史」里的某个旧版本，删掉的问答也能这样恢复
 删数据 编号            —— 删掉待答 #编号 那位提问人留下的所有记录（对方要求时用）
 不转 编号              —— 不再把待答 #编号 这位用户转给你（机器人能答的照常答，不再提人工）
 拉黑 编号              —— 彻底忽略待答 #编号 这位用户的所有消息，机器人完全不回复
@@ -308,7 +330,7 @@ ADMIN_HELP = """管理命令（只有你能用）：
 管理员                —— 查看管理员；「管理员 配对」给新管理员一个配对码，「管理员 删 序号」删掉一个"""
 
 _CMD = re.compile(
-    r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
+    r"^[/#]?(教|记|也问|不问|改|删数据|删文|删|看|历史|回滚|查|试|待答|答|忽略|收录|关注语|统计|列表|未命中|同义词|管理员|管理帮助|管理|"
     r"不转此人|不转发|不转|拉黑|屏蔽列表|屏蔽|不理|黑名单|取消拉黑|解除|解封|优化建议|建议|采纳|驳回)"
     r"(?:\s+|$|(?=[#Pp]?\d))(.*)$", re.S)
 _ID = re.compile(r"^#?(\d+)\s*(.*)$", re.S)
@@ -400,6 +422,46 @@ def _conflict_note(taken: list[tuple[str, int]], show: int = 3) -> str:
     return f"加上这个问法后，{lines}{more}会改成匹配到这一条"
 
 
+class _UndoLog:
+    """The last change each admin can take back with 「撤销」, as a list such as ["restore", 12, answer, url].
+    Kept in kv: every deploy restarts the bot, and an 撤销 the next morning found nothing in memory."""
+
+    def __init__(self, kb: KB):
+        self.kb = kb
+
+    def __setitem__(self, user_id: str, step: tuple) -> None:
+        self.kb.kv_set(f"undo:{user_id}", json.dumps(list(step), ensure_ascii=False))
+
+    def pop(self, user_id: str, default=None):
+        raw = self.kb.kv_get(f"undo:{user_id}")
+        if not raw:
+            return default
+        self.kb.kv_set(f"undo:{user_id}", "")
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return default
+
+
+_ACTION_WORDS = {"update": "改答案前", "phrases": "改问法前", "delete": "删除前", "import": "导入覆盖前",
+                 "rollback": "回滚前"}
+
+
+def _history_text(kb: KB, qa_id: int, show: int = 5) -> str:
+    """「历史 12」: the old versions of a pair, newest first, numbered the way 「回滚 12 2」 takes them."""
+    revs = kb.history(qa_id)
+    if not revs:
+        return f"#{qa_id} 没有旧版本（改过、删过、导入覆盖过的问答才有）"
+    now = "现在：" + (kb.get_qa(qa_id)["answer"][:60] if kb.get_qa(qa_id) else "已删除")
+    lines = [f"#{qa_id} 的旧版本（新的在前，共 {len(revs)} 个）", now]
+    for i, r in enumerate(revs[:show], 1):
+        when = time.strftime("%m-%d %H:%M", time.localtime(r["at"]))
+        first = (json.loads(r["phrases"]) or [""])[0]
+        lines.append(f"{i}. {when} {_ACTION_WORDS.get(r['action'], r['action'])}\n   问：{first[:30]}\n   答：{r['answer'][:60]}")
+    lines.append(f"\n换回某一版发「回滚 {qa_id} 序号」，只发「回滚 {qa_id}」换回第 1 个")
+    return "\n".join(lines)
+
+
 class Brain:
     def __init__(self, kb: KB, http: aiohttp.ClientSession, admins: set[str], rag: Rag | None = None):
         self.kb = kb
@@ -414,10 +476,10 @@ class Brain:
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
         self._pairing: tuple[str, float] | None = None   # (code, expires at), kept in memory: a restart voids it
         self._pair_fails = 0
-        # What the owner's next digit answers ("回 1 换成新的 …"), and how to take back the last thing a
-        # plain message of his changed. Both in memory: a restart only loses a pending yes or no.
+        # What the owner's next digit answers ("回 1 换成新的 …"): in memory, a restart only loses a pending
+        # yes or no. How to take back the last change he made: in kv, so it outlives a deploy.
         self._choice: dict[str, dict] = {}
-        self._undo: dict[str, tuple] = {}
+        self._undo = _UndoLog(kb)
         self._who = ""
 
     # -- answering ------------------------------------------------------------------------------
@@ -473,6 +535,13 @@ class Brain:
         """
         if _TRANSCRIPT_REQUEST.fullmatch(question.strip().rstrip("？?。！!").rstrip()):
             return self._with_hub(_TRANSCRIPT_REPLY, question), "official", "academic_transcript"
+        topic = forward_topic(question)
+        if topic:
+            # An answer he taught himself still goes out; nothing found by the Hub, the model or the web does.
+            reply, route, detail, level = await self._rules(question)
+            if route == "qa" and level == "sure" and "auto" not in detail:
+                return reply, route, detail
+            return None, "miss", FORWARD_DETAIL + topic
 
         start = time.monotonic()
         codes = codes_in(question)
@@ -749,7 +818,8 @@ class Brain:
         earlier = "\n".join(self.kb.said_between(user_id, now - config.PENDING_QUIET_S, now))
         reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None,
                                                  context=earlier)
-        kind = triage.screen_miss(text) if screen and not reply else None
+        owner_topic = detail.startswith(FORWARD_DETAIL)
+        kind = triage.screen_miss(text) if screen and not reply and not owner_topic else None
         if kind and not (allow_forward and self._adds_to_open(user_id, text, kind)):
             if kind != "statement":
                 self.last_question.pop(user_id, None)      # 「人工」 after "怎么办" has nothing to pass on
@@ -762,6 +832,8 @@ class Brain:
             if not allow_forward:
                 reply = reply.removesuffix(ask_owner_tail())
             return [Out(user_id, reply)]
+        if is_admin and owner_topic:
+            return [Out(user_id, f"（{detail[len(FORWARD_DETAIL):]} 的问题设成了只由你回答，普通用户问会直接转给你。）")]
         if is_admin:
             return [Out(user_id, "（没命中任何知识。换成普通用户这里会转给你。可以用「教 问题 | 答案」教我。）\n"
                         "想让我记住什么，直接发一句完整的话就行，比如「学生证丢了去 Student Services 补办」。")]
@@ -1149,7 +1221,7 @@ class Brain:
             phrases = kb.phrases(qa_id)
             kb.delete_qa(qa_id)
             self._sync_qa(qa_id)
-            self._undo[user_id] = ("recreate", phrases, row["answer"], row["url"])
+            self._undo[user_id] = ("recreate", phrases, row["answer"], row["url"], qa_id)
             return f"🗑 #{qa_id} 已删除\n\n删错了回「撤销」可以恢复"
         if choice["kind"] == "admin_set_phrases":
             if n != 1:
@@ -1246,12 +1318,19 @@ class Brain:
                 self._sync_qa(last[1])
             return f"🗑 已撤销，#{last[1]} 删掉了" if ok else f"#{last[1]} 已经不在了"
         if last[0] == "recreate":
-            _, phrases, answer, url = last
-            qa_id = self.kb.add_qa(phrases[0] if phrases else "", answer, url)
+            phrases, answer, url = last[1:4]
+            old_id = last[4] if len(last) > 4 else None
+            qa_id = self.kb.add_qa(phrases[0] if phrases else "", answer, url, qa_id=old_id)
             for p in phrases[1:]:
                 self.kb.add_phrase(qa_id, p)
             self._sync_qa(qa_id)
-            return f"↩️ 已恢复删除的问答（新编号 #{qa_id}）"
+            return f"↩️ 已恢复删除的问答 #{qa_id}" if qa_id == old_id else f"↩️ 已恢复删除的问答（新编号 #{qa_id}）"
+        if last[0] == "revision":
+            got = self.kb.restore_revision(last[1])
+            if not got:
+                return "这个旧版本已经不在了，发「历史 编号」看看还有哪些"
+            self._sync_qa(got[0])
+            return f"↩️ #{got[0]} 恢复成回滚前的样子了"
         if last[0] == "restore_phrases":
             _, qa_id, old_phrases = last
             ok = self.kb.set_phrases(qa_id, old_phrases)
@@ -1484,7 +1563,7 @@ class Brain:
             kb.delete_qa(other_id)
             self._sync_qa(qa_id)
             self._sync_qa(other_id)
-            self._undo[self._who] = ("recreate", old_phrases, other["answer"], other["url"])
+            self._undo[self._who] = ("recreate", old_phrases, other["answer"], other["url"], other_id)
             kb.close_proposal(p["id"], "approved")
             return f"✅ P{p['id']} 已把 #{other_id} 的问法合并到 #{qa_id} 并删掉旧条目（不对可回「撤销」）"
         return None
@@ -1560,7 +1639,7 @@ class Brain:
             return f"✅ 记住了 #{qa_id}\n问：{q.strip()}\n答：{answer}" + (f"\n🔗 {url}" if url else "") + \
                 f"\n\n换个说法也想命中，就发「也问 {qa_id} 另一种问法」。"
 
-        if cmd in ("也问", "不问", "改", "删", "删数据", "看", "答", "忽略", "删文"):
+        if cmd in ("也问", "不问", "改", "删", "删数据", "看", "答", "忽略", "删文", "历史", "回滚"):
             m = _ID.match(rest)
             if not m:
                 return f"格式：{cmd} 编号 …"
@@ -1590,22 +1669,46 @@ class Brain:
                 answer, url = _split_answer(body)
                 if not answer:
                     return "格式：改 编号 新答案 [| 链接]"
+                row = kb.get_qa(n)
                 ok = kb.update_qa(n, answer, url)
                 if ok:
                     self._sync_qa(n)
-                return f"✅ #{n} 已更新" if ok else f"没有 #{n} 这组问答"
+                    self._undo[self._who] = ("restore", n, row["answer"], row["url"])
+                return f"✅ #{n} 已更新（改错了回「撤销」）" if ok else f"没有 #{n} 这组问答"
             if cmd == "删":
+                row, phrases = kb.get_qa(n), kb.phrases(n)
                 ok = kb.delete_qa(n)
                 if ok:
                     self._sync_qa(n)
-                return f"🗑 #{n} 已删除" if ok else f"没有 #{n} 这组问答"
+                    self._undo[self._who] = ("recreate", phrases, row["answer"], row["url"], n)
+                return f"🗑 #{n} 已删除（删错了回「撤销」）" if ok else f"没有 #{n} 这组问答"
+            if cmd == "历史":
+                return _history_text(kb, n)
+            if cmd == "回滚":
+                revs = kb.history(n)
+                pick = int(body) if body.isdigit() else 1
+                if not revs:
+                    return f"#{n} 没有旧版本可以回滚"
+                if not 1 <= pick <= len(revs):
+                    return f"#{n} 只有 {len(revs)} 个旧版本，发「历史 {n}」看看"
+                existed = kb.get_qa(n) is not None
+                qa_id, replaced = kb.restore_revision(revs[pick - 1]["id"])
+                self._sync_qa(qa_id)
+                if replaced:
+                    self._undo[self._who] = ("revision", replaced)
+                elif not existed:
+                    self._undo[self._who] = ("delete", qa_id)
+                row = kb.get_qa(qa_id)
+                return f"↩️ #{qa_id} 换回了第 {pick} 个旧版本\n答：{row['answer']}\n\n不对就回「撤销」"
             if cmd == "看":
                 row = kb.get_qa(n)
+                olds = len(kb.history(n))
                 if not row:
-                    return f"没有 #{n} 这组问答"
+                    return f"#{n} 已经删掉了，发「回滚 {n}」可以恢复" if olds else f"没有 #{n} 这组问答"
                 phrases = "\n".join(f"· {p}" for p in kb.phrases(n))
                 return f"#{n}（命中 {row['hits']} 次）\n问法：\n{phrases}\n答：{row['answer']}" + \
-                    (f"\n🔗 {row['url']}" if row["url"] else "")
+                    (f"\n🔗 {row['url']}" if row["url"] else "") + \
+                    (f"\n\n有 {olds} 个旧版本，发「历史 {n}」查看" if olds else "")
             if cmd == "删数据":
                 p = kb.get_pending(n)
                 if not p:

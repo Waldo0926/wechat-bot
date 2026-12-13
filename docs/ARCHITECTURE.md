@@ -34,8 +34,10 @@
 1. **Admin & privacy commands**: owner commands / natural-language Q&A intake (`teach.py`, `admin_nlp.py`) and user self-service data deletion (`删除我的数据`).
 2. **Early screening (`triage.screen_early`)**: filters spam, small talk, adverts, and graded-work requests before lookup.
 3. **Official transcript instructions and curated knowledge base (`brain.py`, `kb.py`)**. Direct transcript requests
-   use Monash Malaysia's official guide. Other queries proceed through taught Q&A and aliases, with application
-   matches requiring a shared topic.
+   use Monash Malaysia's official guide. Questions on an owner-only topic (`brain.FORWARD_TOPICS`: GWP, MPU3999,
+   Level 1 / Level 3 unit limits) get only an answer the owner taught; otherwise they skip steps 4 and 5 and the miss
+   screen and go to him. Other queries proceed through taught Q&A and aliases, with application matches requiring a
+   shared topic.
 4. **Live Monash Hub (`hub.py`)**: unit codes/names, year-specific Handbook rules, degrees, curated FAQs, guides, and relevant community posts.
 5. **Optional retrieval & quote-only fallback (`rag.py`, `websearch.py`, `llm.py`)**: only grounded official snippets (filtering non-Malaysia noise when answering Malaysia questions) within the reply latency budget.
 6. **Miss screening & human escalation (`triage.screen_miss`, `alerts.py`)**: vague remarks are held quietly; genuine unanswered questions are queued for owner review (suppressed during transient Monash Hub outages).
@@ -43,5 +45,9 @@
 ## Operational boundaries
 
 - **Single source of truth**: Monash Hub owns structured Handbook/official data; `kb.sqlite` owns curated Q&A phrasings, outbox replies, and short-lived question logs.
+- **Old versions of Q&A**: every edit, phrasing change, merge, delete or `import-qa --replace` first copies the pair into
+  `qa_revision` (newest 20 per pair). Matching never reads it; `历史`, `回滚` and `撤销` (kept in `kv`, so it outlives a
+  restart) do. `qa/*.json` and the live bot are both taught, so `import-qa --replace` keeps a pair changed in chat since
+  an import last matched it (`qa.synced_at`) unless `--force`, and `qa-diff` shows both sides.
 - **Deployment & rollback**: pushes to `main` deploy via `.github/workflows/deploy.yml` → `deploy/receive.sh` with automatic rollback if the service fails to come up. See [`docs/OPERATIONS.md`](OPERATIONS.md).
 - **Backups & privacy**: `kb.sqlite` is backed up nightly on-host (`wechat-bot-backup.timer`) and pulled off-site daily; stored user identifiers and question logs follow the retention and `删除我的数据` deletion policy.

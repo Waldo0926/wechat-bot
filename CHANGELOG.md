@@ -3,6 +3,38 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-13
+
+### Added / 新增
+- **Old versions of every Q&A pair, and 撤销 that survives a deploy.** Before an answer, a phrasing or a link changes,
+  or a pair is deleted, merged or overwritten by `import-qa --replace`, the pair is copied into a new `qa_revision`
+  table (the newest 20 per pair). Matching never reads it, so a replaced answer cannot come back as a reply.
+  `历史 <编号>` lists the old versions and `回滚 <编号> [序号]` puts one back, a deleted pair under its old number.
+  `撤销` is now kept in the database, so it still works after the bot restarts, and it also covers `改` and `删`. /
+  **每组问答都留旧版本，撤销重启后也能用。** 答案、问法、链接被改之前，或者问答被删、被合并、被 `import-qa --replace`
+  覆盖之前，先把原样存进新表 `qa_revision`（每组最多留 20 个）。匹配不读这张表，换掉的旧答案不会再被回复出去。
+  `历史 编号` 列出旧版本，`回滚 编号 [序号]` 换回某一版，删掉的问答也按原来的编号恢复。「撤销」现在存在数据库里，
+  机器人重启以后也能用，`改` 和 `删` 命令也能撤销
+- **Topics only the owner answers.** Questions about GWP, MPU3999, and which or how many Level 1 / Level 3 units go
+  straight to Waldo (`brain.FORWARD_TOPICS`). Before, they were only left untaught, so the RAG answer or the web search
+  could still quote an official page about them. An answer he taught himself is still given, and the miss screen no
+  longer holds a short one back. `eval/questions.jsonl` has three of them as questions that must be forwarded. /
+  **只由作者回答的主题。** GWP、MPU3999、Level 1 / Level 3 能选哪些课和几门课的问题直接转给 Waldo
+  （`brain.FORWARD_TOPICS`）。以前只是不教这几条，RAG 和网页搜索兜底时还是可能摘到官网的句子答出去。他自己教过的答案
+  照常回复，很短的问法也不会被未命中筛选拦下。`eval/questions.jsonl` 加了三道这类题，正确结果是转给作者
+
+### Changed / 改动
+- **`import-qa --replace` keeps answers changed on the bot.** A pair taught or edited by chat since an import last found
+  it the same as a file is left alone and listed, since the file may be the older side (the group pair was once taught
+  only on the bot). `--force` replaces it anyway, and the old answer stays in `历史`. The new `qa-diff qa/*.json` compares
+  the files with the live bot without changing anything, and lists pairs taught on the bot that are in no file. No pair
+  has an import record yet, so the first `--replace` after this deploy keeps every pair that differs: run `qa-diff`
+  first, then `--force` if the files are right. /
+  **`import-qa --replace` 不再覆盖线上新教的答案。** 某组问答在上次导入和文件一致之后，又在微信里教过或改过，就保留
+  线上的版本并列出来，因为文件可能才是旧的那一边（进群那条以前就只在线上教过）。加 `--force` 才覆盖，覆盖掉的答案在
+  「历史」里还能找回。新命令 `qa-diff qa/*.json` 只比较不修改，还会列出只在线上教过、哪个文件里都没有的问答。现在还
+  没有任何导入记录，所以部署后第一次 `--replace` 会保留所有不一致的问答：先跑 `qa-diff`，确认文件是对的再加 `--force`
+
 ## 2026-12-08
 
 ### Fixed / 修复

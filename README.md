@@ -190,12 +190,13 @@ gets about 80 questions a day, so use `--sample N`; eval keeps part of the live 
 | `也问 编号 另一种问法` | add a phrasing to a Q&A |
 | `不问 编号 问法` | remove a phrasing (not the first) |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | edit / delete / show |
+| `历史 编号` · `回滚 编号 [序号]` | old versions of a pair (the newest 20) / put one back, a deleted pair too |
 | `删数据 编号` | delete everything stored about the person who asked 待答 #编号 (when they ask for it) |
 | `不转 编号` · `拉黑 编号` · `黑名单` · `解除 序号` | stop forwarding a user to the owner (bot still answers what it knows, without mentioning human handoff) / mute a user completely (bot stays silent) / list or lift restrictions (MonashGuide `wxid` applies across private chats and all groups) |
 | `列表 [页码]` | every Q&A, 20 per page, with its hit count |
 | `查 关键词` · `试 问题` | what would match / simulate the full answer with its source |
 | `待答` · `答 编号 答案` · `忽略 编号 [编号 …]` | pending questions with how long they waited; answer (also `编号 答案`, or quote the note; again to correct it) / skip one or many (`忽略 12 13 14`, `忽略 12-20`, `忽略 全部`, or quote a note and say `跳过`) |
-| a plain message, no command | `问题？答案`, a first line and the rest, `标题：内容` or one full statement is stored as a pair (`wxbot/teach.py`). When a pair about the same thing exists, one digit chooses replace / add / keep both. A line that repeats a waiting question and says more answers it; a short line ("可以") asks which waiting question it answers before anything is sent. `撤销` takes back the last pair stored or changed this way; `记 一句话` forces a line that reads like a question |
+| a plain message, no command | `问题？答案`, a first line and the rest, `标题：内容` or one full statement is stored as a pair (`wxbot/teach.py`). When a pair about the same thing exists, one digit chooses replace / add / keep both. A line that repeats a waiting question and says more answers it; a short line ("可以") asks which waiting question it answers before anything is sent. `撤销` takes back the last pair stored or changed, also after a restart; `记 一句话` forces a line that reads like a question |
 | `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | add / remove a 马莫百科 article (a bare link also works) |
 | `关注语 [新内容]` | show / set the welcome message |
 | `未命中 [天数]` | questions nobody could answer in the last days (default 7), with the Q&A each almost hit and the `也问` to send; and questions answered with "你问的是不是…" |
@@ -225,7 +226,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # answer a question from the terminal
 ```
 
-CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`.
+CLI: `python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`.
 
 For fuller Chinese rendering of Handbook answers, put copies of the Monash Hub files
 `frontend/i18n/index.ts` and `frontend/i18n/handbook-terms.ts` in `$WXBOT_HOME/data/hub-i18n/`

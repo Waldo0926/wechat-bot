@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-READ_CMDS = {"待答", "黑名单", "统计", "看", "查", "列表", "未命中", "同义词", "关注语", "管理员", "管理", "建议"}
-WRITE_CMDS = {"答", "忽略", "不转", "拉黑", "解除", "关注语", "同义词", "也问", "不问", "删文", "删数据", "采纳", "驳回"}
+READ_CMDS = {"待答", "黑名单", "统计", "看", "查", "列表", "未命中", "同义词", "关注语", "管理员", "管理", "建议", "历史"}
+WRITE_CMDS = {"答", "忽略", "不转", "拉黑", "解除", "关注语", "同义词", "也问", "不问", "删文", "删数据", "采纳", "驳回", "回滚"}
 
 TOPIC_HELP: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"拉黑|屏蔽|不理|不转|黑名单|解封|解除|取消拉黑"),
@@ -93,6 +93,9 @@ _SHOW_BLACKLIST = re.compile(r"^(看看|查看|查一下|列出|有哪些|帮我
 _SHOW_STATS = re.compile(r"^(看看|查看|查一下|帮我看下?)(统计|数据|使用情况)[?？吗呢]*$")
 _SHOW_SYNONYMS = re.compile(r"^(看看|查看|查一下|有哪些)(同义词)[?？吗呢]*$")
 _SHOW_WELCOME = re.compile(r"^(看看|查看|查一下|当前)(关注语|欢迎语)(是什么)?[?？吗呢]*$")
+# 「#12 的历史」「看看 12 号的旧版本」: the old versions kept in qa_revision.
+_SHOW_HISTORY = re.compile(r"^(?:看看|查看|看下|看一下|查一下)?(?:第\s*|#)?(\d+)\s*(?:条|号)?(?:问答)?\s*的?(?:历史|旧版本|改动记录|修改记录)[?？吗呢]*$")
+_ROLLBACK = re.compile(r"^(?:帮我)?(?:把|将)?\s*(?:第\s*|#)?(\d+)\s*(?:条|号)?(?:问答)?\s*(?:回滚|换回(?:上一版|原来的|之前的)|恢复(?:成)?(?:上一版|原来的|之前的))$")
 _SHOW_QA = re.compile(r"^(?:看看|查看|看下|看一下|查一下)?(?:第\s*|#)(\d+)\s*(?:条|号)?(?:问答|答案)?(?:是什么|的内容)?[?？吗呢]*$")
 
 _DEL_QA = re.compile(r"^(?:帮我)?(?:把|将)?\s*(?:第\s*|#)?(\d+)\s*(?:条|号)?(?:问答|这条问答|这组问答)?\s*(?:删掉|删除|删了|移除掉?)$"
@@ -146,6 +149,13 @@ def rule_intent(text: str) -> dict[str, Any] | None:
         return {"action": "run", "cmd": "同义词", "rest": ""}
     if _SHOW_WELCOME.match(s):
         return {"action": "run", "cmd": "关注语", "rest": ""}
+    m = _SHOW_HISTORY.match(s)
+    if m:
+        return {"action": "run", "cmd": "历史", "rest": m.group(1)}
+    m = _ROLLBACK.match(s)
+    if m:
+        return {"action": "confirm_cmd", "cmd": "回滚", "rest": m.group(1),
+                "summary": f"把 #{m.group(1)} 换回上一个旧版本"}
     m = _SHOW_QA.match(s)
     if m:
         return {"action": "run", "cmd": "看", "rest": m.group(1)}
