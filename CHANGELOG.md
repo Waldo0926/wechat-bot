@@ -3,6 +3,12 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-14
+
+### Docs / 文档
+- Extracted the full owner command table, CLI subcommands, and environment-variable reference into [docs/REFERENCE.md](docs/REFERENCE.md) and [docs/REFERENCE.zh-CN.md](docs/REFERENCE.zh-CN.md), slimmed `README.md` and `README.zh-CN.md` to ~160 lines with 1:1 heading parity, and fixed `eval/` indentation in the project layout tree. /
+  将完整的作者命令表、CLI子命令和环境变量表抽离至 [docs/REFERENCE.md](docs/REFERENCE.md) 与 [docs/REFERENCE.zh-CN.md](docs/REFERENCE.zh-CN.md)，精简 `README.md` 与 `README.zh-CN.md` 至约160行且保持中英结构一致，并修正目录树中 `eval/` 的缩进位置。
+
 ## 2026-12-13
 
 ### Docs / 文档
