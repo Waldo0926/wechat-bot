@@ -5,6 +5,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-13
 
+### Docs / 文档
+- Documented `quotegate` (`0.2.0`) parity in `README.md` and `README.zh-CN.md` after backporting URL query-mark, semicolon-clause, and year-filter fixes from `wxbot/rag.py`. /
+  在 `README.md` 与 `README.zh-CN.md` 中补充 `quotegate` (`0.2.0`) 对齐说明（已将 `wxbot/rag.py` 的 URL 问号、分号句尾与年份过滤修复回流至独立库）。
+
 ### Added / 新增
 - **Pre-write Q&A conflict guard and `crosscheck` update proposals.** `KB.check_qa_conflict()` detects exact normalized answer duplicates (blocking accidental duplicate `教` entries with an `也问` hint) and high-overlap near duplicates (warning to use `改` / `删` instead of leaving contradictory pairs). Nightly `crosscheck` findings with single-sentence mismatches also queue owner-reviewable `update_qa` proposals (`crosscheck.queue_proposals()`) surfaced once in the 22:00 digest so accepting via `采纳 P编号` updates the answer with `qa_revision` history and `撤销` / `回滚` protection. /
   **新增写前问答冲突守卫与官网核对更新提案。** 新增 `KB.check_qa_conflict()`，在 `教` 新增前拦截答案完全一致的重复条目并提示改用 `也问`，对高度相似问法/答案给出防覆盖提醒；夜间 `crosscheck` 检出单句数值与官网不一致时会自动生成待确认的 `update_qa` 优化建议并在 22:00 汇总里提醒一次，确认 `采纳 P编号` 即可带 `qa_revision` 历史留存地更新并支持 `撤销` 与 `回滚`

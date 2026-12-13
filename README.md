@@ -330,6 +330,8 @@ Everything else (first install, nginx, certificate, 公众号 setup, QR login, t
 See [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md) and the [open issues](https://github.com/Waldo0926/wechat-bot/issues).
 Maintainers and AI agents: read [AGENTS.md](AGENTS.md) first.
 
+The standalone quote-verification core was extracted into [quotegate](https://github.com/Waldo0926/quotegate) (`0.2.0` syncs the latest URL, semicolon, and year fixes from `wxbot/rag.py`). Once `quotegate 0.2.0` is published on PyPI, the general quote-checking rules can share that package directly while keeping Monash-specific rules here.
+
 Alert cooldowns begin only after successful delivery. Failed sends use a 60-second backoff on the next matching log event; duplicate in-flight alerts are suppressed. Messages contain fixed summaries, not raw logs. If there are no reachable ClawBot admins, alerts use the existing MonashGuide fallback or report delivery failure.
 
 ## License

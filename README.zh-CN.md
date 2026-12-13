@@ -258,6 +258,8 @@ docs/           运维手册（中文 / English）
 
 见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md) 和[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues)。维护者和 AI 助手：先读 [AGENTS.md](AGENTS.md)。
 
+通用的逐字引用校验核心已抽离为独立包 [quotegate](https://github.com/Waldo0926/quotegate)（`0.2.0` 已同步 `wxbot/rag.py` 里的 URL 问号、分号句尾与年份过滤修复）。待 `quotegate 0.2.0` 发布到 PyPI 后，通用校验规则可直接复用该包，本仓库保留 Monash 与微信场景规则。
+
 告警只有成功发送后才开始正常冷却；发送失败时等待 60 秒，在下一条同类日志出现时重试，并抑制发送中的重复项。消息只含固定摘要，不附原始日志。没有可达 ClawBot 管理员时使用已有 MonashGuide 兜底，否则明确记为发送失败。
 
 ## 许可证
