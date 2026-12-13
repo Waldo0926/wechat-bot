@@ -126,6 +126,10 @@ def _spans(spans: list[dict[str, Any]]) -> str:
     return "".join(s.get("text") or "" for s in spans).strip()
 
 
+def _keep_line(line: str) -> bool:
+    return bool(line) and bool(_CJK.search(line) or len(line.split()) <= 3)
+
+
 def guide_text(blocks: list[dict[str, Any]]) -> str:
     """A guide page's blocks as plain lines. Lines the Hub has no Chinese for are left out: the bot does
     not paste or translate English Handbook prose (AGENTS.md), so it must not cite it either. A line of
@@ -142,7 +146,120 @@ def guide_text(blocks: list[dict[str, Any]]) -> str:
         elif kind == "table":
             for row in [b.get("columns") or []] + (b.get("rows") or []):
                 lines.append(" | ".join(str(c) for c in row if c))
-    return "\n".join(line for line in (x.strip() for x in lines) if line and (_CJK.search(line) or len(line.split()) <= 3))
+    return "\n".join(line for line in (x.strip() for x in lines) if _keep_line(line))
+
+
+def split_guide(title: str, blocks: list[dict[str, Any]]) -> list[str]:
+    """Structure-aware chunking for Monash Hub guides: tracks section headings, keeps short colon-intro +
+    bullet lists intact so rag._list_block() does not drop them as cut off, repeats table headers across
+    split tables so rag._table_block() keeps every row, and uses whole-line overlap instead of slicing
+    mid-sentence."""
+    out: list[str] = []
+    cur: list[str] = []
+    cur_len = 0
+    heading = ""
+    soft_max = MAX_CHARS + 200
+
+    def flush(next_prefix: list[str] | None = None, *, carry_overlap: bool = True) -> None:
+        nonlocal cur, cur_len
+        if cur:
+            out.append("\n".join(cur))
+        overlap = ""
+        if carry_overlap and cur:
+            last = cur[-1]
+            if (len(last) <= 140 and " | " not in last and not last.startswith("· ")
+                    and last != heading and not last.endswith((":", "："))):
+                overlap = last
+        cur = []
+        if heading and heading != title:
+            cur.append(heading)
+        if overlap and (not next_prefix or overlap not in next_prefix) and overlap not in cur:
+            cur.append(overlap)
+        if next_prefix:
+            for p in next_prefix:
+                if p and p not in cur:
+                    cur.append(p)
+        cur_len = sum(len(x) + 1 for x in cur)
+
+    def push_line(line: str, limit: int = MAX_CHARS, *, carry_overlap: bool = True) -> None:
+        nonlocal cur_len
+        if cur and cur_len + len(line) > limit:
+            flush(carry_overlap=carry_overlap)
+        cur.append(line)
+        cur_len += len(line) + 1
+
+    for b in blocks:
+        kind = b.get("type")
+        if kind == "heading":
+            text = (b.get("text") or "").strip()
+            if not _keep_line(text):
+                continue
+            heading = text
+            if cur and cur_len > MAX_CHARS // 2:
+                flush(carry_overlap=False)
+            elif text not in cur:
+                push_line(text, carry_overlap=False)
+        elif kind == "paragraph":
+            p = _spans(b.get("spans") or []).strip()
+            if not _keep_line(p):
+                continue
+            while len(p) > MAX_CHARS:
+                at = _cut(p)
+                push_line(p[:at])
+                p = p[at:].lstrip()
+            if p:
+                push_line(p)
+        elif kind == "list":
+            items = [f"· {t}" for t in (_spans(item).strip() for item in b.get("items") or []) if _keep_line(t)]
+            if not items:
+                continue
+            intro = ""
+            if cur and cur[-1].endswith((":", "：")):
+                intro = cur.pop()
+                cur_len = sum(len(x) + 1 for x in cur)
+            block_lines = ([intro] if intro else []) + items
+            block_len = sum(len(x) + 1 for x in block_lines)
+            if block_len <= soft_max:
+                if cur and cur_len + block_len > soft_max:
+                    flush(carry_overlap=False)
+                for ln in block_lines:
+                    cur.append(ln)
+                    cur_len += len(ln) + 1
+            else:
+                if intro:
+                    if cur and cur_len + len(intro) + len(items[0]) + 2 > MAX_CHARS:
+                        flush(carry_overlap=False)
+                    cur.append(intro)
+                    cur_len += len(intro) + 1
+                for item in items:
+                    if cur and cur_len + len(item) > MAX_CHARS:
+                        flush([intro] if intro else None, carry_overlap=False)
+                    cur.append(item)
+                    cur_len += len(item) + 1
+        elif kind == "table":
+            cols = " | ".join(str(c).strip() for c in (b.get("columns") or []) if str(c).strip())
+            header = cols if _keep_line(cols) else ""
+            rows = []
+            for r in b.get("rows") or []:
+                line = " | ".join(str(c).strip() for c in r if str(c).strip())
+                if _keep_line(line):
+                    rows.append(line)
+            if not header and not rows:
+                continue
+            if header and cur and cur_len + len(header) + (len(rows[0]) if rows else 0) + 2 > soft_max:
+                flush(carry_overlap=False)
+            if header:
+                cur.append(header)
+                cur_len += len(header) + 1
+            for row in rows:
+                if cur and cur_len + len(row) > soft_max:
+                    flush([header] if header else None, carry_overlap=False)
+                cur.append(row)
+                cur_len += len(row) + 1
+
+    if cur:
+        out.append("\n".join(cur))
+    return [f"{title}\n{c}" for c in out if c.strip()]
 
 
 def _week() -> str:
@@ -193,11 +310,14 @@ async def hub_guide_docs(http: aiohttp.ClientSession, known: dict[str, str], ful
             if p["slug"] in known:
                 keep.add(p["slug"])     # a passing failure: keep the old chunks rather than drop them
             return []
-        text = guide_text(page.get("blocks") or [])
+        blocks = page.get("blocks") or []
+        text = guide_text(blocks)
         if len(text) < 40:
             return []
-        return _docs("hub_guide", p["slug"], page.get("url") or p.get("url"), page.get("title") or p["slug"],
-                     text, _stamp(p))
+        title = page.get("title") or p["slug"]
+        url = page.get("url") or p.get("url")
+        stamp = _stamp(page)
+        return [Doc("hub_guide", p["slug"], i, url, title, t, stamp) for i, t in enumerate(split_guide(title, blocks))]
 
     docs = [d for part in await asyncio.gather(*(one(p) for p in todo)) for d in part]
     return docs, keep

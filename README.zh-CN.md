@@ -208,6 +208,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_LLM_TIMEOUT` | `8` | 规则答不上的问题最多等模型几秒 |
 | `WXBOT_RAG_CACHE_DAYS` | `7` | 同一个问题的回答缓存几天 |
 | `WXBOT_RAG_RETRY` | `1` | 模型摘的句子一句都发不出去时，把原因告诉它，在后台再问一次；新回答通过同样的检查才写进缓存，下一个人问时直接用 |
+| `WXBOT_RAG_SYNC_RETRY` | `0` | 设成 `1`：摘句一句都发不出去，并且回复预算还剩至少 `WXBOT_RAG_SYNC_RETRY_MIN_S`（1.5 秒）时，马上再问一次，不只在后台重试 |
 | `WXBOT_ADMIN_NLP` | `1` | 仅对管理员开启自然语言问指令与口语增删改补解析（`0` 关闭大模型解析） |
 | `WXBOT_ADMIN_LLM_BASE` / `_KEY` / `_MODEL` / `_EXTRA` | 默认复用 `WXBOT_LLM_*` | 可选：单独为管理员助手指定另一个 OpenAI 兼容模型（如智谱 GLM-Flash 或千问） |
 | `WXBOT_TAVILY_KEY` | 无 | Tavily API 密钥：本地知识库与 RAG 未命中时，自动开启大模型改写检索词 + `monash.edu.my` / `monash.edu` 官网补充检索（仍走逐字原文摘录核对） |

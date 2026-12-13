@@ -74,7 +74,8 @@ SYSTEM_IDS = (
     "只挑直接回答这个问题的句子；资料讲的是别的情况（别的申请、别的校区、别的人群）就不要挑。"
     "提问的多是马来西亚校区的同学或家长：先挑马来西亚校区或各校区通用的句子。签证、保险这类澳洲和马来西亚规定不同的，"
     "可以再挑澳洲的句子，回复里会标明是澳洲的。\n"
-    "格式：每行一个编号，比如 [2.3]。最多 4 行，按回答问题的顺序排。\n"
+    "格式：每行一个编号，比如 [2.3]。最多 4 行，按回答问题的顺序排。"
+    "如果问题问了多个方面（比如条件、步骤、时间、费用），把能回答每个方面的句子都挑出来（最多 4 行），不要只挑第一句。\n"
     "资料里没有能直接回答问题的句子，就只回答：这个我不确定。"
 )
 LABELS = {"qa": "问答", "article": "马莫百科", "hub_guide": "官网", "hub_faq": "官方 FAQ"}
@@ -83,7 +84,7 @@ AU_LABEL = "澳洲校区页面，马来西亚校区可能不同"
 HEADINGS = {"my": "马来西亚校区：", "all": "各校区通用：", "au": "澳洲校区（澳大利亚的规定，马来西亚校区不一定一样）："}
 NOTE = "（以上是从资料里原样摘出的句子，完整内容和前后条件请看原文链接）"
 HARD_TIMEOUT_S = 20.0        # a call that ran past the reply keeps going this long, to fill the cache
-PASSAGE_CHARS = 600
+PASSAGE_CHARS = 800
 MAX_QUOTES = 4
 CURATED = ("qa", "hub_faq")  # taught Q&A and the Hub FAQ, written for these students and checked
 MIN_QUOTE = 6                # characters, so that a quote says something
@@ -377,6 +378,25 @@ def _list_block(h: Hit, at: int) -> str | None:
     return block
 
 
+def _colon_table_block(h: Hit, at: int) -> str | None:
+    """A colon intro line ("请改用以下键盘快捷键：") immediately followed by table rows ("复制 | Ctrl+C")."""
+    if h.source == "article":
+        return None
+    lines = h.text[at:].split("\n")
+    head = _FAQ_PREFIX.sub("", lines[0].strip()).strip()
+    if not head.endswith((":", "：")) or _LEANS_BACK.match(head) or _POINTS_UP.search(head):
+        return None
+    rows = []
+    for line in lines[1:]:
+        if " | " not in line:
+            break
+        rows.append(line.strip())
+    if not rows or len(rows) > MAX_ITEMS:
+        return None
+    block = "\n".join([head] + rows)
+    return block if len(block) <= MAX_BLOCK else None
+
+
 def _table_block(h: Hit, i: int) -> str | None:
     """The table row holding text[i] under the first row of its table, the Hub's column names, or None
     when the row is the first one."""
@@ -464,8 +484,12 @@ def _why_not(n: int, quote: str, hits: list[Hit], question: str = "") -> tuple[s
             return whole, "list item"
         shown = block
     elif _LEANS_ON.search(bare):
-        # "MPU 从 4 门变成 6 门：" with the list it opens.
-        block = _list_block(h, _line_at(h.text, span[0])[0]) if bare.endswith((":", "：")) else None
+        # "MPU 从 4 门变成 6 门：" with the list (or table) it opens.
+        if bare.endswith((":", "：")):
+            at = _line_at(h.text, span[0])[0]
+            block = _list_block(h, at) or _colon_table_block(h, at)
+        else:
+            block = None
         if block is None:
             return whole, "needs context"
         shown = block
@@ -590,7 +614,7 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
     if curated and other:
         c_scores = [hits[n - 1].rerank for n, _ in curated if hits[n - 1].rerank is not None]
         o_scores = [hits[n - 1].rerank for n, _ in other if hits[n - 1].rerank is not None]
-        curated_wins = (not c_scores or not o_scores) or (max(c_scores) > max(o_scores) + 0.05)
+        curated_wins = (not c_scores or not o_scores) or (max(o_scores) < 0.50 or max(c_scores) > max(o_scores) + 0.35)
         if curated_wins:
             # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia
             # page still says what holds here. A taught answer is the owner's own, and nothing is added to it.
@@ -708,7 +732,7 @@ class Rag:
         self.kb.db.execute("INSERT OR REPLACE INTO rag_cache(key, answer, detail, created_at, cited_ids)"
                            " VALUES (?,?,?,?,?)", (key, answer, detail, now, ",".join(str(h.id) for h in cited)))
 
-    async def _generate(self, key: str, question: str, hits: list[Hit]) -> Result:
+    async def _generate(self, key: str, question: str, hits: list[Hit], *, deadline: float | None = None) -> Result:
         ids = ",".join(str(h.id) for h in hits)
         try:
             reply = await llm.chat(self.http, messages(question, hits), timeout=HARD_TIMEOUT_S, model=self.model)
@@ -719,15 +743,34 @@ class Rag:
         found, why = quotes(reply.text, hits, question)
         text, cited = _render_cited(found, hits) if found else (None, [])
         tokens = reply.prompt_tokens + reply.completion_tokens
-        detail = f"chunks {ids} {why} {tokens}t {reply.seconds:.1f}s"
+        seconds = reply.seconds
+        detail = f"chunks {ids} {why} {tokens}t {seconds:.1f}s"
         if why == "uncited":
             log.info("rag: %s quoted nothing: %r", self.model, reply.text[:160])
+        retried_sync = False
+        if (text is None and config.RAG_SYNC_RETRY and why in ("uncited", "unsupported", "fragment")
+                and (deadline is None or deadline - time.monotonic() >= config.RAG_SYNC_RETRY_MIN_S)):
+            retried_sync = True
+            rem = HARD_TIMEOUT_S if deadline is None else min(HARD_TIMEOUT_S, max(1.0, deadline - time.monotonic()))
+            try:
+                reply2 = await llm.chat(self.http, retry_messages(question, hits, reply.text, why),
+                                        timeout=rem, model=self.model)
+                found2, why2 = quotes(reply2.text, hits, question)
+                tokens += reply2.prompt_tokens + reply2.completion_tokens
+                seconds += reply2.seconds
+                if found2:
+                    text, cited = _render_cited(found2, hits)
+                    detail = f"chunks {ids} {why2} {tokens}t {seconds:.1f}s sync-retry after {why}"
+                    log.info("rag: sync retry for %s found quotes after %s", ids, why)
+                    why = why2
+            except (llm.LLMError, TimeoutError) as exc:
+                log.info("rag: sync retry for %s failed: %s", ids, str(exc) or type(exc).__name__)
         if self.cache:
             self._store(key, text, detail, cited)
-        if text is None and self.retry and why in ("uncited", "unsupported", "fragment"):
+        if text is None and not retried_sync and self.retry and why in ("uncited", "unsupported", "fragment"):
             spawn(self._retry(key, question, hits, reply.text, why))
         # Both mean the passages do not back an answer: the question goes to the owner (Brain.answer).
-        return Result(text, detail, hits, cited, seconds=reply.seconds, tokens=tokens,
+        return Result(text, detail, hits, cited, seconds=seconds, tokens=tokens,
                       unsure=why in ("unsure", "unsupported", "fragment"))
 
     async def _retry(self, key: str, question: str, hits: list[Hit], first: str, why: str) -> str | None:
@@ -777,7 +820,7 @@ class Rag:
         if cached is not None:
             cached.seconds = time.monotonic() - start
             return cached
-        task = spawn(self._generate(key, question, hits))
+        task = spawn(self._generate(key, question, hits, deadline=start + timeout))
         left = timeout - (time.monotonic() - start)
         try:
             result = await asyncio.wait_for(asyncio.shield(task), max(left, 0.05))

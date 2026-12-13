@@ -28,6 +28,25 @@ POOL_PER_URL = 2    # diversify before slicing the reranker pool so one long pag
 LEX_MIN = float(os.environ.get("WXBOT_RAG_LEX_MIN", "0.3"))
 VEC_MIN = float(os.environ.get("WXBOT_RAG_VEC_MIN", "0.45"))
 
+# Default bilingual Monash synonyms for lexical retrieval (merged with owner-defined kv.synonyms).
+DEFAULT_SYNONYMS: tuple[list[str], ...] = (
+    ["超负荷", "overload"],
+    ["减课", "不足负荷", "underload"],
+    ["休学", "intermission"],
+    ["补考", "supplementary"],
+    ["延期", "特批", "extension", "special consideration"],
+    ["普拉托", "prato"],
+    ["学业进度委员会", "apc"],
+    ["成绩单", "transcript"],
+    ["学籍统计日", "census date"],
+    ["选课注册", "选课", "enrol", "enrolment"],
+    ["重新注册", "续注册", "re-enrol", "reenrol"],
+    ["荣誉学位", "honours"],
+    # Not OSHC: that is Australia's student cover, and a Malaysia question about 医保 must not pull it in.
+    ["医疗保险", "医保", "medical insurance"],
+    ["旅行补助", "旅行补助金", "travel grant"],
+)
+
 
 @dataclass
 class Hit:
@@ -79,7 +98,8 @@ class Retriever:
         if sig == self._sig:
             return
         rows = self._db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
-        rewrite = synonym_rewriter([g.split("=") for g in sig[3].split("\n") if "=" in g]) or (lambda text: text)
+        groups = list(DEFAULT_SYNONYMS) + [g.split("=") for g in sig[3].split("\n") if "=" in g]
+        rewrite = synonym_rewriter(groups) or (lambda text: text)
         if sig[3] != (self._sig or (None,) * 4)[3]:
             self._toks = {}
         # jieba takes seconds over a few thousand chunks; after a sync only the changed ones are cut again.
