@@ -148,6 +148,7 @@ class Result:
                                  # quotes is in them
     seconds: float = 0.0
     tokens: int = 0
+    omitted: list[tuple[int, str]] = field(default_factory=list)
 
 
 def normalise(question: str) -> str:
@@ -189,15 +190,52 @@ def _passage_limit(h: Hit) -> int:
     return 1200 if h.source == "qa" else PASSAGE_CHARS
 
 
-def messages(question: str, hits: list[Hit]) -> list[dict]:
+def _format_passage(index: int, h: Hit) -> str:
+    limit = _passage_limit(h)
+    if config.RAG_PICK == "ids":
+        body = "\n".join(f"[{index}.{k}] {_tidy(h.text[a:b])}" for k, (a, b) in enumerate(_spans(h, limit), 1))
+    else:
+        body = h.text[:limit]
+    return f"[{index}] {_label(h)}《{h.title}》\n{body}"
+
+
+def pack_hits(question: str, hits: list[Hit], budget_chars: int = 0) -> tuple[list[Hit], list[tuple[int, str]]]:
+    """Deduplicate identical passages and, when budget_chars > 0, enforce a 10% safety margin atomically."""
+    unique: list[Hit] = []
+    omitted: list[tuple[int, str]] = []
+    seen: set[str] = set()
+    for h in hits:
+        sig = _squash(h.text[:_passage_limit(h)])
+        if sig in seen:
+            omitted.append((h.id, "duplicate"))
+            continue
+        seen.add(sig)
+        unique.append(h)
+
+    if budget_chars <= 0:
+        return unique, omitted
+
+    safe_budget = int(budget_chars * 0.9)
+    overhead = len(system()) + len(f"问题：{question}\n\n资料：") + 2
+    kept: list[Hit] = []
+    used = overhead
+    for h in unique:
+        block = _format_passage(len(kept) + 1, h)
+        cost = len(block) + 2
+        if kept and used + cost > safe_budget:
+            omitted.append((h.id, "budget_exceeded"))
+            continue
+        kept.append(h)
+        used += cost
+    return kept, omitted
+
+
+def messages(question: str, hits: list[Hit], *, budget_chars: int | None = None) -> list[dict]:
+    if budget_chars is not None and budget_chars > 0:
+        hits = pack_hits(question, hits, budget_chars)[0]
     parts = [f"问题：{question}", "", "资料："]
     for i, h in enumerate(hits, 1):
-        limit = _passage_limit(h)
-        if config.RAG_PICK == "ids":
-            body = "\n".join(f"[{i}.{k}] {_tidy(h.text[a:b])}" for k, (a, b) in enumerate(_spans(h, limit), 1))
-        else:
-            body = h.text[:limit]
-        parts.append(f"[{i}] {_label(h)}《{h.title}》\n{body}")
+        parts.append(_format_passage(i, h))
     return [{"role": "system", "content": system()}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
@@ -712,7 +750,8 @@ class Rag:
     def _key(self, question: str, hits: list[Hit]) -> str:
         # The prompt is part of the key: an answer made before it changed is not reused.
         passages = "\0".join(f"{h.id}:{h.text}" for h in hits)
-        return hashlib.sha1(f"cited-v1\0{self.model}\0{system()}\0{normalise(question)}\0{passages}".encode()).hexdigest()
+        budget = f"\0b={config.RAG_PROMPT_BUDGET}" if config.RAG_PROMPT_BUDGET > 0 else ""
+        return hashlib.sha1(f"cited-v1\0{self.model}\0{system()}\0{normalise(question)}\0{passages}{budget}".encode()).hexdigest()
 
     def _cached(self, key: str, hits: list[Hit]) -> Result | None:
         row = self.kb.db.execute("SELECT answer, detail, cited_ids FROM rag_cache WHERE key=? AND created_at>?",
@@ -733,18 +772,20 @@ class Rag:
                            " VALUES (?,?,?,?,?)", (key, answer, detail, now, ",".join(str(h.id) for h in cited)))
 
     async def _generate(self, key: str, question: str, hits: list[Hit], *, deadline: float | None = None) -> Result:
-        ids = ",".join(str(h.id) for h in hits)
+        kept, omitted = pack_hits(question, hits, config.RAG_PROMPT_BUDGET)
+        ids = ",".join(str(h.id) for h in kept)
+        omit_note = f" omitted={len(omitted)}({','.join(sorted({r for _, r in omitted}))})" if omitted else ""
         try:
-            reply = await llm.chat(self.http, messages(question, hits), timeout=HARD_TIMEOUT_S, model=self.model)
+            reply = await llm.chat(self.http, messages(question, kept), timeout=HARD_TIMEOUT_S, model=self.model)
         except (llm.LLMError, TimeoutError) as exc:
             # Not cached: a passing failure must not stick to the question for a week.
             log.warning("rag: %s failed: %s", self.model, str(exc) or type(exc).__name__)
-            return Result(None, f"chunks {ids} error", hits)
-        found, why = quotes(reply.text, hits, question)
-        text, cited = _render_cited(found, hits) if found else (None, [])
+            return Result(None, f"chunks {ids} error{omit_note}", kept, omitted=omitted)
+        found, why = quotes(reply.text, kept, question)
+        text, cited = _render_cited(found, kept) if found else (None, [])
         tokens = reply.prompt_tokens + reply.completion_tokens
         seconds = reply.seconds
-        detail = f"chunks {ids} {why} {tokens}t {seconds:.1f}s"
+        detail = f"chunks {ids} {why} {tokens}t {seconds:.1f}s{omit_note}"
         if why == "uncited":
             log.info("rag: %s quoted nothing: %r", self.model, reply.text[:160])
         retried_sync = False
@@ -753,14 +794,14 @@ class Rag:
             retried_sync = True
             rem = HARD_TIMEOUT_S if deadline is None else min(HARD_TIMEOUT_S, max(1.0, deadline - time.monotonic()))
             try:
-                reply2 = await llm.chat(self.http, retry_messages(question, hits, reply.text, why),
+                reply2 = await llm.chat(self.http, retry_messages(question, kept, reply.text, why),
                                         timeout=rem, model=self.model)
-                found2, why2 = quotes(reply2.text, hits, question)
+                found2, why2 = quotes(reply2.text, kept, question)
                 tokens += reply2.prompt_tokens + reply2.completion_tokens
                 seconds += reply2.seconds
                 if found2:
-                    text, cited = _render_cited(found2, hits)
-                    detail = f"chunks {ids} {why2} {tokens}t {seconds:.1f}s sync-retry after {why}"
+                    text, cited = _render_cited(found2, kept)
+                    detail = f"chunks {ids} {why2} {tokens}t {seconds:.1f}s sync-retry after {why}{omit_note}"
                     log.info("rag: sync retry for %s found quotes after %s", ids, why)
                     why = why2
             except (llm.LLMError, TimeoutError) as exc:
@@ -768,10 +809,10 @@ class Rag:
         if self.cache:
             self._store(key, text, detail, cited)
         if text is None and not retried_sync and self.retry and why in ("uncited", "unsupported", "fragment"):
-            spawn(self._retry(key, question, hits, reply.text, why))
+            spawn(self._retry(key, question, kept, reply.text, why))
         # Both mean the passages do not back an answer: the question goes to the owner (Brain.answer).
-        return Result(text, detail, hits, cited, seconds=seconds, tokens=tokens,
-                      unsure=why in ("unsure", "unsupported", "fragment"))
+        return Result(text, detail, kept, cited, seconds=seconds, tokens=tokens,
+                      unsure=why in ("unsure", "unsupported", "fragment"), omitted=omitted)
 
     async def _retry(self, key: str, question: str, hits: list[Hit], first: str, why: str) -> str | None:
         """Ask once more with the reasons the first quotes were dropped. Only a reply that passes the same

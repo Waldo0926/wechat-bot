@@ -198,6 +198,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
 | `WXBOT_RERANK_REMOTE_POOL` / `WXBOT_RAG_CANDIDATES` | `50` / `80` | 远程重排的多样化候选池大小与每路 RRF 候选数（本地 CPU 重排仍限制在 `WXBOT_RERANK_POOL`，默认 `10`） |
 | `WXBOT_RERANK_MIN` / `WXBOT_RERANK_CHUNK_MIN` | `0.02` / `0.002` | 远程 sigmoid 重排的相关性下限：第一名低于 `RERANK_MIN` 直接判无命中，低于 `RERANK_CHUNK_MIN` 的尾部噪声片段不进提示词 |
 | `WXBOT_RAG_LIMIT` | `6` | 传给 RAG 提示词的片段数量 |
+| `WXBOT_RAG_PROMPT_BUDGET` | `0` | 可选的 RAG 提示词字符预算（`0` 为关闭）；预留 10% 安全余量，去重并整段剔除超预算尾部片段，保持引用编号一致 |
 | `WXBOT_MODELS_DIR` | `data/models` | 向量模型下载到哪 |
 | `WXBOT_RAG_LEX_MIN` / `WXBOT_RAG_VEC_MIN` | `0.3` / `0.45` | 低于这两个分数的片段不算检索结果（词语覆盖率 / 余弦相似度） |
 | `WXBOT_RAG` | `0` | `1` 打开 RAG 回答（需要先建索引、配 key） |

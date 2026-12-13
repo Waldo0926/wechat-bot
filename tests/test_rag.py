@@ -932,3 +932,40 @@ def test_default_synonyms_keep_campuses_apart():
     words = {w.lower() for group in DEFAULT_SYNONYMS for w in group}
     # Australia-only names must not become synonyms of general words (AGENTS.md: keep campuses separate).
     assert not words & {"oshc", "coe", "esos", "centrelink", "hecs-help", "fee-help", "os-help"}
+
+
+def test_rag_pack_hits_deduplicates_and_enforces_prompt_budget_safety_margin(kb, monkeypatch):
+    # 1. Duplicate passages are dropped and budget_chars enforces a 10% safety margin atomically.
+    h1 = hit(1, "qa", None, "续签材料", "答：续签需要提供有效护照和成绩单。")
+    h_dup = hit(2, "hub_guide", "https://www.monash.edu.my/visa", "续签材料", "答：续签需要提供 有效护照和成绩单。")
+    h3 = hit(3, "hub_guide", "https://www.monash.edu.my/fees", "续签费用", "续签费用需在 EMGS 门户在线缴纳，" + "详细说明。" * 40)
+    base_len = len(rag.system()) + len("问题：续签要准备什么\n\n资料：") + len("[1] 问答 #1：续签材料\n答：续签需要提供有效护照和成绩单。") + 60
+    budget = int(base_len / 0.9) + 10
+    kept, omitted = rag.pack_hits("续签要准备什么", [h1, h_dup, h3], budget_chars=budget)
+    assert [h.id for h in kept] == [1]
+    assert omitted == [(2, "duplicate"), (3, "budget_exceeded")]
+
+    # Tight budget still preserves at least the top-ranked unique passage.
+    kept_min, omitted_min = rag.pack_hits("续签要准备什么", [h1, h3], budget_chars=100)
+    assert [h.id for h in kept_min] == [1]
+    assert omitted_min == [(3, "budget_exceeded")]
+
+    # 2. End-to-end Rag._generate uses kept passage indices and records omitted reasons in detail.
+    Chunks(kb).sync("hub_guide", [
+        Doc("hub_guide", "g1", 0, "https://www.monash.edu.my/a", "签证续签",
+            "签证续签\n什么时候申请续签：提前三个月在 EMGS 提交续签申请。"),
+        Doc("hub_guide", "g2", 0, "https://www.monash.edu.my/b", "续签申请补充",
+            "续签申请补充\n什么时候申请续签补充材料：" + "补充条款说明内容。" * 25),
+    ])
+    monkeypatch.setattr(config, "RAG_PROMPT_BUDGET", budget)
+    fake = FakeLLM()
+    fake.reply = "[1] 什么时候申请续签：提前三个月在 EMGS 提交续签申请"
+
+    async def steps(b):
+        return await b.answer("什么时候申请续签")
+
+    reply, route, detail = run(kb, fake, steps, monkeypatch)
+    assert route == "rag" and "EMGS" in reply
+    assert "omitted=" in detail and "(budget_exceeded)" in detail
+    assert len(fake.requests) == 1
+    assert "补充条款说明内容" not in fake.requests[0][1]["messages"][1]["content"]
