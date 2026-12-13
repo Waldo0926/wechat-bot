@@ -105,6 +105,9 @@ RERANK_MIN = float(os.environ.get("WXBOT_RERANK_MIN", "0.02"))
 RERANK_CHUNK_MIN = float(os.environ.get("WXBOT_RERANK_CHUNK_MIN", "0.002"))
 RERANK_TOKENS = int(os.environ.get("WXBOT_RERANK_TOKENS", "256"))
 RAG_LIMIT = int(os.environ.get("WXBOT_RAG_LIMIT", "6"))
+# Optional character budget for the RAG prompt (system + question + passages), reserving a 10% safety
+# margin and omitting trailing passages atomically without cutting mid-sentence. 0 disables capping (issue #114).
+RAG_PROMPT_BUDGET = int(os.environ.get("WXBOT_RAG_PROMPT_BUDGET", "0") or 0)
 # Or a reranker on another machine that takes {query, documents, top_n, model}, e.g. our GPU box's
 # http://127.0.0.1:11436/v1/rerank through the tunnel. Tried first; when it fails or takes longer than
 # RERANK_TIMEOUT the local RERANK_MODEL above is used (if set), else the search order stays as it is.

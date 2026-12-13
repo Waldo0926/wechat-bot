@@ -6,6 +6,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-13
 
 ### Added / 新增
+- **Optional RAG prompt character budget with 10% safety margin (`WXBOT_RAG_PROMPT_BUDGET`).** Deduplicates identical retrieved passages before calling the model, reserves a 10% safety margin when a character budget is configured (`0` = off by default), omits trailing passages atomically without cutting mid-sentence, keeps the top passage, and records omitted chunk ids/reasons on `rag.Result` and in `detail` (for issue #114). /
+  **可选 RAG 提示词字符预算与 10% 安全余量（`WXBOT_RAG_PROMPT_BUDGET`）。** 调用模型前先去除完全重复的检索片段；开启字符预算（默认 `0` 关闭）时预留 10% 安全余量并整段剔除超出预算的尾部片段，至少保留首条片段，同时把跳过片段的编号与原因记入 `rag.Result` 和日志 `detail`（服务 #114 本地模型延迟调优）
 - **Old versions of every Q&A pair, and 撤销 that survives a deploy.** Before an answer, a phrasing or a link changes,
   or a pair is deleted, merged or overwritten by `import-qa --replace`, the pair is copied into a new `qa_revision`
   table (the newest 20 per pair). Matching never reads it, so a replaced answer cannot come back as a reply.
