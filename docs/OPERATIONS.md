@@ -453,9 +453,7 @@ questions. The rules and the baseline use no model and can take the whole set.
 
 The question text goes to the model's provider (no user id). Answers are cached in `rag_cache` by a hash of the question
 for `WXBOT_RAG_CACHE_DAYS` (7); a call that ran past the reply still finishes in the background and fills the cache.
-When none of a reply's quotes could be sent, the reasons go back to the model once, in the background
-(`WXBOT_RAG_RETRY=1`); the log says `rag: retry for … found quotes` or `still has nothing to send`, and a cached
-answer from a retry has `retry after …` in its detail.
+When none of a reply's quotes could be sent, the reasons go back to the model once in the background (`WXBOT_RAG_RETRY=1`, or immediately inside the remaining reply budget when `WXBOT_RAG_SYNC_RETRY=1` and at least `WXBOT_RAG_SYNC_RETRY_MIN_S` (1.5 s) remain); the log says `rag: retry for … found quotes` or `still has nothing to send`, and a cached answer from a retry has `retry after …` in its detail.
 
 **Picking sentences by number.** With `WXBOT_RAG_PICK=ids` each passage is shown as numbered sentences (`[2.3] …`)
 and the model answers with numbers only; the code copies those sentences and runs the same checks as for quotes.
@@ -466,6 +464,8 @@ and judging (2026-12-06, the judge of `wxbot/evaluate.py`), the right answers on
 1800 a question). Turn it on with `WXBOT_RAG_PICK=ids` in `.env` and a restart; the cache key includes the prompt, so
 old answers are not reused. Try it on the live model with a small `eval --sample` first: the numbers above are from
 one local model.
+
+**Prompt character budget.** Set `WXBOT_RAG_PROMPT_BUDGET` (default `0`, off) to cap the prompt sent to the model when tuning local-model latency (issue #114). Before calling the model, `rag.pack_hits()` removes whitespace-identical duplicate passages (`duplicate`), reserves a 10% safety margin when a positive budget is configured, and drops trailing chunks atomically (`budget_exceeded`) while always keeping hit #1 and keeping `[n]` citation indices aligned across prompts and quotes. Any positive budget is part of the `rag_cache` key so tuned runs do not reuse unbudgeted entries; check `detail` in logs or `ask --rag` output for `omitted=...(duplicate/budget_exceeded)`.
 
 Alert delivery accounting: normal cooldown starts after success. A failed delivery remains eligible for retry on the next matching event after 60 seconds; no new timer is installed. Raw log content is kept local. If the only admins belong to MP/PC channels, use the configured MonashGuide owner fallback instead of treating an empty ClawBot recipient list as success. This change is tested locally and is not a production deployment.
 
