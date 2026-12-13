@@ -6,6 +6,7 @@ every answer can be traced back to the row it came from.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import sqlite3
@@ -29,7 +30,9 @@ CREATE TABLE IF NOT EXISTS qa (
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
     hits INTEGER NOT NULL DEFAULT 0,
-    source TEXT NOT NULL DEFAULT 'owner'  -- owner | auto_web | auto_ai
+    source TEXT NOT NULL DEFAULT 'owner', -- owner | auto_web | auto_ai
+    synced_at REAL,                       -- updated_at when import-qa last found it the same as a file
+    review_after REAL                     -- 复查: remind the owner in the 22:00 digest from this time on
 );
 -- Every way of asking a qa row. The first one added is the "main" question.
 CREATE TABLE IF NOT EXISTS qa_phrase (
@@ -105,6 +108,20 @@ CREATE TABLE IF NOT EXISTS kb_proposal (
     status TEXT NOT NULL DEFAULT 'open',   -- open | approved | rejected
     created_at REAL NOT NULL
 );
+-- A pair as it was before an edit, a phrasing change, a merge, an import or a delete. The matcher never
+-- reads this table, so a replaced answer cannot come back as a reply; 撤销, 历史 and 回滚 read it.
+-- No foreign key: the old versions of a deleted pair are what brings it back.
+CREATE TABLE IF NOT EXISTS qa_revision (
+    id INTEGER PRIMARY KEY,
+    qa_id INTEGER NOT NULL,
+    action TEXT NOT NULL,         -- update | phrases | delete | import | rollback
+    answer TEXT NOT NULL,
+    url TEXT,
+    phrases TEXT NOT NULL,        -- JSON list, the first one is the main question
+    source TEXT,
+    at REAL NOT NULL              -- when this version was replaced
+);
+CREATE INDEX IF NOT EXISTS revision_by_qa ON qa_revision(qa_id, id);
 -- take_outbox runs on every 公众号 message, open_pending on every miss; the log only grows.
 CREATE INDEX IF NOT EXISTS outbox_by_user ON outbox(user_id, delivered_at);
 CREATE INDEX IF NOT EXISTS pending_by_status ON pending(status);
@@ -122,6 +139,9 @@ STOPWORDS = set(
     "a an the is are was were do does did i you we to of in on for and or how what when where which "
     "can could should would will my me it this that there any".split()
 )
+
+# Old versions kept per pair (qa_revision).
+REVISIONS_KEPT = 20
 
 _CJK = re.compile(r"[一-鿿]+")
 _WORD = re.compile(r"[a-z0-9]+|[一-鿿]+")
@@ -454,6 +474,10 @@ class KB:
         qa_cols = {r["name"] for r in self.db.execute("PRAGMA table_info(qa)")}
         if "source" not in qa_cols:
             self.db.execute("ALTER TABLE qa ADD COLUMN source TEXT NOT NULL DEFAULT 'owner'")
+        if "synced_at" not in qa_cols:
+            self.db.execute("ALTER TABLE qa ADD COLUMN synced_at REAL")
+        if "review_after" not in qa_cols:
+            self.db.execute("ALTER TABLE qa ADD COLUMN review_after REAL")
 
     # -- indexes ---------------------------------------------------------------------------
     def _current_data_version(self) -> int:
@@ -625,11 +649,15 @@ class KB:
         return out[:limit]
 
     # -- qa ----------------------------------------------------------------------------------
-    def add_qa(self, question: str, answer: str, url: str | None = None, *, source: str = "owner") -> int:
+    def add_qa(self, question: str, answer: str, url: str | None = None, *, source: str = "owner",
+               qa_id: int | None = None) -> int:
+        """qa_id: bring a deleted pair back under its old number, when nothing has taken it since."""
         now = time.time()
         with self._lock:
-            cur = self.db.execute("INSERT INTO qa(answer, url, created_at, updated_at, source) VALUES (?,?,?,?,?)",
-                                  (answer, url, now, now, source))
+            if qa_id is not None and self.get_qa(qa_id):
+                qa_id = None
+            cur = self.db.execute("INSERT INTO qa(id, answer, url, created_at, updated_at, source) VALUES (?,?,?,?,?,?)",
+                                  (qa_id, answer, url, now, now, source))
             qa_id = cur.lastrowid
             self.db.execute("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", (qa_id, question))
             self._invalidate()
@@ -732,6 +760,8 @@ class KB:
         with self._lock:
             if not self.db.execute("SELECT 1 FROM qa WHERE id=?", (qa_id,)).fetchone():
                 return False
+            if self.phrases(qa_id) != clean:
+                self._keep_version(qa_id, "phrases")
             self.db.execute("DELETE FROM qa_phrase WHERE qa_id=?", (qa_id,))
             self.db.executemany("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", [(qa_id, p) for p in clean])
             self._invalidate()
@@ -745,21 +775,104 @@ class KB:
             hit = self.db.execute("SELECT id FROM qa_phrase WHERE qa_id=? AND text=?", (qa_id, text)).fetchone()
             if not hit or hit["id"] == ids[0]:
                 return False
+            self._keep_version(qa_id, "phrases")
             self.db.execute("DELETE FROM qa_phrase WHERE id=?", (hit["id"],))
             self._invalidate()
         return True
 
-    def update_qa(self, qa_id: int, answer: str, url: str | None = None) -> bool:
+    def update_qa(self, qa_id: int, answer: str, url: str | None = None, *, action: str = "update") -> bool:
         with self._lock:
-            cur = self.db.execute("UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=? WHERE id=?",
-                                  (answer, url, time.time(), qa_id))
+            row = self.get_qa(qa_id)
+            if not row:
+                return False
+            if row["answer"] != answer or (url is not None and url != row["url"]):
+                self._keep_version(qa_id, action)
+            now = time.time()
+            # A new answer after the 复查 date came is the check itself; a date still ahead stays.
+            due = row["review_after"] is not None and row["review_after"] <= now
+            cur = self.db.execute(
+                "UPDATE qa SET answer=?, url=COALESCE(?, url), updated_at=?, "
+                "review_after=CASE WHEN ? THEN NULL ELSE review_after END WHERE id=?",
+                (answer, url, now, due, qa_id))
         return cur.rowcount > 0
+
+    # -- 复查: answers that go stale on a date (the group filling up, this year's deadlines) ---------------
+    def set_review(self, qa_id: int, at: float | None) -> bool:
+        cur = self.db.execute("UPDATE qa SET review_after=? WHERE id=?", (at, qa_id))
+        return cur.rowcount > 0
+
+    def due_reviews(self, now: float | None = None) -> list[sqlite3.Row]:
+        """Pairs whose 复查 date has come, with their first phrasing as question."""
+        return self.db.execute(
+            "SELECT qa.id, qa.answer, qa.review_after, "
+            "(SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa WHERE review_after IS NOT NULL AND review_after<=? ORDER BY review_after",
+            (now if now is not None else time.time(),)).fetchall()
+
+    def upcoming_reviews(self, limit: int = 20) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT qa.id, qa.review_after, "
+            "(SELECT text FROM qa_phrase WHERE qa_id=qa.id ORDER BY id LIMIT 1) AS question "
+            "FROM qa WHERE review_after IS NOT NULL ORDER BY review_after LIMIT ?", (limit,)).fetchall()
 
     def delete_qa(self, qa_id: int) -> bool:
         with self._lock:
+            self._keep_version(qa_id, "delete")
             cur = self.db.execute("DELETE FROM qa WHERE id=?", (qa_id,))
             self._invalidate()
         return cur.rowcount > 0
+
+    # -- old versions --------------------------------------------------------------------------
+    def _keep_version(self, qa_id: int, action: str) -> int | None:
+        """Copy the pair as it is now into qa_revision before it changes. Called with the lock held."""
+        row = self.get_qa(qa_id)
+        if not row:
+            return None
+        cur = self.db.execute(
+            "INSERT INTO qa_revision(qa_id, action, answer, url, phrases, source, at) VALUES (?,?,?,?,?,?,?)",
+            (qa_id, action, row["answer"], row["url"], json.dumps(self.phrases(qa_id), ensure_ascii=False),
+             row["source"], time.time()))
+        # Enough to step back through a busy week of edits; older ones are not worth the space.
+        self.db.execute(
+            "DELETE FROM qa_revision WHERE qa_id=? AND id NOT IN "
+            "(SELECT id FROM qa_revision WHERE qa_id=? ORDER BY id DESC LIMIT ?)",
+            (qa_id, qa_id, REVISIONS_KEPT))
+        return cur.lastrowid
+
+    def history(self, qa_id: int, limit: int = REVISIONS_KEPT) -> list[sqlite3.Row]:
+        """Old versions of a pair, newest first."""
+        return self.db.execute("SELECT * FROM qa_revision WHERE qa_id=? ORDER BY id DESC LIMIT ?",
+                               (qa_id, limit)).fetchall()
+
+    def get_revision(self, rev_id: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM qa_revision WHERE id=?", (rev_id,)).fetchone()
+
+    def restore_revision(self, rev_id: int) -> tuple[int, int | None] | None:
+        """Put an old version back: its answer, link and phrasings. A deleted pair comes back under its old
+        number when that number is free. Returns (pair id, id of the version it replaced, None when the pair
+        had been deleted), or None when there is no such version."""
+        rev = self.get_revision(rev_id)
+        if not rev:
+            return None
+        phrases = [p for p in json.loads(rev["phrases"]) if p.strip()] or ["(no phrasing)"]
+        with self._lock:
+            qa_id = rev["qa_id"]
+            if self.get_qa(qa_id):
+                replaced = self._keep_version(qa_id, "rollback")
+                self.db.execute("UPDATE qa SET answer=?, url=?, updated_at=? WHERE id=?",
+                                (rev["answer"], rev["url"], time.time(), qa_id))
+                self.db.execute("DELETE FROM qa_phrase WHERE qa_id=?", (qa_id,))
+                self.db.executemany("INSERT INTO qa_phrase(qa_id, text) VALUES (?,?)", [(qa_id, p) for p in phrases])
+                self._invalidate()
+                return qa_id, replaced
+            qa_id = self.add_qa(phrases[0], rev["answer"], rev["url"], source=rev["source"] or "owner", qa_id=qa_id)
+            for p in phrases[1:]:
+                self.add_phrase(qa_id, p)
+        return qa_id, None
+
+    def latest_revision(self, qa_id: int) -> sqlite3.Row | None:
+        return self.db.execute("SELECT * FROM qa_revision WHERE qa_id=? ORDER BY id DESC LIMIT 1",
+                               (qa_id,)).fetchone()
 
     def get_qa(self, qa_id: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM qa WHERE id=?", (qa_id,)).fetchone()
@@ -861,6 +974,20 @@ class KB:
 
     def get_pending(self, pid: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM pending WHERE id=?", (pid,)).fetchone()
+
+    def forward_stats(self, days: float) -> dict[str, int]:
+        """Questions sent to the owner in the last `days`, by what became of them: open, answered, ignored.
+        What he ignores is mostly what should not have reached him (owner, 2026-11-16)."""
+        rows = self.db.execute("SELECT status, COUNT(*) FROM pending WHERE created_at>? GROUP BY status",
+                               (time.time() - days * 86400,)).fetchall()
+        out = {"open": 0, "answered": 0, "ignored": 0}
+        out.update({status: n for status, n in rows})
+        return out
+
+    def ignored_questions(self, days: float, limit: int = 5) -> list[str]:
+        rows = self.db.execute("SELECT question FROM pending WHERE status='ignored' AND created_at>? "
+                               "ORDER BY id DESC LIMIT ?", (time.time() - days * 86400, limit)).fetchall()
+        return [r["question"].replace("\n", " / ") for r in rows]
 
     def close_pending(self, pid: int, status: str, qa_id: int | None = None) -> None:
         self.db.execute("UPDATE pending SET status=?, qa_id=? WHERE id=?", (status, qa_id, pid))
@@ -1038,12 +1165,17 @@ class KB:
         return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
                 for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
 
-    def import_qa(self, items: list[dict], replace: bool = False) -> tuple[int, int, int]:
+    def import_qa(self, items: list[dict], replace: bool = False, *, force: bool = False,
+                  kept: list[tuple[int, str]] | None = None) -> tuple[int, int, int]:
         """Add exported pairs. One whose first phrasing and answer are already here is not added again,
         but phrasings it is missing are added to it, so a file can grow new phrasings for pairs that are
         live. With replace, a pair here with the same first phrasing but another answer gets the file's
         answer and link (it keeps its number and hits) instead of a second copy. Importing the same file
-        twice changes nothing. Returns (pairs added, phrasings added, answers replaced)."""
+        twice changes nothing. Returns (pairs added, phrasings added, answers replaced).
+
+        The live bot is also taught by chat, so a file can be behind it. replace leaves alone a pair that
+        changed on the bot since an import last found it the same as a file (edited_since_import) and adds
+        (id, first phrasing) to `kept`, unless force. A replaced answer is kept in qa_revision either way."""
         known, by_first = {}, {}
         for r in self.db.execute("SELECT id, answer FROM qa ORDER BY id").fetchall():
             first = (self.phrases(r["id"])[:1] or [""])[0]
@@ -1056,10 +1188,16 @@ class KB:
                 continue
             key = phrases[0] + "\0" + item["answer"]
             if key not in known and replace and phrases[0] in by_first:
-                self.update_qa(by_first[phrases[0]], item["answer"], item.get("url"))
-                known[key] = by_first[phrases[0]]
+                live_id = by_first[phrases[0]]
+                if not force and self.edited_since_import(live_id):
+                    if kept is not None:
+                        kept.append((live_id, phrases[0]))
+                    continue
+                self.update_qa(live_id, item["answer"], item.get("url"), action="import")
+                known[key] = live_id
                 replaced += 1
             if key in known:
+                self._mark_synced(known[key])
                 have = set(self.phrases(known[key]))
                 for p in phrases[1:]:
                     if p not in have and self.add_phrase(known[key], p):
@@ -1070,5 +1208,40 @@ class KB:
             for p in phrases[1:]:
                 self.add_phrase(qa_id, p)
             known[key] = qa_id
+            self._mark_synced(qa_id)
             added += 1
         return added, new_phrases, replaced
+
+    def _mark_synced(self, qa_id: int) -> None:
+        self.db.execute("UPDATE qa SET synced_at=updated_at WHERE id=?", (qa_id,))
+
+    def edited_since_import(self, qa_id: int) -> bool:
+        """The pair was taught or changed on the bot since import-qa last found it the same as a file. A pair
+        no import has seen yet (taught by chat, or from before this was recorded) counts as changed."""
+        row = self.get_qa(qa_id)
+        if not row:
+            return False
+        return row["synced_at"] is None or row["updated_at"] > row["synced_at"]
+
+    def diff_qa(self, items: list[dict]) -> dict[str, list[tuple[int, str]]]:
+        """How the files in `items` differ from the live bot, read only. Keys: 'differs' (same first
+        phrasing, another answer or link), 'live_newer' (of those, changed on the bot since the last
+        import, which replace would keep), 'live_only' (taught by the owner on the bot, in no file)."""
+        files = {}
+        for item in items:
+            phrases = [p for p in item.get("phrases") or [] if p.strip()]
+            if phrases and item.get("answer"):
+                files.setdefault(phrases[0], item)
+        out: dict[str, list[tuple[int, str]]] = {"differs": [], "live_newer": [], "live_only": []}
+        for r in self.db.execute("SELECT id, answer, url, source FROM qa ORDER BY id").fetchall():
+            first = (self.phrases(r["id"])[:1] or [""])[0]
+            item = files.get(first)
+            if item is None:
+                if r["source"] == "owner":
+                    out["live_only"].append((r["id"], first))
+                continue
+            if item["answer"] != r["answer"] or (item.get("url") or None) != (r["url"] or None):
+                out["differs"].append((r["id"], first))
+                if self.edited_since_import(r["id"]):
+                    out["live_newer"].append((r["id"], first))
+        return out

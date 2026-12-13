@@ -136,9 +136,15 @@ class MPServer:
             self.inflight[key] = task
             task.add_done_callback(lambda t: self._finish(key, t))
         await asyncio.shield(task)
+        if self.inflight.get(key) is task:
+            # Done, but its callback is still queued (call_soon). A retry that arrives in that gap found the
+            # task in flight, got it back already finished and read an empty reply: WeChat then showed nothing.
+            self._finish(key, task)
         return self.done.get(key, (now, ""))[1]
 
-    def _finish(self, key: str, task: asyncio.Task[str]) -> None:
+    def _finish(self, key: str, task: asyncio.Future[str]) -> None:
+        if self.inflight.get(key) is not task:
+            return                                      # already run by _once
         self.inflight.pop(key, None)
         user = self.late.pop(key, None)
         if not task.cancelled() and task.exception() is None:

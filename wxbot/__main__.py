@@ -1,4 +1,4 @@
-"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,
+"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,
 index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff}"""
 from __future__ import annotations
 
@@ -104,6 +104,20 @@ def _status() -> None:
     }, ensure_ascii=False, indent=1))
 
 
+def _qa_diff(files: list[str]) -> None:
+    """The files in qa/ and the live bot are both taught, so either can be ahead. Read only."""
+    items = [it for f in files for it in json.loads(Path(f).read_text(encoding="utf-8"))]
+    diff = KB(config.DB_FILE).diff_qa(items)
+    newer = {qa_id for qa_id, _ in diff["live_newer"]}
+    print(f"{len(diff['differs'])} pairs answer differently from the files"
+          f" ({len(newer)} of them changed on the bot since the last import):")
+    for qa_id, first in diff["differs"]:
+        print(f"  #{qa_id} {'changed on the bot' if qa_id in newer else 'only the file changed'}  {first}")
+    print(f"{len(diff['live_only'])} pairs taught on the bot are in none of these files:")
+    for qa_id, first in diff["live_only"]:
+        print(f"  #{qa_id} {first}")
+
+
 def _backup(directory: Path, keep: int) -> None:
     """kb-YYYYmmdd-HHMMSS.sqlite in directory, keeping the newest `keep` (issue #1)."""
     dest = directory / time.strftime("kb-%Y%m%d-%H%M%S.sqlite")
@@ -173,6 +187,10 @@ def main() -> None:
     im = sub.add_parser("import-qa")
     im.add_argument("file")
     im.add_argument("--replace", action="store_true", help="give pairs with the same first phrasing the file's answer")
+    im.add_argument("--force", action="store_true",
+                    help="with --replace, also replace pairs changed on the bot since the last import")
+    qd = sub.add_parser("qa-diff", help="compare Q&A files with the live bot without changing anything")
+    qd.add_argument("files", nargs="+")
     ix = sub.add_parser("index", help="build or update the chunk index for the RAG mode")
     ix.add_argument("--full", action="store_true", help="fetch every Monash Hub page again, not only changed ones")
     ix.add_argument("--no-hub", action="store_true", help="only taught Q&A and articles")
@@ -244,11 +262,20 @@ def main() -> None:
     elif args.cmd == "import-qa":
         items = json.loads(Path(args.file).read_text(encoding="utf-8"))
         kb = KB(config.DB_FILE)
-        added, phrases, replaced = kb.import_qa(items, replace=args.replace)
+        kept: list[tuple[int, str]] = []
+        added, phrases, replaced = kb.import_qa(items, replace=args.replace, force=args.force, kept=kept)
         print(f"added {added} of {len(items)}, {phrases} new phrasings for pairs already there"
               + (f", {replaced} answers replaced" if args.replace else ""))
+        if kept:
+            # The bot was taught these by chat after the last import, so the file may be the older side.
+            print(f"kept {len(kept)} answers changed on the bot since the last import (see qa-diff; "
+                  "export-qa them into the file, or run again with --force to take the file's):")
+            for qa_id, first in kept:
+                print(f"  #{qa_id} {first}")
         if chunks.built(kb):
             print(f"index: {asyncio.run(chunks.build(kb, None, embed.load(), sources=('qa',)))['qa']}")
+    elif args.cmd == "qa-diff":
+        _qa_diff(args.files)
     elif args.cmd == "index":
         asyncio.run(_index(args.full, not args.no_hub))
     elif args.cmd == "search":

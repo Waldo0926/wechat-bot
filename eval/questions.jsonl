@@ -48,3 +48,6 @@
 {"id": "q48", "question": "从国内寄快递到学校要几天", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["生活"]}
 {"id": "q49", "question": "马莫和诺丁汉马来西亚哪个好", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["择校"]}
 {"id": "q50", "question": "计算机专业毕业起薪多少", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["就业"]}
+{"id": "q51", "question": "GWP是什么", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["只由作者回答"]}
+{"id": "q52", "question": "MPU3999 要怎么修", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["只由作者回答"]}
+{"id": "q53", "question": "level 3 的课最多能修几门", "answerable": false, "expected_urls": [], "expected_points": [], "tags": ["只由作者回答"]}

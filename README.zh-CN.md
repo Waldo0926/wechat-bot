@@ -127,12 +127,14 @@ Monash Hub 有意不使用生成式 AI，这个机器人的主路径也一样：
 | `也问 编号 另一种问法` | 给问答补一种问法 |
 | `不问 编号 问法` | 去掉一种问法（第一种不能去） |
 | `改 编号 新答案 [\| 链接]` · `删 编号` · `看 编号` | 修改 / 删除 / 查看 |
+| `历史 编号` · `回滚 编号 [序号]` | 查看一组问答的旧版本（最多 20 个）/ 换回某一版，删掉的也能恢复 |
+| `复查 编号 日期或多久` · `复查` | 到那天起在 22:00 汇总里提醒复查（`2027-02-01`、`3个月`，`不用` 取消）/ 查看提醒列表 |
 | `删数据 编号` | 删掉待答 #编号 那位提问人的全部记录（对方要求时用） |
 | `不转 编号` · `拉黑 编号` · `黑名单` · `解除 序号` | 不再把待答 #编号 这位用户转给作者（机器人能答的照常答，不再提人工）/ 彻底拉黑（机器人完全不回复）/ 查看或解除名单（MonashGuide 个人号按 `wxid` 同时覆盖私聊和所有群聊） |
 | `列表 [页码]` | 所有问答，每页 20 组，带命中次数 |
 | `查 关键词` · `试 问题` | 看会匹配到什么 / 模拟完整回答并显示来源 |
 | `待答` · `答 编号 答案` · `忽略 编号 [编号 …]` | 待答问题（显示等了多久）；回答（也可发「编号 答案」，或引用待答通知；再答一次就是更正）/ 跳过一个或多个（`忽略 12 13 14`、`忽略 12-20`、`忽略 全部`，或者引用通知说「跳过」） |
-| 直接发一句话，不用命令 | 「问题？答案」、第一行是问题后面是答案、「标题：内容」或者一句完整的陈述，都会自动记成问答（`wxbot/teach.py`）。和已有问答是同一件事时，回一个数字选替换、补充还是另存。重复了某条待答并且说得更多的，直接当作它的回答；很短的一句（“可以”）会先问是回答哪条，确认前不会发给任何人。「撤销」收回刚才这样记下或改过的那条；句子被当成提问时用「记 一句话」强制记下 |
+| 直接发一句话，不用命令 | 「问题？答案」、第一行是问题后面是答案、「标题：内容」或者一句完整的陈述，都会自动记成问答（`wxbot/teach.py`）。和已有问答是同一件事时，回一个数字选替换、补充还是另存。重复了某条待答并且说得更多的，直接当作它的回答；很短的一句（“可以”）会先问是回答哪条，确认前不会发给任何人。「撤销」收回刚才记下或改过的那条，机器人重启后也能用；句子被当成提问时用「记 一句话」强制记下 |
 | `收录 <mp.weixin.qq.com 链接>` · `删文 编号` | 收录 / 移除马莫百科文章（直接发链接也行） |
 | `关注语 [新内容]` | 查看 / 设置欢迎语 |
 | `未命中 [天数]` | 近几天（默认 7 天）没答上的问题，附差一点命中的问答和可以直接发的 `也问`；以及回了"你问的是不是…"的问题 |
@@ -158,7 +160,7 @@ WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"          # 在终端里问一个问题
 ```
 
-命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`。
+命令行：`python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}`。
 
 要让 Handbook 回答显示中文，把 Monash Hub 的 `frontend/i18n/index.ts` 和 `frontend/i18n/handbook-terms.ts` 复制到 `$WXBOT_HOME/data/hub-i18n/`（没有这两个文件时答案保持英文；线上部署由同步定时器自动更新）。
 

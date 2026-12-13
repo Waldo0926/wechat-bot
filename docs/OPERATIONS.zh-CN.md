@@ -158,6 +158,14 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件里的答案，导入时加 `--replace`，第一个问法相同的那组会换成新答案，编号不变。不加的话改过的会多导入一份。从文件里删掉的问法不会自动下线，用 `不问 <编号> <问法>` 去掉。
 
+线上和文件两边都会教，哪边新都有可能。某组问答在上次导入和文件一致之后又在微信里教过或改过，`--replace` 会保留线上的版本，并在输出里列成 `kept`。导入前先看一下：
+
+```bash
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot qa-diff /opt/wechat-bot/qa/*.json
+```
+
+这个命令只比较不修改，会列出答案和文件不一样的问答（以及是不是线上改过的），还有只在线上教过、哪个文件里都没有的问答，后者用 `export-qa` 导出来写进文件再提 PR。确认文件那边是对的，再用 `--replace --force` 导入。被覆盖的答案不会丢：`历史 <编号>` 看这组问答的旧版本，`回滚 <编号> [序号]` 换回去（`qa_revision` 表里每组留最新的 20 个）。
+
 ## 7. 故障排查
 
 | 现象 | 可能原因 / 处理 |

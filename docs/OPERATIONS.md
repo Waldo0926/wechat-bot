@@ -239,6 +239,18 @@ edit an answer in the file instead, import with `--replace`: the pair with the s
 and keeps its number. Without it, an edited pair is imported as a second copy. Phrasings taken out of the file stay
 live until you remove them with `不问 <编号> <问法>`.
 
+The bot and the files are both taught, so either can be ahead. `--replace` leaves alone a pair that was taught or
+changed in chat since an import last found it the same as a file, and prints it as `kept`. Check first with:
+
+```bash
+cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot qa-diff /opt/wechat-bot/qa/*.json
+```
+
+It changes nothing. It lists pairs that answer differently from the files (and whether they changed on the bot), and
+pairs taught on the bot that are in no file; copy those into a file with `export-qa` and a pull request. When the file is
+the right side, import again with `--replace --force`. A replaced answer is not lost: `历史 <编号>` lists the old versions
+of a pair and `回滚 <编号> [序号]` puts one back (the newest 20 are kept in the `qa_revision` table).
+
 ## 7. Troubleshooting
 
 | Symptom | Likely cause / fix |
