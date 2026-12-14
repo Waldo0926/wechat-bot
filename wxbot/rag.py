@@ -78,7 +78,7 @@ SYSTEM_IDS = (
     "如果问题问了多个方面（比如条件、步骤、时间、费用），把能回答每个方面的句子都挑出来（最多 4 行），不要只挑第一句。\n"
     "资料里没有能直接回答问题的句子，就只回答：这个我不确定。"
 )
-LABELS = {"qa": "问答", "article": "马莫百科", "hub_guide": "官网", "hub_faq": "官方 FAQ"}
+LABELS = {"qa": "问答", "article": "马莫百科", "hub_guide": "官网", "hub_faq": "官方 FAQ", "tools_docs": "工具文档"}
 AU_LABEL = "澳洲校区页面，马来西亚校区可能不同"
 # Headings for quotes that differ by campus: a Malaysia student must see which country a rule is for.
 HEADINGS = {"my": "马来西亚校区：", "all": "各校区通用：", "au": "澳洲校区（澳大利亚的规定，马来西亚校区不一定一样）："}

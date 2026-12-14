@@ -35,6 +35,10 @@ HUB_FILES_URL = os.environ.get("WXBOT_HUB_FILES_URL", "").rstrip("/")
 # Handbook answers read in the same Chinese as the website.
 HUB_I18N_DIR = Path(os.environ.get("WXBOT_HUB_I18N_DIR", str(DATA / "hub-i18n")))
 
+# Local copy of monash-tools-docs Chinese Markdown/MDX pages (docs.secureview.tech/zh-cn/), refreshed with mamo.ts.
+TOOLS_DOCS_DIR = Path(os.environ.get("WXBOT_TOOLS_DOCS_DIR", str(DATA / "tools-docs")))
+TOOLS_DOCS_URL = os.environ.get("WXBOT_TOOLS_URL", os.environ.get("WXBOT_TOOLS_DOCS_URL", "https://docs.secureview.tech/zh-cn")).rstrip("/")
+
 # 公众号 message server (developer mode, plaintext). The token is the one entered in the
 # 公众号 backend under 设置与开发 → 基本配置 → 服务器配置.
 MP_TOKEN = os.environ.get("WXBOT_MP_TOKEN", "")
