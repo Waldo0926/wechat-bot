@@ -116,3 +116,46 @@ def test_crosscheck_queues_update_proposal_and_supports_rollback(tmp_path):
     assert "RM 1,060" in asyncio.run(b.handle(ADMIN, f"历史 {qa}"))[0].text
     reverted = asyncio.run(b.handle(ADMIN, f"回滚 {qa}"))[0].text
     assert f"#{qa} 换回了第" in reverted and "RM 1,060" in kb.get_qa(qa)["answer"]
+
+
+def test_itemized_fee_row_is_not_flagged_when_page_confirms_total(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    qa = kb.add_qa(
+        "学生签证多少钱",
+        "新生办理马来西亚学生签证（Student Pass），学校官网列出的总费用约 RM2,515，有效期 12 个月。",
+        url="https://monashhub.secureview.tech/parents#cost",
+    )
+    official_page = (
+        "新生办理马来西亚学生签证（Student Pass）费用约 RM2,515。\n"
+        "学生签证（Student Pass）费用 | RM60\n"
+    )
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "visa", 0, FEE_URL, "新生学生签证", official_page)])
+    assert crosscheck.check_qa(kb, Retriever(kb), qa) == []
+
+
+def test_table_row_mismatch_alerts_but_does_not_queue_raw_table_proposal(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    qa = kb.add_qa(
+        "房租多少钱",
+        "· 房租：每月 RM500 起",
+        url="https://monashhub.secureview.tech/parents#cost",
+    )
+    Chunks(kb).sync(
+        "hub_guide",
+        [Doc("hub_guide", "living", 0, FEE_URL, "房租多少钱", "每月租金 | 从 RM800 - RM1,500")],
+    )
+    findings = crosscheck.check_qa(kb, Retriever(kb), qa)
+    assert len(findings) == 1 and findings[0].kind == "money"
+    assert crosscheck.queue_proposals(kb, findings) == []
+    assert kb.open_proposals() == []
+
+
+def test_queue_proposals_preserves_existing_curated_url(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    curated = "https://monashhub.secureview.tech/parents#cost"
+    qa = kb.add_qa("学生签证续签要多少钱", "学生签证续签费用是 RM 1,060，在 EMGS 网站缴纳。", url=curated)
+    Chunks(kb).sync("hub_faq", [Doc("hub_faq", "fee", 0, FEE_URL, "学生签证续签费用", "答：学生签证续签费用是 RM 1,200，在 EMGS 网站缴纳。")])
+    findings = crosscheck.check_qa(kb, Retriever(kb), qa)
+    pids = crosscheck.queue_proposals(kb, findings)
+    assert len(pids) == 1
+    assert kb.get_proposal(pids[0])["url"] == curated
