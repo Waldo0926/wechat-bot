@@ -166,6 +166,11 @@ def nightly(kb: KB, retriever: Retriever, per_night: int = PER_NIGHT) -> list[Fi
 PROPOSAL_PREFIX = "官网核对("
 
 
+def proposal_reason(f: Finding) -> str:
+    """Canonical proposal reason string for a crosscheck finding."""
+    return f"{PROPOSAL_PREFIX}{f.kind})：「{f.ours[:30]}」与官网不一致"
+
+
 def queue_proposals(kb: KB, findings: list[Finding]) -> list[int]:
     """Turn single-sentence crosscheck findings into owner-reviewable update_qa proposals."""
     queued: list[int] = []
@@ -181,7 +186,7 @@ def queue_proposals(kb: KB, findings: list[Finding]) -> list[int]:
         main_q = (kb.phrases(f.qa_id) or [""])[0]
         if kb.check_qa_conflict(main_q, proposed, exclude_id=f.qa_id)["kind"] == "duplicate_answer":
             continue
-        reason = f"{PROPOSAL_PREFIX}{f.kind})：「{f.ours[:30]}」与官网不一致"
+        reason = proposal_reason(f)
         pid = kb.add_proposal(
             "update_qa",
             f.qa_id,

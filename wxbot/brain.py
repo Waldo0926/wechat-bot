@@ -1537,6 +1537,12 @@ class Brain:
         for p in props:
             if p["reason"].startswith(crosscheck.PROPOSAL_PREFIX):
                 self.kb.kv_set(f"crosscheck_prop_shown.{p['id']}", "1")
+        queued_keys = {
+            (p["qa_id"], p["reason"])
+            for p in all_props
+            if p["reason"].startswith(crosscheck.PROPOSAL_PREFIX)
+        }
+        stale_only = [f for f in stale if (f.qa_id, crosscheck.proposal_reason(f)) not in queued_keys]
         now = time.time()
         # Shown once; if nothing is done about it, it comes back in a week, not every night. The date itself
         # stays, so a new answer (update_qa) still counts as the check.
@@ -1544,7 +1550,7 @@ class Brain:
                if now - float(self.kb.kv_get(f"review_shown.{r['id']}") or 0) >= REVIEW_AGAIN_S]
         for r in due:
             self.kb.kv_set(f"review_shown.{r['id']}", str(int(now)))
-        if not added and not props and not dropped and not stale and not due:
+        if not added and not props and not dropped and not stale_only and not due:
             return None
         lines = ["🌙 今日知识库动态（22:00 汇总）"]
         if added:
@@ -1562,9 +1568,9 @@ class Brain:
         if dropped:
             lines.append(f"\n【已自动驳回（{len(dropped)} 条）】")
             lines.extend(dropped)
-        if stale:
-            lines.append(f"\n【可能过期的问答（{len(stale)} 条，和官网说的不一样）】")
-            for f in stale:
+        if stale_only:
+            lines.append(f"\n【可能过期的问答（{len(stale_only)} 条，和官网说的不一样）】")
+            for f in stale_only:
                 link = f"\n  🔗 {f.url}" if f.url else ""
                 lines.append(f"· #{f.qa_id}「{f.ours[:50]}」\n  官网：「{f.theirs[:60]}」{link}")
         if due:
@@ -1574,7 +1580,7 @@ class Brain:
         hints = []
         if added:
             hints.append("自动补充有不妥可直接说「把 #编号 删掉」或「把 #编号 改成 …」")
-        if stale:
+        if stale_only:
             hints.append("问答过期了就发「改 编号 新答案」，没过期不用管，同一处不会再提")
         if props:
             hints.append("优化建议回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」跳过")
@@ -1612,6 +1618,8 @@ class Brain:
         if p["kind"] == "update_qa" and p["answer"]:
             preview = p["answer"].replace("\n", " ")[:80]
             extra = f"\n  建议新答案：{preview}" + ("…" if len(p["answer"]) > 80 else "")
+            if p["url"]:
+                extra += f"\n  🔗 {p['url']}"
         return f"P{p['id']} [{label}] {p['reason']}{extra}"
 
     def _list_proposals(self) -> str:
