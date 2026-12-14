@@ -1,5 +1,6 @@
 """Synonyms, the 未命中 report and the weekly digest (issue #8)."""
 import asyncio
+import json
 import time
 
 import pytest
@@ -142,3 +143,41 @@ def test_digest_goes_to_the_owner_only_when_there_were_misses(b, monkeypatch):
     b.kb.kv_set("digest_sent", "")
     asyncio.run(one_round())
     assert [o.to for o in sent] == [ADMIN] and sent[0].text.startswith("📊 本周小结\n近 7 天答不上来的问题")
+
+
+def test_qa_drift_summary_reports_live_only_and_live_newer(tmp_path, monkeypatch):
+    root = tmp_path / "home"
+    (root / "data").mkdir(parents=True)
+    (root / "qa").mkdir()
+    seed = [{"phrases": ["怎么选课"], "answer": "在 WES 选课。", "url": "https://www.monash.edu.my/wes"}]
+    (root / "qa" / "mamo-topics.json").write_text(json.dumps(seed, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(bot_mod.config, "ROOT", root)
+    kb = bot_mod.KB(root / "data" / "kb.sqlite")
+    kb.import_qa(seed)
+    brain = bot_mod.Brain(kb, http=object(), admins={ADMIN})
+    assert brain.qa_drift_summary() is None
+
+    kb.add_qa("图书馆几点关门", "晚上十点。")
+    kb.update_qa(1, "在 WES 选课，并留意截止时间。")
+    drift = brain.qa_drift_summary()
+    assert drift is not None
+    assert "线上新增、尚未导回 qa/*.json：1 条" in drift and "#2 图书馆几点关门" in drift
+    assert "线上改过、与仓库不一致：1 条" in drift and "#1 怎么选课" in drift
+    assert "qa-diff qa/*.json" in drift
+
+    # Weekly digest surfaces drift even on a week without unanswered misses.
+    sent = []
+
+    async def deliver(outs):
+        sent.extend(outs)
+
+    monkeypatch.setattr(bot_mod, "DIGEST_CHECK_S", 0)
+    monkeypatch.setattr(bot_mod, "digest_due", lambda now, last: not last)
+
+    async def one_round():
+        task = asyncio.ensure_future(bot_mod.weekly_digest(brain, deliver))
+        await asyncio.sleep(0.05)
+        task.cancel()
+
+    asyncio.run(one_round())
+    assert len(sent) == 1 and "知识库与仓库差异（qa-diff）" in sent[0].text

@@ -3,6 +3,16 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-15
+
+### Added / 新增
+- **Weekly `qa-diff` drift reminder in `📊 本周小结` (`wxbot/brain.py`, `wxbot/bot.py`).** `Brain.qa_drift_summary()` compares `qa/*.json` against the live SQLite Q&A database every Monday at 09:00 via `KB.diff_qa()` and lists owner-added or edited answers not yet synced back to the repository. /
+  **周一 09:00「本周小结」新增知识库防漂移提醒（`wxbot/brain.py`、`wxbot/bot.py`）。** 每周一汇总新增调用`Brain.qa_drift_summary()`通过`KB.diff_qa()`比对线上问答库与仓库`qa/*.json`差异，列出线上新教或改过但尚未同步回GitHub的条目。
+
+### Changed / 变更
+- **Use published `quotegate>=0.2.0` package for verbatim quote parsing and sentence expansion (`requirements.txt`, `wxbot/rag.py`).** `wxbot/rag.py` now delegates `_parse()` and `sentence()` to `quotegate.parse()` and `quotegate.sentence()` while keeping domain-specific block, campus, and retired-service checks in `_why_not()`. /
+  **改为直接依赖已发布的`quotegate>=0.2.0`包处理原文引用解析与整句扩写（`requirements.txt`、`wxbot/rag.py`）。** `wxbot/rag.py`的`_parse()`与`sentence()`委托给`quotegate.parse()`和`quotegate.sentence()`，同时在`_why_not()`中保留列表块、表格头表行、校区区分与停用服务校验。
+
 ## 2026-12-14
 
 ### Added / 新增
