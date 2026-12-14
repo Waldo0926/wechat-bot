@@ -6,6 +6,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -1077,6 +1078,39 @@ class Brain:
         if ignored:
             lines.append("你忽略的（像这样的可以告诉我以后别转）：")
             lines.extend(f"· {q[:40]}" for q in ignored)
+        return "\n".join(lines)
+
+    def qa_drift_summary(self, qa_dir: Path | None = None, limit: int = 8) -> str | None:
+        """For the weekly digest: owner Q&As edited or taught on the bot that are not yet synced to qa/*.json."""
+        if qa_dir is None:
+            db_row = self.kb.db.execute("PRAGMA database_list").fetchone()
+            db_path = Path(db_row[2]).resolve() if db_row and db_row[2] else None
+            if not db_path or not db_path.is_relative_to(config.ROOT.resolve()):
+                return None
+        root = qa_dir or (config.ROOT / "qa")
+        if not root.is_dir():
+            return None
+        items = [it for f in sorted(root.glob("*.json")) for it in json.loads(f.read_text(encoding="utf-8"))]
+        if not items:
+            return None
+        diff = self.kb.diff_qa(items)
+        live_newer = diff["live_newer"]
+        newer_ids = {qa_id for qa_id, _ in live_newer}
+        file_ahead = [x for x in diff["differs"] if x[0] not in newer_ids]
+        live_only = diff["live_only"]
+        if not (live_newer or file_ahead or live_only):
+            return None
+        lines = ["知识库与仓库差异（qa-diff）："]
+        if live_only:
+            lines.append(f"· 线上新增、尚未导回 qa/*.json：{len(live_only)} 条")
+            lines.extend(f"  - #{qa_id} {first[:36]}" for qa_id, first in live_only[:limit])
+        if live_newer:
+            lines.append(f"· 线上改过、与仓库不一致：{len(live_newer)} 条")
+            lines.extend(f"  - #{qa_id} {first[:36]}" for qa_id, first in live_newer[:limit])
+        if file_ahead:
+            lines.append(f"· 仅仓库文件有改动、待导入线上：{len(file_ahead)} 条")
+            lines.extend(f"  - #{qa_id} {first[:36]}" for qa_id, first in file_ahead[:limit])
+        lines.append("可运行 python -m wxbot qa-diff qa/*.json 核对并同步回仓库。")
         return "\n".join(lines)
 
     def learn(self, asker: str, answer: str) -> int | None:

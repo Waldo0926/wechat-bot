@@ -33,6 +33,7 @@ import time
 from dataclasses import dataclass, field
 
 import aiohttp
+import quotegate
 
 from . import config, llm
 from .chunks import MAX_CHARS as CHUNK_CHARS
@@ -99,6 +100,7 @@ _LINE = re.compile(r"^\s*(?:[-*•]\s*)?[\[【](\d{1,2})(?:†[^】\]]*)?[\]】]
 _QUOTE_MARKS = "「」『』“”\"'《》 "
 _END = "。！？!?"
 _STOP = "✓✔｜|"             # 马莫百科 checklists and section numbers ("10｜最后…"): a sentence stops there
+_QG_RULES = quotegate.Rules(stops=_STOP)
 _LINE_DONE = _END + "：:；;" + _STOP
 _LIST_ITEM = re.compile(r"^\s*(?:[·•\-*#✓✔｜|]|\d{1,2}[.、)）｜|])\s*")
 _FAQ_PREFIX = re.compile(r"^(?:答|问|A|Q)\s*[:：]\s*")
@@ -281,21 +283,13 @@ def _ends_sentence(text: str, i: int) -> bool:
 def sentence(quote: str, h: Hit) -> tuple[int, int] | None:
     """Where the sentence holding `quote` starts and ends in the passage (spaces ignored when finding it),
     or None when the quote is not in it. Never reaches back into the title line in front of every chunk."""
-    text = h.text
-    idx = [i for i, c in enumerate(text) if not c.isspace()]
-    q = _squash(quote)
-    at = "".join(text[i] for i in idx).find(q)
-    if not q or at < 0:
-        return None
-    start, end = idx[at], idx[at + len(q) - 1] + 1
-    floor = text.find("\n") + 1 if text.startswith(h.title + "\n") else 0
-    while start > floor and not _ends_sentence(text, start - 1) and text[start - 1] not in _STOP \
-            and not (text[start - 1] == "\n" and not _soft_break(text, start - 1, h)):
-        start -= 1
-    while end < len(text) and not _ends_sentence(text, end - 1) and text[end] not in _STOP \
-            and not (text[end] == "\n" and not _soft_break(text, end, h)):
-        end += 1
-    return start, end
+    passage = quotegate.Passage(
+        h.text,
+        title=h.title,
+        soft_breaks=(h.source == "article"),
+        qa=(h.source in ("qa", "hub_faq")),
+    )
+    return quotegate.sentence(quote, passage, _QG_RULES)
 
 
 def _spans(h: Hit, limit: int = PASSAGE_CHARS) -> list[tuple[int, int]]:
@@ -572,13 +566,7 @@ WHY_ZH = {
 
 
 def _parse(reply: str) -> list[tuple[int, str]]:
-    out = []
-    for line in reply.strip().splitlines():
-        m = _LINE.match(line)
-        if m:
-            quote = m.group(2).strip(_QUOTE_MARKS)
-            out.append((int(m.group(1)), re.sub(r"\s*[\[【]\d{1,2}[\]】]$", "", quote).strip(_QUOTE_MARKS)))
-    return out
+    return quotegate.parse(reply)
 
 
 def rejected(reply: str, hits: list[Hit], question: str = "") -> list[tuple[int, str, str]]:

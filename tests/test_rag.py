@@ -969,3 +969,10 @@ def test_rag_pack_hits_deduplicates_and_enforces_prompt_budget_safety_margin(kb,
     assert "omitted=" in detail and "(budget_exceeded)" in detail
     assert len(fake.requests) == 1
     assert "补充条款说明内容" not in fake.requests[0][1]["messages"][1]["content"]
+
+
+def test_rag_sentence_and_parse_delegate_to_quotegate():
+    assert rag._parse("[1] 「先在 EMGS 提交申请。」[1]\n[2] 见详情") == [(1, "先在 EMGS 提交申请。"), (2, "见详情")]
+    h = hit(1, "qa", "https://www.monash.edu.my/visa", "签证怎么续", "签证怎么续\n答：可以，提前三个月在 EMGS 申请。")
+    span = rag.sentence("提前三个月", h)
+    assert span is not None and h.text[span[0]:span[1]] == "答：可以，提前三个月在 EMGS 申请。"
