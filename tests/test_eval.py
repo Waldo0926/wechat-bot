@@ -311,3 +311,13 @@ def test_the_sample_is_fixed_and_a_bigger_one_holds_the_smaller():
     assert {q["id"] for q in small} <= {q["id"] for q in big}
     assert evaluate.pick(qs, 10) == small and evaluate.pick(qs, None) == qs
 
+
+def test_the_report_names_the_question_file_it_was_run_on(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA", tmp_path / "data")
+    big = tmp_path / "data" / "eval" / "questions-big.jsonl"
+    assert evaluate.question_label(big) == "data/eval/questions-big.jsonl"
+    assert evaluate.question_label(evaluate.QUESTIONS) == "eval/questions.jsonl"
+    assert evaluate.question_label(Path("/somewhere/else/mine.jsonl")) == "mine.jsonl"
+    text = evaluate.report({}, 1208, "data/eval/questions-big.jsonl")
+    assert "Questions: `data/eval/questions-big.jsonl`" in text and "1208 questions" in text
+    assert "Questions: `eval/questions.jsonl`" in evaluate.report({}, 50)
