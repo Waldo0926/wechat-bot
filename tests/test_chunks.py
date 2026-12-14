@@ -508,3 +508,50 @@ def test_onnx_embedder_pools_cls_adds_the_bge_query_instruction_and_normalises(m
     assert seen["feed"] == ["attention_mask", "input_ids"]      # only the inputs the model has
     assert e.passages(["a"] * 20).shape == (20, 2) and seen["max"] == 512
     assert embed.load("off") is None and embed.load("BAAI/bge-small-zh-v1.5") is e
+
+
+def test_tools_docs_indexes_public_mdx_and_skips_private(kb, monkeypatch, tmp_path):
+    docs_dir = tmp_path / "tools-docs"
+    (docs_dir / "study-kit").mkdir(parents=True)
+    (docs_dir / "_partials").mkdir(parents=True)
+    (docs_dir / "private-tools.md").write_text("---\ntitle: Private\n---\nSecret internal tool.", encoding="utf-8")
+    (docs_dir / "_partials" / "note.md").write_text("---\ntitle: Draft\n---\nHidden draft content.", encoding="utf-8")
+    (docs_dir / "study-kit" / "install.mdx").write_text(
+        "---\n"
+        "title: 安装 Study Kit\n"
+        "description: 一条命令装好 uv 和 monash 命令。\n"
+        "---\n\n"
+        "import { Tabs, TabItem } from '@astrojs/starlight/components';\n\n"
+        "## 一条命令\n\n"
+        "<Tabs>\n"
+        '<TabItem label="macOS" icon="apple">\n'
+        "```bash\n"
+        "curl -LsSf https://docs.secureview.tech/study-kit/install.sh | sh\n"
+        "```\n"
+        "</TabItem>\n"
+        "</Tabs>\n"
+        "| 工具 | 入口 |\n"
+        "| --- | --- |\n"
+        "| **Ed Web** | [打开](https://monashed.secureview.tech/app/)<br />免安装 |\n"
+        "<LinkCard title=\"下一步\" description=\"设置\" href=\"/zh-cn/study-kit/setup/\" />\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(config, "TOOLS_DOCS_DIR", docs_dir)
+    monkeypatch.setattr(config, "TOOLS_DOCS_URL", "https://docs.secureview.tech/zh-cn")
+    docs = chunks.tools_docs()
+    assert len(docs) == 1
+    d = docs[0]
+    assert d.source == "tools_docs" and d.ref_id == "study-kit/install"
+    assert d.url == "https://docs.secureview.tech/zh-cn/study-kit/install/"
+    assert "import " not in d.text and "<Tabs>" not in d.text and "```" not in d.text
+    assert "macOS：" in d.text
+    assert "curl -LsSf https://docs.secureview.tech/study-kit/install.sh | sh" in d.text
+    assert "Ed Web | 打开（https://monashed.secureview.tech/app/）；免安装" in d.text
+    assert "Private" not in d.text
+
+    report = asyncio.run(build(kb, None, FakeEmbedder(), sources=("tools_docs",)))
+    assert report["tools_docs"]["added"] == 1
+    r = Retriever(kb, FakeEmbedder())
+    hits = r.search("怎么安装 Study Kit")
+    assert hits and hits[0].source == "tools_docs" and hits[0].url == d.url

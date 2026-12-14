@@ -70,7 +70,7 @@ async def _mamo(args: argparse.Namespace) -> None:
 
 async def _index(full: bool, hub_too: bool) -> None:
     kb = KB(config.DB_FILE)
-    sources = chunks.SOURCES if hub_too else ("qa", "article")
+    sources = chunks.SOURCES if hub_too else ("qa", "article", "tools_docs")
     async with aiohttp.ClientSession() as http:
         report = await chunks.build(kb, http, embed.load(), sources=sources, full=full)
     for k, v in report.items():

@@ -1,8 +1,9 @@
 """The chunk index behind the optional RAG mode: everything the bot can cite, cut into short passages.
 
-Sources: each taught Q&A (all its phrasings + the answer), 马莫百科 articles cut by paragraph, and Monash
-Hub's Chinese guide pages and FAQ. Every chunk keeps the link it came from, so an answer built on it can
-point there. `python -m wxbot index` builds it; after that, mamo-sync and import-qa keep it current.
+Sources: each taught Q&A (all its phrasings + the answer), 马莫百科 articles cut by paragraph, Monash
+Hub's Chinese guide pages and FAQ, and public Chinese docs from monash-tools-docs. Every chunk keeps the link
+it came from, so an answer built on it can point there. `python -m wxbot index` builds it; after that,
+mamo-sync and import-qa keep it current.
 
 Updating is incremental: a chunk whose text did not change keeps its vector, so a rerun only embeds
 what is new. The RAG answer (wxbot/rag.py) reads it when WXBOT_RAG=1; `python -m wxbot search` shows
@@ -17,11 +18,12 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import aiohttp
 
-from . import hub
+from . import config, hub
 from .embed import Embedder
 from .kb import KB
 
@@ -30,8 +32,8 @@ log = logging.getLogger(__name__)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chunk (
     id INTEGER PRIMARY KEY,
-    source TEXT NOT NULL,          -- qa | article | hub_guide | hub_faq
-    ref_id TEXT NOT NULL,          -- qa id, article id, guide or FAQ slug
+    source TEXT NOT NULL,          -- qa | article | hub_guide | hub_faq | tools_docs
+    ref_id TEXT NOT NULL,          -- qa id, article id, guide/FAQ slug, or doc path
     part INTEGER NOT NULL,
     url TEXT,
     title TEXT NOT NULL,
@@ -46,7 +48,7 @@ CREATE TABLE IF NOT EXISTS chunk (
 CREATE INDEX IF NOT EXISTS chunk_by_source ON chunk(source, ref_id);
 """
 
-SOURCES = ("qa", "article", "hub_guide", "hub_faq")
+SOURCES = ("qa", "article", "hub_guide", "hub_faq", "tools_docs")
 
 MAX_CHARS = 500     # a chunk closes before it would pass this
 OVERLAP = 80        # the next chunk starts with the last characters of the one before
@@ -336,6 +338,123 @@ async def hub_faq_docs(http: aiohttp.ClientSession) -> list[Doc] | None:
     return out
 
 
+_TOOLS_DOCS_SKIP = {"private-tools.md"}
+_FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
+_FM_TITLE = re.compile(r"^title:\s*(.+?)\s*$", re.MULTILINE)
+_FM_DESC = re.compile(r"^description:\s*(.+?)\s*$", re.MULTILINE)
+_LINK_CARD = re.compile(r"<LinkCard\b([^>]*)/?>")
+_TAB_ITEM = re.compile(r'<TabItem\b[^>]*\blabel=["\']([^"\']+)["\'][^>]*>')
+_MD_TABLE_SEP = re.compile(r"^\|?[\s:|-]+\|[\s:|-]*$")
+
+
+def _unquote(val: str) -> str:
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        return val[1:-1].strip()
+    return val
+
+
+def _attr(attrs: str, name: str) -> str:
+    m = re.search(rf'\b{name}=["\']([^"\']*)["\']', attrs)
+    return m.group(1).strip() if m else ""
+
+
+def clean_mdx(raw: str, fallback_title: str = "") -> tuple[str, str]:
+    """Turn a Starlight Markdown/MDX doc into plain readable lines for chunking and verbatim quoting."""
+    title = fallback_title
+    desc = ""
+    body = raw
+    fm = _FRONTMATTER.match(raw)
+    if fm:
+        meta = fm.group(1)
+        body = raw[fm.end():]
+        if mt := _FM_TITLE.search(meta):
+            title = _unquote(mt.group(1)) or title
+        if md := _FM_DESC.search(meta):
+            desc = _unquote(md.group(1))
+
+    out: list[str] = []
+    if desc:
+        out.append(desc)
+    in_fence = False
+    for raw_line in body.splitlines():
+        s = raw_line.strip()
+        if s.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            if s:
+                out.append(s)
+            continue
+        if not s or s.startswith("import ") or s.startswith("<Image"):
+            continue
+        if "<LinkCard" in s:
+            def _card(m: re.Match) -> str:
+                attrs = m.group(1)
+                ct, cd, ch = _attr(attrs, "title"), _attr(attrs, "description"), _attr(attrs, "href")
+                parts = [p for p in (ct, cd) if p]
+                txt = "：".join(parts)
+                return f"{txt}（{ch}）" if ch.startswith("https://") else txt
+
+            s = _LINK_CARD.sub(_card, s).strip()
+        s = _TAB_ITEM.sub(r"\1：", s)
+        is_table = s.startswith("|") and "|" in s[1:]
+        s = re.sub(r"<br\s*/?>", "；" if is_table else "\n", s, flags=re.I)
+        s = re.sub(r"</?[A-Za-z][^>]*>", "", s)
+        s = re.sub(r"!\[[^\]]*\]\([^)]+\)", "", s)
+        s = re.sub(r"\[([^\]]+)\]\((https?://[^)]+)\)", r"\1（\2）", s)
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+        s = re.sub(r"\*\*([^*]+)\*\*", r"\1", s)
+        s = re.sub(r"`([^`]+)`", r"\1", s)
+        for sub in s.splitlines():
+            sub = sub.strip()
+            if not sub:
+                continue
+            if _MD_TABLE_SEP.match(sub):
+                continue
+            if sub.startswith("|") and sub.endswith("|"):
+                cells = [c.strip() for c in sub.strip("|").split("|")]
+                sub = " | ".join(c for c in cells if c)
+            else:
+                sub = re.sub(r"^#{1,6}\s+", "", sub)
+                sub = re.sub(r"^>\s*", "", sub)
+            if sub and sub != title:
+                out.append(sub)
+    return title, "\n".join(out)
+
+
+def tools_docs(docs_dir: Path | None = None, base_url: str | None = None) -> list[Doc]:
+    """Public Chinese Markdown/MDX docs from monash-tools-docs (excludes private-tools.md)."""
+    root = config.TOOLS_DOCS_DIR if docs_dir is None else docs_dir
+    url_base = (config.TOOLS_DOCS_URL if base_url is None else base_url).rstrip("/")
+    if not root.is_dir():
+        return []
+    out: list[Doc] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in (".md", ".mdx"):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if path.name in _TOOLS_DOCS_SKIP or any(part.startswith((".", "_")) for part in path.relative_to(root).parts):
+            continue
+        if "private" in rel.lower():
+            continue
+        no_ext = rel.rsplit(".", 1)[0]
+        if no_ext == "index":
+            ref_id = "index"
+            url = f"{url_base}/"
+        elif no_ext.endswith("/index"):
+            ref_id = no_ext[: -len("/index")]
+            url = f"{url_base}/{ref_id}/"
+        else:
+            ref_id = no_ext
+            url = f"{url_base}/{ref_id}/"
+        title, text = clean_mdx(path.read_text(encoding="utf-8"), fallback_title=path.stem)
+        if len(text.strip()) < 20:
+            continue
+        out.extend(_docs("tools_docs", ref_id, url, title, text))
+    return out
+
+
 # -- the table ------------------------------------------------------------------------------------
 
 def _sha1(doc: Doc) -> str:
@@ -419,6 +538,11 @@ async def build(kb: KB, http: aiohttp.ClientSession | None, embedder: Embedder |
     if http is not None and "hub_faq" in sources:
         faq = await hub_faq_docs(http)
         report["hub_faq"] = store.sync("hub_faq", faq) if faq is not None else "hub unreachable, kept"
+    if "tools_docs" in sources:
+        if config.TOOLS_DOCS_DIR.is_dir():
+            report["tools_docs"] = store.sync("tools_docs", tools_docs())
+        else:
+            report["tools_docs"] = "tools-docs dir missing, kept"
     if embedder is not None:
         # Embedding a few thousand chunks takes minutes on a small CPU; keep the event loop free.
         report["embedded"] = await asyncio.get_running_loop().run_in_executor(None, store.embed_missing, embedder)
