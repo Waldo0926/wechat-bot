@@ -6,6 +6,15 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-14
 
 ### Docs / 文档
+- **Evaluation results on 1208 questions.** `docs/EVAL.md` now holds the full runs on the generated question set
+  (r2 to r7, local `gemma4:26b` and `bge-m3`, 2026-12-06 and 07) instead of the 50 question runs from October, which
+  moved to `docs/EVAL-50.md`; the 80 question model comparison is in `docs/EVAL-models-80.md`. The README tables now
+  quote r7, with the second judge's score, the abstention rate and the known problems of the generated set. The
+  report also names the question file it was run on instead of always saying `eval/questions.jsonl`. /
+  **1208 题的评测结果。** `docs/EVAL.md` 换成生成题库上的完整运行（r2 到 r7，本地 `gemma4:26b` 加 `bge-m3`，12 月 6 日和
+  7 日），10 月的 50 题结果移到 `docs/EVAL-50.md`，80 题的模型对比放在 `docs/EVAL-models-80.md`。README 的表格改用 r7 的
+  数字，并写明第二个裁判的分数、拒答率和生成题库已知的问题。报告开头也会写出这次用的是哪个题目文件，不再一律写
+  `eval/questions.jsonl`。
 - Extracted the full owner command table, CLI subcommands, and environment-variable reference into [docs/REFERENCE.md](docs/REFERENCE.md) and [docs/REFERENCE.zh-CN.md](docs/REFERENCE.zh-CN.md), slimmed `README.md` and `README.zh-CN.md` to ~160 lines with 1:1 heading parity, and fixed `eval/` indentation in the project layout tree. /
   将完整的作者命令表、CLI子命令和环境变量表抽离至 [docs/REFERENCE.md](docs/REFERENCE.md) 与 [docs/REFERENCE.zh-CN.md](docs/REFERENCE.zh-CN.md)，精简 `README.md` 与 `README.zh-CN.md` 至约160行且保持中英结构一致，并修正目录树中 `eval/` 的缩进位置。
 
