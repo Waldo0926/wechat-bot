@@ -27,12 +27,13 @@ Sent to the ClawBot chat, or to MonashGuide from the owner's WeChat.
 | `未命中 [天数]` | questions nobody could answer in the last days (default 7), with the Q&A each almost hit and the `也问` to send; and questions answered with "你问的是不是…" |
 | `同义词 [词=词=词]` | show / add words that count as one for matching (`同义词 签证=visa=EMGS`); `同义词 删 visa` removes a word |
 | `管理员` · `管理员 配对` · `管理员 删 序号` | list admins / give a new admin a one-time code / remove one added that way |
+| `建议 [P编号]` · `采纳 P编号` · `驳回 P编号` | list pending proposals, inspect full proposal text (`建议 P1`), apply (`采纳 全部` too), or skip |
 | `统计` · `管理` | usage summary / this list |
 
 ## CLI subcommands
 
 ```bash
-python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}
+python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}
 ```
 
 ## Configuration (environment variables)

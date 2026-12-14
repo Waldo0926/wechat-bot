@@ -27,12 +27,13 @@
 | `未命中 [天数]` | 近几天（默认 7 天）没答上的问题，附差一点命中的问答和可以直接发的 `也问`；以及回了"你问的是不是…"的问题 |
 | `同义词 [词=词=词]` | 查看 / 添加匹配时算同一个词的词（`同义词 签证=visa=EMGS`）；`同义词 删 visa` 移除一个词 |
 | `管理员` · `管理员 配对` · `管理员 删 序号` | 查看管理员 / 给新管理员一个一次性配对码 / 删掉配对加入的管理员 |
+| `建议 [P编号]` · `采纳 P编号` · `驳回 P编号` | 查看待确认优化建议、看完整新答案（`建议 P1`）、采纳（支持`采纳 全部`）或跳过 |
 | `统计` · `管理` | 使用情况 / 命令列表 |
 
 ## 命令行子命令
 
 ```bash
-python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}
+python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}
 ```
 
 ## 配置（环境变量）

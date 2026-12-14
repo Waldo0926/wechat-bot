@@ -5,6 +5,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-14
 
+### Added / 新增
+- **`propose-update` CLI subcommand and `建议 P编号` full proposal preview (`wxbot/__main__.py`, `wxbot/brain.py`).** External monitors can queue owner-reviewable `update_qa` proposals via `python -m wxbot propose-update --json-stdin --mark-shown` with WeChat byte-budget and duplicate guards, preserving curated URLs and suppressing duplicate 22:00 digest noise. Owners can inspect the untruncated proposed text via `建议 P编号` before approving (`采纳 P编号`) or rejecting (`驳回 P编号`). /
+  **新增 `propose-update` 命令行与「建议 P编号」完整预览（`wxbot/__main__.py`、`wxbot/brain.py`）。** 外部监控可通过 `python -m wxbot propose-update --json-stdin --mark-shown` 提交受字节上限与重复守卫保护的 `update_qa` 待确认建议（保留原参考链接并避免 22:00 汇总重复提醒）；作者可在微信回复「建议 P编号」查看未截断的新答案全文后，再回复「采纳 P编号」或「驳回 P编号」。
+
 ### Fixed / 修复
 - **Deduplicate `crosscheck` proposals and stale alerts in the 22:00 digest (`wxbot/brain.py`, `wxbot/crosscheck.py`).** Findings already queued as `update_qa` proposals are no longer repeated under `【可能过期的问答】` in the same `Brain.auto_digest()` message, and `update_qa` proposal previews now include their reference URL directly. /
   **去重22:00汇总中的官网核对提案与过期提醒（`wxbot/brain.py`、`wxbot/crosscheck.py`）。** 已转为`update_qa`优化建议的核对结果不再在同一个`Brain.auto_digest()`消息的`【可能过期的问答】`里重复列出，并在优化建议预览中直接附上参考链接。

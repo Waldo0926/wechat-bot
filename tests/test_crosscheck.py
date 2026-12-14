@@ -161,3 +161,45 @@ def test_queue_proposals_preserves_existing_curated_url(tmp_path):
     pids = crosscheck.queue_proposals(kb, findings)
     assert len(pids) == 1
     assert kb.get_proposal(pids[0])["url"] == curated
+
+
+def test_propose_update_cli_helper_and_full_proposal_preview(tmp_path):
+    from wxbot.__main__ import _propose_update
+    from wxbot import config
+
+    kb = KB(tmp_path / "kb.sqlite")
+    curated = "https://monashhub.secureview.tech/parents#cost"
+    qa = kb.add_qa("一个月生活费大概多少", "· 房租：每月 RM800 至 RM1,500", url=curated)
+    long_new_answer = "学校官网给的参考价格（2026-12-15 核对）：\n· 房租：每月 RM900 至 RM1,600\n· 租房押金：RM1,500 至 RM2,500\n实际花费跟住宿选择和个人习惯有关"
+    assert len(long_new_answer) > 80
+
+    # Too long is rejected.
+    too_long = _propose_update(kb, qa_id=qa, reason="官网更新", answer="字" * config.REPLY_BYTES)
+    assert too_long["status"] == "too_long" and too_long["proposal_id"] is None
+
+    # Valid proposal preserves curated URL and respects mark_shown in auto_digest.
+    queued = _propose_update(
+        kb,
+        qa_id=qa,
+        reason="官网更新(Money Matters)：房租上调至 RM900 至 RM1,600",
+        answer=long_new_answer,
+        mark_shown=True,
+    )
+    assert queued["status"] == "queued"
+    pid = queued["proposal_id"]
+    assert kb.get_proposal(pid)["url"] == curated
+
+    b = Brain(kb, http=object(), admins={ADMIN})
+    assert b.auto_digest(time.time() - 86400) is None
+
+    # Duplicate proposal is rejected.
+    dup = _propose_update(kb, qa_id=qa, reason="重复", answer=long_new_answer)
+    assert dup["status"] == "duplicate"
+
+    import asyncio
+    preview = asyncio.run(b.handle(ADMIN, f"建议 P{pid}"))[0].text
+    assert f"P{pid}" in preview and "RM900 至 RM1,600" in preview and "实际花费跟住宿选择和个人习惯有关" in preview and curated in preview
+    applied = asyncio.run(b.handle(ADMIN, f"采纳 P{pid}"))[0].text
+    assert f"已更新 #{qa}" in applied and "RM900 至 RM1,600" in kb.get_qa(qa)["answer"]
+    undone = asyncio.run(b.handle(ADMIN, "撤销"))[0].text
+    assert "RM800 至 RM1,500" in kb.get_qa(qa)["answer"] and "恢复成原来的答案" in undone

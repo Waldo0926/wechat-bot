@@ -1532,7 +1532,7 @@ class Brain:
         # Crosscheck proposals are surfaced once in the nightly digest (still available via 「建议」).
         props = [
             p for p in all_props
-            if not (p["reason"].startswith(crosscheck.PROPOSAL_PREFIX) and self.kb.kv_get(f"crosscheck_prop_shown.{p['id']}"))
+            if not self.kb.kv_get(f"crosscheck_prop_shown.{p['id']}")
         ]
         for p in props:
             if p["reason"].startswith(crosscheck.PROPOSAL_PREFIX):
@@ -1622,12 +1622,36 @@ class Brain:
                 extra += f"\n  🔗 {p['url']}"
         return f"P{p['id']} [{label}] {p['reason']}{extra}"
 
-    def _list_proposals(self) -> str:
+    def _list_proposals(self, rest: str = "") -> str:
+        arg = rest.strip()
+        if arg:
+            m = re.fullmatch(r"[Pp#]?(\d+)", arg)
+            if not m:
+                return "格式：建议，或「建议 P编号」看完整内容"
+            pid = int(m.group(1))
+            p = self.kb.get_proposal(pid)
+            if not p:
+                return f"没有编号为 P{pid} 的建议。"
+            status_label = {"open": "待确认", "approved": "已采纳", "rejected": "已驳回"}.get(p["status"], p["status"])
+            kind_label = {"add_phrase": "补充问法", "update_qa": "优化答案", "merge_qa": "合并问答"}.get(p["kind"], p["kind"])
+            main_q = (self.kb.phrases(p["qa_id"]) or [""])[0]
+            lines = [f"P{p['id']} [{kind_label} · {status_label}] #{p['qa_id']}「{main_q}」", f"原因：{p['reason']}"]
+            if p["kind"] == "update_qa" and p["answer"]:
+                lines.append(f"\n建议新答案：\n{p['answer']}")
+                if p["url"]:
+                    lines.append(f"🔗 {p['url']}")
+            elif p["kind"] == "add_phrase" and p["phrase"]:
+                lines.append(f"建议新增问法：{p['phrase']}")
+            elif p["kind"] == "merge_qa" and p["other_qa_id"]:
+                lines.append(f"合并旧问答：#{p['other_qa_id']}")
+            if p["status"] == "open":
+                lines.append(f"\n回复「采纳 P{p['id']}」生效，或「驳回 P{p['id']}」跳过。")
+            return "\n".join(lines)
         props = self.kb.open_proposals(20)
         if not props:
             return "目前没有待确认的优化建议 👍"
         body = "\n".join(self._fmt_proposal(p) for p in props)
-        return f"待确认的优化建议（{len(props)} 条）：\n{body}\n\n回复「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」忽略。"
+        return f"待确认的优化建议（{len(props)} 条）：\n{body}\n\n回复「建议 P编号」看完整内容，「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」忽略。"
 
     def _apply_one_proposal(self, p) -> str | None:
         kb = self.kb
@@ -1718,7 +1742,7 @@ class Brain:
         if cmd == "忽略":
             return self._ignore(rest)
         if cmd in ("建议", "优化建议"):
-            return self._list_proposals()
+            return self._list_proposals(rest)
         if cmd == "采纳":
             return self._handle_proposals(True, rest)
         if cmd == "驳回":

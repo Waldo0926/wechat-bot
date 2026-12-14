@@ -1,4 +1,4 @@
-"""python -m wxbot {login,run,ask,teach,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,
+"""python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,
 index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff}"""
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -128,6 +129,38 @@ def _backup(directory: Path, keep: int) -> None:
     print(f"backed up to {dest} ({dest.stat().st_size} bytes); removed {len(old)} old")
 
 
+def _propose_update(
+    kb: KB,
+    *,
+    qa_id: int,
+    reason: str,
+    answer: str,
+    url: str | None = None,
+    mark_shown: bool = False,
+) -> dict[str, object]:
+    """Queue an owner-reviewable update_qa proposal with byte-cap and conflict guards."""
+    row = kb.get_qa(qa_id)
+    if not row:
+        return {"status": "missing", "qa_id": qa_id, "proposal_id": None}
+    clean_answer = answer.strip()
+    clean_reason = reason.strip() or f"建议更新 #{qa_id}"
+    if not clean_answer or clean_answer == row["answer"].strip():
+        return {"status": "unchanged", "qa_id": qa_id, "proposal_id": None}
+    nbytes = len(clean_answer.encode("utf-8"))
+    if nbytes > config.REPLY_BYTES:
+        return {"status": "too_long", "qa_id": qa_id, "proposal_id": None, "bytes": nbytes}
+    main_q = (kb.phrases(qa_id) or [""])[0]
+    if kb.check_qa_conflict(main_q, clean_answer, exclude_id=qa_id)["kind"] == "duplicate_answer":
+        return {"status": "duplicate", "qa_id": qa_id, "proposal_id": None}
+    final_url = url.strip() if isinstance(url, str) and url.strip() else row["url"]
+    pid = kb.add_proposal("update_qa", qa_id, clean_reason, answer=clean_answer, url=final_url)
+    if pid is None:
+        return {"status": "duplicate", "qa_id": qa_id, "proposal_id": None}
+    if mark_shown:
+        kb.kv_set(f"crosscheck_prop_shown.{pid}", "1")
+    return {"status": "queued", "qa_id": qa_id, "proposal_id": pid}
+
+
 def _slug(name: str) -> str:
     return re.sub(r"[^\w.]+", "-", name).strip("-")
 
@@ -174,6 +207,13 @@ def main() -> None:
     t.add_argument("question")
     t.add_argument("answer")
     t.add_argument("--url")
+    pu = sub.add_parser("propose-update", help="queue an owner-reviewable update_qa proposal")
+    pu.add_argument("--json-stdin", action="store_true", help="read {qa_id, reason, answer, url} JSON from stdin")
+    pu.add_argument("--qa-id", type=int)
+    pu.add_argument("--reason", default="")
+    pu.add_argument("--answer", default="")
+    pu.add_argument("--url", default=None)
+    pu.add_argument("--mark-shown", action="store_true", help="suppress duplicate appearance in the 22:00 digest")
     ma = sub.add_parser("mamo-add")
     ma.add_argument("urls", nargs="+")
     sub.add_parser("mamo-sync")
@@ -248,6 +288,26 @@ def main() -> None:
         asyncio.run(_coverage(args.file, args.rag))
     elif args.cmd == "teach":
         print(f"#{KB(config.DB_FILE).add_qa(args.question, args.answer, args.url)}")
+    elif args.cmd == "propose-update":
+        if args.json_stdin:
+            payload = json.loads(sys.stdin.read() or "{}")
+            qa_id = int(payload["qa_id"])
+            reason = str(payload.get("reason", ""))
+            answer = str(payload.get("answer", ""))
+            url = payload.get("url")
+        else:
+            if args.qa_id is None:
+                p.error("--qa-id or --json-stdin is required")
+            qa_id, reason, answer, url = args.qa_id, args.reason, args.answer, args.url
+        res = _propose_update(
+            KB(config.DB_FILE),
+            qa_id=qa_id,
+            reason=reason,
+            answer=answer,
+            url=url,
+            mark_shown=args.mark_shown,
+        )
+        print(json.dumps(res, ensure_ascii=False))
     elif args.cmd in ("mamo-add", "mamo-sync", "mamo-sync-api"):
         asyncio.run(_mamo(args))
     elif args.cmd == "status":
