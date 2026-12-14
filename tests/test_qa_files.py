@@ -79,7 +79,7 @@ def test_every_answer_fits_one_wechat_reply(monkeypatch):
     ("怎么选课", "my.monash.edu/wes"), ("WES怎么提交", "my.monash.edu/wes"), ("怎么退课", "my.monash.edu/wes"),
     ("学费怎么交", "fee-payment-methods"), ("支付宝交学费", "留学缴费"),
     ("Moodle怎么用", "learning.monash.edu"), ("怎么交作业", "确认提交"), ("作业提交", "确认提交"),
-    ("怎么报到", "Lepak Place"), ("怎么选上课时间", "my-timetable"), ("tutorial满了怎么办", "EMO"),
+    ("怎么报到", "Lepak Place"), ("怎么选上课时间", "timetables/allocate/login"), ("tutorial满了怎么办", "EMO"),
     ("交换", "WAM 至少 60%"), ("交换生", "WAM 至少 60%"), ("入台证", "coa.immigration.gov.tw"),
     ("去台湾", "coa.immigration.gov.tw"), ("续签", "Student Pass Renewal"), ("签证快到期了", "Student Pass Renewal"),
     ("签到", "Attendance Code"), ("怎么毕业", "按月自动授予学位"), ("学生邮箱", "mail.google.com"),

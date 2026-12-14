@@ -5,6 +5,12 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-14
 
+### Fixed / 修复
+- **Crosscheck breakdown-table false positives and raw-table replacement proposals (`wxbot/crosscheck.py`).** `check_qa()` now merges facts from all retrieved chunks of the same official page before flagging a non-year mismatch, so an answer citing an official page total (such as RM2,515 for a new Student Pass) is not flagged against an itemized fee row (`Student pass fee | RM60`) on the same page. `queue_proposals()` also skips generating automatic `update_qa` replacements from pipe-delimited table rows (`|`), while still alerting them in the 22:00 digest, and preserves the existing curated `url` (`row["url"] or f.url`). /
+  **修复官网核对对明细表的误报与表格整行替换提案问题（`wxbot/crosscheck.py`）。** `check_qa()` 在非年份核对时会合并同一官方页面已检索片段的数值集合，避免将总费用（如新生学生签RM2,515）误判为与明细行（`Student pass fee | RM60`）冲突；`queue_proposals()` 不再把带竖线`|`的表格行直接生成自动替换提案（保留22:00汇总人工提醒），并优先保留问答原有`url`（`row["url"] or f.url`）。
+- **Refreshed outdated Q&As and broken official links (`qa/mamo-topics.json`, `qa/parents-topics.json`).** Updated living costs to current Money Matters estimates (RM800 to RM1,500 monthly rent, RM1,500 to RM2,500 deposit, RM7 to RM30 per meal, RM100 to RM500 groceries, RM100 to RM200 utilities), updated the Student Pass link, replaced 410/404/403 URLs (Allocate+ login, Finance Helpdesk, Internal Course Transfer, Study Load, Miscellaneous Fees, Identity, Let's Begin), switched Class Timetable links to `SMA2027`, updated automatic conferral, 2027 exchange windows, attendance 7-day rule, MPU WES enrolment note, and 2027 S1 transfer deadline status. /
+  **更新过期问答内容与失效官网链接（`qa/mamo-topics.json`、`qa/parents-topics.json`）。** 同步官网最新生活费估算（房租每月RM800至RM1,500、押金RM1,500至RM2,500、餐饮每餐约RM7至RM30、超市采购RM100至RM500、水电约RM100至RM200）与学生签证新链接，替换返回410/404/403或重定向的官网链接（Allocate+登录页、Finance Helpdesk、转专业、Study Load、杂费、Identity、Let's Begin），并将课表切至`SMA2027`，同步自动授予学位日程、2027年交换轮次、7天补填出勤、MPU选课说明及2027 S1转专业截止状态。
+
 ### Docs / 文档
 - **Evaluation results on 1208 questions.** `docs/EVAL.md` now holds the full runs on the generated question set
   (r2 to r7, local `gemma4:26b` and `bge-m3`, 2026-12-06 and 07) instead of the 50 question runs from October, which

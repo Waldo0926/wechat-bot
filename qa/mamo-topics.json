@@ -51,7 +51,7 @@
    "tutorial满了",
    "怎么换上课时间"
   ],
-  "answer": "选上课时间用 Allocate：https://my-timetable.monash.edu\nWES 选完课大约 2 小时后数据会同步过来，选当前学年的 Student 入口。新生只选本学期的时间，下学期开学前再选。\n先选还有空位的时段保底；想要的时段满了可以点小红心候补，有空位系统会自动帮你换并发邮件。\n显示 Full 或 Clash：找学院 Educational Management Office（EMO），任课老师没有权限加人。第 1 周去 School Helpdesk，之后线下去 Monash Connect，或线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）。\n课程时间、地点、老师可以在这里查：https://classtimetable.monash.edu/SMA2026\n课堂考试按系统上的时间参加。",
+  "answer": "选上课时间用 Allocate：https://www.monash.edu/students/admin/timetables/allocate/login\nWES 选完课大约 2 小时后数据会同步过来，选当前学年的 Student 入口。新生只选本学期的时间，下学期开学前再选。\n先选还有空位的时段保底；想要的时段满了可以点小红心候补，有空位系统会自动帮你换并发邮件。\n显示 Full 或 Clash：找学院 Educational Management Office（EMO），任课老师没有权限加人。第 1 周去 School Helpdesk，之后线下去 Monash Connect，或线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）。\n课程时间、地点、老师可以在这里查：https://classtimetable.monash.edu/SMA2027\n课堂考试按系统上的时间参加。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -100,7 +100,7 @@
    "出勤率",
    "怎么签到"
   ],
-  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在下次上课前一天填。\n马莫的国际生出勤率要到 80% 才能续签 Student Pass，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
+  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在上课后 7 天内填完。\n马莫的国际生出勤率要到 80% 才能续签 Student Pass，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -150,7 +150,7 @@
    "Semester in Australia",
    "去澳洲校区读一学期"
   ],
-  "answer": "国际交换是去 Monash 的海外合作院校读 1 到 2 个学期，期间还是 Monash Malaysia 学生，学费照常交给 MUM。官网：https://www.monash.edu.my/study-abroad/outbound/exchange-program\n条件：WAM 至少 60%（只是基本线，还看名额和合作院校要求）。非工程本科生申请时要修完 18 学分、出发前 36 学分；工程本科生要 48 个 ENG 学分并分好专业方向。马莫的国际生出勤率还要保持 80% 以上。\n时间：一般提前一年（两个学期）申请。2026 年的两轮（去 27S1 和 27S2）都已截止，下一轮看官网。\n注意：Monash 合作的中国大陆院校不接收中国公民的学期交换。IT 和工程有 FYP，要连续两个学期在同一校区做，交换学期要提前规划。GIP（Global Intercampus Program，官网现在叫 Semester in Australia，SIA）是去澳洲校区读一学期，可以和国际交换同时申请：https://www.monash.edu.my/study-abroad/outbound/Semester-in-Australia",
+  "answer": "国际交换是去 Monash 的海外合作院校读 1 到 2 个学期，期间还是 Monash Malaysia 学生，学费照常交给 MUM。官网：https://www.monash.edu.my/study-abroad/outbound/exchange-program\n条件：WAM 至少 60%（只是基本线，还看名额和合作院校要求）。非工程本科生申请时要修完 18 学分、出发前 36 学分；工程本科生要 48 个 ENG 学分并分好专业方向。马莫的国际生出勤率还要保持 80% 以上。\n时间：一般提前一年（两个学期）申请。2027 年两轮：去 28S1 为 3 月 5 日至 5 月 25 日（14:00 截止），去 28S2 为 7 月 30 日至 10 月 19 日（13:00 截止），以官网为准。\n注意：Monash 合作的中国大陆院校不接收中国公民的学期交换。IT 和工程有 FYP，要连续两个学期在同一校区做，交换学期要提前规划。GIP（Global Intercampus Program，官网现在叫 Semester in Australia，SIA）是去澳洲校区读一学期，可以和国际交换同时申请：https://www.monash.edu.my/study-abroad/outbound/Semester-in-Australia",
   "url": "https://mp.weixin.qq.com/s/gj3m9RCLm2GGcRa5a1lszQ"
  },
  {
@@ -167,7 +167,7 @@
    "毕业延期",
    "管培生要求毕业时间怎么办"
   ],
-  "answer": "Monash 宣布 2026 年 12 月起不用再申请毕业：学院确认你完成课程后，学校按月自动授予学位，之后再邀请你参加毕业典礼（不再有 in absentia）。\n学位授予可以延期（Monash 毕业事务部门确认）：完成课程后，可以在系统里自动申请最多 3 个月的延期；因为毕业生招聘计划等特殊需要延期超过 3 个月的，通过 Monash Connect 申请人工处理，最长到课程完成后 12 个月。正式学位证书上显示的是实际授予学位的日期。\n截至 2026 年 10 月 17 日，马来西亚校区的 FAQ 还是旧流程，已经申请了 2026 年毕业的同学先按收到的邮件和截止日期办，12 月细则出来后再看。\n马莫的国际生毕业后还要另外注销 Student Pass：SORS → Course → Course Completion / Discontinuation Form，要传护照页、签证页和回国机票。机票日期要在交护照当天起 3 周以后。",
+  "answer": "Monash 宣布 2026 年 12 月起不用再申请毕业：学院确认你完成课程后，学校按月自动授予学位，之后再邀请你参加毕业典礼（不再有 in absentia）。\n学位授予可以延期（Monash 毕业事务部门确认）：完成课程后，可以在系统里自动申请最多 3 个月的延期；因为毕业生招聘计划等特殊需要延期超过 3 个月的，通过 Monash Connect 申请人工处理，最长到课程完成后 12 个月。正式学位证书上显示的是实际授予学位的日期。\n官网已切到新流程，2027 年各月授予截止日期见 https://www.monash.edu/students/admin/graduations/conferral（2027 年 3 月无授予）。\n马莫的国际生毕业后还要另外注销 Student Pass：SORS → Course → Course Completion / Discontinuation Form，要传护照页、签证页和回国机票。机票日期要在交护照当天起 3 周以后。",
   "url": "https://mp.weixin.qq.com/s/DXwDRcdt0dtNzjMVlY0sgQ"
  },
  {
@@ -179,7 +179,7 @@
    "SORS是什么",
    "SORS怎么用"
   ],
-  "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://my-timetable.monash.edu\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nMoVA 在线咨询（Ask Mira 已停用）：https://www.monash.edu.my/student-services/connect?chatbot=open\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
+  "answer": "常用入口：\n学生邮箱（Gmail）：https://mail.google.com\nMoodle：https://learning.monash.edu/my/\nEd：https://edstem.org/au/dashboard\nHandbook：https://handbook.monash.edu/\nWES 选课：https://my.monash.edu/wes/student_services/\nAllocate 排课：https://www.monash.edu/students/admin/timetables/allocate/login\nSORS 各类申请（Student Letter、续签、销签、Overload 等）：https://sors.monash.edu.my\n出勤：https://attendance.monash.edu.my\nMoVA 在线咨询（Ask Mira 已停用）：https://www.monash.edu.my/student-services/connect?chatbot=open\nHelpdesk 技术支持：https://helpdesk.monash.edu.my/\n学校的通知、财务回执、签证进度都发到学生邮箱，记得常看。",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -221,7 +221,7 @@
    "马来语课要修吗",
    "Malay课要修吗"
   ],
-  "answer": "General Studies 也叫 MPU 课程、通识课，是马来西亚教育部的要求：马莫本科生都要修完并通过才能毕业，研究生不用修。\n国际学生要修的课按入学学期分：\n· 2026 年第 2 学期入学：MPU3143 Communicative Malay 2、MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice\n· 2025 年第 1 学期入学：MPU3143、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412\n· 2024 年第 1 学期入学：MPU3143、MPU3193、MPU3312\n· 商科文凭 Diploma of Business：MPU2143、MPU2313、MPU2412\n马来西亚本地学生修的不一样，可以问“本地生要修哪些MPU”；2026 年第 2 学期起改了什么，可以问“MPU有什么变化”。\n成绩不算进 GPA 和 WAM，但必须通过。毕业前什么时候修、先修哪门都可以，学校建议前三个学期修完。这些课只在 Semester 1 和 Semester 2 开，10 月学期不开。\n选课和普通课一样，在 WES 里加。2026 年第 2 学期起入学的本科新生目前暂时还不能在 WES 里选通识课，开放后学校会通知。在别的学校修过同样的课，可以带成绩单找学院 Education Management Office 申请免修。官网只列了上面三个入学学期，2025 年第 2 学期、2026 年第 1 学期等其他学期入学的，该按哪一版，问 Monash Malaysia Connect（https://www.monash.edu.my/student-services/connect） 确认。\n常见问题：https://www.monash.edu.my/spi/general-studies/frequently-asked-questions-faqs",
+  "answer": "General Studies 也叫 MPU 课程、通识课，是马来西亚教育部的要求：马莫本科生都要修完并通过才能毕业，研究生不用修。\n国际学生要修的课按入学学期分：\n· 2026 年第 2 学期入学：MPU3143 Communicative Malay 2、MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3312 Integrity and Anti-Corruption、MPU3322 Development and Current Issues in Malaysia、MPU3412 Sustainability in Practice\n· 2025 年第 1 学期入学：MPU3143、MPU3193 Philosophy and Current Issues、MPU3312、MPU3412\n· 2024 年第 1 学期入学：MPU3143、MPU3193、MPU3312\n· 商科文凭 Diploma of Business：MPU2143、MPU2313、MPU2412\n马来西亚本地学生修的不一样，可以问“本地生要修哪些MPU”；2026 年第 2 学期起改了什么，可以问“MPU有什么变化”。\n成绩不算进 GPA 和 WAM，但必须通过。毕业前什么时候修、先修哪门都可以，学校建议前三个学期修完。这些课只在 Semester 1 和 Semester 2 开，10 月学期不开。\n选课和普通课一样，在 WES 里加。在别的学校修过同样的课，可以带成绩单找学院 Education Management Office 申请免修。官网只列了上面三个入学学期，2025 年第 2 学期、2026 年第 1 学期等其他学期入学的，该按哪一版，问 Monash Malaysia Connect（https://www.monash.edu.my/student-services/connect） 确认。\n常见问题：https://www.monash.edu.my/spi/general-studies/frequently-asked-questions-faqs",
   "url": "https://www.monash.edu.my/study/undergraduate/general-studies"
  },
  {
@@ -255,7 +255,7 @@
    "MPU新规",
    "通识课有变化吗"
   ],
-  "answer": "2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n· 国际学生：原来是 MPU3143 Communicative Malay 2、MPU3193 Philosophy and Current Issues、MPU3312 Integrity and Anti-Corruption、MPU3412 Sustainability in Practice。现在去掉 MPU3193，新加 MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3322 Development and Current Issues in Malaysia。\n· 本地学生：原来是 MPU3183、MPU3193、MPU3312、MPU3412。现在是 MPU3182 Aspirasi Negara Bangsa、MPU3192 Falsafah dan Cabaran Semasa、MPU3222、MPU3312、MPU3322、MPU3412。SPM 马来文没拿到 Credit 的还要加 MPU3212 National Language A。\n再往前，2024 年第 1 学期入学的只有 3 门，2025 年第 1 学期起加了 MPU3412。\n每一版写的是“这个学期入学的同学”要修的，已经入学的按自己入学那一版修。2026 年第 2 学期起入学的新生目前还不能在 WES 里选通识课，开放后学校会通知。不确定自己该修哪一版，问 Monash Malaysia Connect（https://www.monash.edu.my/student-services/connect）。",
+  "answer": "2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n· 国际学生：原来是 MPU3143 Communicative Malay 2、MPU3193 Philosophy and Current Issues、MPU3312 Integrity and Anti-Corruption、MPU3412 Sustainability in Practice。现在去掉 MPU3193，新加 MPU3172 Malaysian Citra、MPU3222 Professional English、MPU3322 Development and Current Issues in Malaysia。\n· 本地学生：原来是 MPU3183、MPU3193、MPU3312、MPU3412。现在是 MPU3182 Aspirasi Negara Bangsa、MPU3192 Falsafah dan Cabaran Semasa、MPU3222、MPU3312、MPU3322、MPU3412。SPM 马来文没拿到 Credit 的还要加 MPU3212 National Language A。\n再往前，2024 年第 1 学期入学的只有 3 门，2025 年第 1 学期起加了 MPU3412。\n每一版写的是“这个学期入学的同学”要修的，已经入学的按自己入学那一版修。不确定自己该修哪一版，问 Monash Malaysia Connect（https://www.monash.edu.my/student-services/connect）。",
   "url": "https://www.monash.edu.my/study/undergraduate/general-studies"
  },
  {
@@ -303,7 +303,7 @@
    "马莫校园地图",
    "学校平面图"
   ],
-  "answer": "找教室、看校园地图，推荐下载 Monash Study app（应用商店搜 Monash Study），可以查看和搜索教室位置。\n网页版校园地图：https://www.monash.edu.my/__data/assets/image/0009/518724/MUM-campus-map.png\n每节课在哪个教室，可以在 Allocate 的课表或 Class Timetable 里看：https://classtimetable.monash.edu/SMA2026",
+  "answer": "找教室、看校园地图，推荐下载 Monash Study app（应用商店搜 Monash Study），可以查看和搜索教室位置。\n网页版校园地图：https://www.monash.edu.my/__data/assets/image/0009/518724/MUM-campus-map.png\n每节课在哪个教室，可以在 Allocate 的课表或 Class Timetable 里看：https://classtimetable.monash.edu/SMA2027",
   "url": "https://www.monash.edu.my/about/maps-and-transport"
  },
  {
@@ -732,7 +732,7 @@
    "转专业要WAM多少",
    "转到澳洲校区"
   ],
-  "answer": "马莫转专业叫 Internal Course Transfer：只能在同一级别之间转（比如本科转本科），并且现在的课还没读完。\n· 条件：是在读学生（保持注册）；满足新专业的先修要求；现在专业的成绩达到相应水平；已经修完至少 12 学分。\n· 是不是择优：官网说实际要求由学院定，可能比上面更高（包括要修完多少学分）。有的学院写明是竞争性的，比如信息技术学院看每个专业的空位和你整个成绩记录。满足最低条件不保证能转，申请前先找学院 EMO 确认具体要求（最低 WAM、先修课、材料）。\n· 申请：网上填 Internal Course Transfer 表格：https://sors.monash.edu.my/sites/student-online-forms/course/internal-course-transfer\n· 2027 年 2 月（第 1 学期）入学的截止：国际生 2026 年 12 月 4 日前申请，签证材料 12 月 18 日前；本地生 2027 年 2 月 1 日前；3 月 1 日开学。\n· 结果发邮件。成功会收到 offer（可能附学分减免信），在 offer 的期限前把 Acceptance Form 和首付款收据交到 Finance Helpdesk（https://finhelpdesk.monash.edu.my/open.php）或 2 号楼 1 层财务柜台。首付款 RM2,000 加 RM100 杂费，国际生另加签证和保险费。\n· 国际生注意：转专业要重新办学生签证（Student Pass），有的情况要先注销签证、出境再申请，大约要 8 周。整个学业期间因转专业重新申请签证最多两次，批不批由马来西亚移民局决定。详情：https://www.monash.edu.my/student-services/international-students/student-pass/progressingchanging-course-within-monash\n· 想转到澳洲校区是另一个流程：https://www.monash.edu.my/study/transfer",
+  "answer": "马莫转专业叫 Internal Course Transfer：只能在同一级别之间转（比如本科转本科），并且现在的课还没读完。\n· 条件：是在读学生（保持注册）；满足新专业的先修要求；现在专业的成绩达到相应水平；已经修完至少 12 学分。\n· 是不是择优：官网说实际要求由学院定，可能比上面更高（包括要修完多少学分）。有的学院写明是竞争性的，比如信息技术学院看每个专业的空位和你整个成绩记录。满足最低条件不保证能转，申请前先找学院 EMO 确认具体要求（最低 WAM、先修课、材料）。\n· 申请：网上填 Internal Course Transfer 表格：https://sors.monash.edu.my/sites/student-online-forms/course/internal-course-transfer\n· 2027 年 2 月（第 1 学期）入学截止：国际生申请（2026 年 12 月 4 日）已截止，签证材料 12 月 18 日前；本地生 2027 年 2 月 1 日前；3 月 1 日开学。后续轮次看官网。\n· 结果发邮件。成功会收到 offer（可能附学分减免信），在 offer 的期限前把 Acceptance Form 和首付款收据交到 Finance Helpdesk（https://helpdesk.monash.edu.my/）或 2 号楼 1 层财务柜台。首付款 RM2,000 加 RM100 杂费，国际生另加签证和保险费。\n· 国际生注意：转专业要重新办学生签证（Student Pass），有的情况要先注销签证、出境再申请，大约要 8 周。整个学业期间因转专业重新申请签证最多两次，批不批由马来西亚移民局决定。\n· 想转到澳洲校区是另一个流程：https://www.monash.edu.my/study/transfer",
   "url": "https://www.monash.edu.my/study/apply/internal-course-transfer"
  },
  {
@@ -905,7 +905,7 @@
    "超修",
    "overload要求"
   ],
-  "answer": "马莫的多修课（overload）是一年里修超过标准数量的课（全日制标准是每学期 24 学分、一年 48 学分）。一般只限同时满足：\n· 在马莫连续两个学期修满 48 学分；\n· 上一年的平均分（credit average，挂科也算进去）在 60% 或以上。\n学院 FAQ 写的是最多在 24 学分上加 1 门（一学期共 5 门），要学院批准。成绩特别好、在获批项目里的学生可能有例外；有些课程因为专业认证或临床要求，不允许多修提前读完。具体问学院的 Course Management Office，或看 https://www.monash.edu/enrolments/study-load.html\n申请：在 SORS 填 Overload Semester Enrolment：https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment ，附上最新的、包含第 5 门课的 course map，截止是开学第 2 周的周五。\n· 如果批准的是晚加课，要交费用，收费表：https://www.monash.edu/fees/miscellaneous-fees.html\n· 拿 Monash 奖学金/助学金或外部资助、贷款的，先问 Scholarship and Study Loan Office 或资助方会不会受影响。",
+  "answer": "马莫的多修课（overload）是一年里修超过标准数量的课（全日制标准是每学期 24 学分、一年 48 学分）。一般只限同时满足：\n· 在马莫连续两个学期修满 48 学分；\n· 上一年的平均分（credit average，挂科也算进去）在 60% 或以上。\n学院 FAQ 写的是最多在 24 学分上加 1 门（一学期共 5 门），要学院批准。成绩特别好、在获批项目里的学生可能有例外；有些课程因为专业认证或临床要求，不允许多修提前读完。具体问学院的 Course Management Office，或看 https://www.monash.edu/students/admin/enrolments/study-load\n申请：在 SORS 填 Overload Semester Enrolment：https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment ，附上最新的、包含第 5 门课的 course map，截止是开学第 2 周的周五。\n· 如果批准的是晚加课，要交费用，收费表：https://www.monash.edu/students/admin/fees/other-costs/miscellaneous-fees\n· 拿 Monash 奖学金/助学金或外部资助、贷款的，先问 Scholarship and Study Loan Office 或资助方会不会受影响。",
   "url": "https://sors.monash.edu.my/sites/student-online-forms/enrol/overload-semester-enrolment"
  },
  {
@@ -1001,7 +1001,7 @@
    "国际生入学流程"
   ],
   "answer": "这是马来西亚校区国际生的流程（官网 Let's Begin），按顺序做：\n1. 接受 offer：在 offer 信的截止日期前签 Student Acceptance Form、交学费，一起从 Finance Helpdesk 提交。\n2. 申请学生签证：迎新前 4 到 2 个月提交。申请过马来西亚学生签证的由学校代办（non-direct），没申请过的自己在 EMGS 申请（direct）。\n3. 签证批下来后：在 EMGS 下载 eVAL；用 offer 信上的 Monash ID 注册 IT 账号、开好 MFA，学生邮箱就能用了。\n4. 安排到达：一般要求迎新周前到，赶上迎新讲座和活动。晚到要先向 Admissions 或 ISP（国际学生签证办公室）确认你学院的最晚报到时间，尽早到。要免费接机的，登机前至少 5 天用学生邮箱填表。\n5. 到马来西亚 7 天内做入境体检，再把护照交到 ISP。护照交到 ISP 后才能在 WES 选课。\n入境、到校报到、缴费具体怎么走，看马莫百科的新生指南：https://mp.weixin.qq.com/s/8TqQOmR9EMHwwtfFiHX-Dw\n6. WES 选课：先填地址、紧急联系人、入学问卷和必修模块那一项，再按 course map 选课，点 SUBMIT ENROLMENT。\n7. 选完课后申请学生卡 M-Pass；去 Allocate+ 选上课时间。\n8. 迎新日拿 Network 账号的初始密码，用来登录机房电脑和打印。\n9. 开学后：第 3 周结束前做完两个必修模块；第 2 周结束前还能加课；census date 前退课不收学费，国际生退课要先问 EMO 和 ISP。\n每一步都可以接着问，比如“签证怎么申请”。本地生没有签证和交护照两步。澳大利亚校区的新生流程不一样，看 https://www.monash.edu/students/admin/enrolments/first-time",
-  "url": "https://www.monash.edu.my/student-services/new-to-monash/lets-begin"
+  "url": "https://www.monash.edu.my/lets-begin"
  },
  {
   "phrases": [
@@ -1066,7 +1066,7 @@
    "network密码忘了",
    "打印机密码忘了"
   ],
-  "answer": "【马来西亚校区】新生有两个账号：\n1. Monash IT 账号（学生邮箱、WES、Moodle 都用它）：国际生签证批准（VAL）后就可以注册。用 offer 信上的 Monash ID 在这里注册：https://account-registration.monash.edu/ ，按页面要求用大写。验证邮件会发到你填的个人邮箱，设好密码后在手机上开 MFA。建议再开自助重置密码：https://ims.monash.edu/ 。激活可能要几个小时，所以尽早做。在中国用安卓手机设置 MFA 可能出问题，看这里：https://www.monash.edu/esolutions/accounts-passwords/mfa-china\n2. Network 账号（机房电脑、打印、个人网盘）：迎新时创建。打开 https://mumsspr.monash.edu.my/Home/Login 激活（图书馆 1 楼打印机旁墙上有二维码），用户名填 STUDENT\\邮箱 @ 前面那串（如 STUDENT\\mbar0001，研究生是 ADMIN\\），默认密码 Welcome2026!（以墙上海报为准，每年可能会换），登录后改成自己的密码。忘了 Network 密码：同一个网址点 Forgot your password?，输入 STUDENT\\用户名 重置。\n账号问题找 ITS Service Desk：+603-5514 6200，servicedesk.my@monash.edu",
+  "answer": "【马来西亚校区】新生有两个账号：\n1. Monash IT 账号（学生邮箱、WES、Moodle 都用它）：国际生签证批准（VAL）后就可以注册。用 offer 信上的 Monash ID 在这里注册：https://account-registration.monash.edu/ ，按页面要求用大写。验证邮件会发到你填的个人邮箱，设好密码后在手机上开 MFA。建议再开自助重置密码：https://identity.monash.edu/ 。激活可能要几个小时，所以尽早做。在中国用安卓手机设置 MFA 可能出问题，看这里：https://www.monash.edu/esolutions/accounts-passwords/mfa-china\n2. Network 账号（机房电脑、打印、个人网盘）：迎新时创建。打开 https://mumsspr.monash.edu.my/Home/Login 激活（图书馆 1 楼打印机旁墙上有二维码），用户名填 STUDENT\\邮箱 @ 前面那串（如 STUDENT\\mbar0001，研究生是 ADMIN\\），默认密码 Welcome2026!（以墙上海报为准，每年可能会换），登录后改成自己的密码。忘了 Network 密码：同一个网址点 Forgot your password?，输入 STUDENT\\用户名 重置。\n账号问题找 ITS Service Desk：+603-5514 6200，servicedesk.my@monash.edu",
   "url": "https://www.monash.edu.my/lets-begin/enrolment/enrolment2"
  },
  {

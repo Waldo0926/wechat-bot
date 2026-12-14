@@ -100,6 +100,22 @@ class Finding:
         return hashlib.sha1(f"{self.qa_id}\0{self.ours}\0{self.theirs}".encode()).hexdigest()[:12]
 
 
+def _is_table_row(sentence: str) -> bool:
+    """Extracted markdown/table rows contain pipes and must not be spliced verbatim into prose answers."""
+    return "|" in sentence
+
+
+def _page_facts(hits: list, target) -> dict[str, set[str]]:
+    """Aggregate facts across all retrieved chunks from the same official page."""
+    merged: dict[str, set[str]] = {}
+    same_page = [h for h in hits if (target.url and h.url == target.url) or h is target]
+    for h in same_page:
+        for s in sentences(h.text):
+            for kind, values in facts(s).items():
+                merged.setdefault(kind, set()).update(values)
+    return merged
+
+
 def check_qa(kb: KB, retriever: Retriever, qa_id: int) -> list[Finding]:
     row = kb.get_qa(qa_id)
     phrases = kb.phrases(qa_id)
@@ -117,6 +133,10 @@ def check_qa(kb: KB, retriever: Retriever, qa_id: int) -> list[Finding]:
             continue
         kind = disagree(f, facts(best[0]))
         if kind:
+            if kind != "year":
+                page_vals = _page_facts(hits, best[1]).get(kind, set())
+                if f[kind] & page_vals:
+                    continue
             out.append(Finding(qa_id, s, best[0], best[1].url, kind))
     return out
 
@@ -150,7 +170,7 @@ def queue_proposals(kb: KB, findings: list[Finding]) -> list[int]:
     """Turn single-sentence crosscheck findings into owner-reviewable update_qa proposals."""
     queued: list[int] = []
     for f in findings:
-        if f.ours == f.theirs:
+        if f.ours == f.theirs or _is_table_row(f.theirs):
             continue
         row = kb.get_qa(f.qa_id)
         if not row or row["answer"].count(f.ours) != 1:
@@ -167,7 +187,7 @@ def queue_proposals(kb: KB, findings: list[Finding]) -> list[int]:
             f.qa_id,
             reason,
             answer=proposed,
-            url=f.url or row["url"],
+            url=row["url"] or f.url,
         )
         if pid is not None:
             queued.append(pid)
