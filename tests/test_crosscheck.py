@@ -50,10 +50,11 @@ def test_the_same_amount_or_an_unrelated_sentence_is_not_reported(tmp_path):
 
 
 def test_the_digest_lists_a_disagreement_once_and_moves_on(tmp_path):
-    kb, qa = _kb(tmp_path, "答：学生签证续签费用是 RM 1,200，在 EMGS 网站缴纳。")
+    kb, qa = _kb(tmp_path, "学生签证续签费用 | RM 1,200，在 EMGS 网站缴纳。")
     b = Brain(kb, http=object(), admins={ADMIN})
     digest = b.auto_digest(time.time() - 86400)
     assert "可能过期的问答（1 条" in digest and f"#{qa}「" in digest and "RM 1,200" in digest and FEE_URL in digest
+    assert "待你确认的优化建议" not in digest
     assert "改 编号 新答案" in digest
     # Seen once: the next night says nothing about it.
     assert b.auto_digest(time.time() - 86400) is None
@@ -105,7 +106,8 @@ def test_crosscheck_queues_update_proposal_and_supports_rollback(tmp_path):
     kb, qa = _kb(tmp_path, "答：学生签证续签费用是 RM 1,200，在 EMGS 网站缴纳。")
     b = Brain(kb, http=object(), admins={ADMIN})
     digest = b.auto_digest(time.time() - 86400)
-    assert "待你确认的优化建议（1 条" in digest and "官网核对(money)" in digest
+    assert "待你确认的优化建议（1 条" in digest and "官网核对(money)" in digest and FEE_URL in digest
+    assert "可能过期的问答" not in digest
     props = kb.open_proposals()
     assert len(props) == 1 and props[0]["kind"] == "update_qa" and "RM 1,200" in props[0]["answer"]
 
