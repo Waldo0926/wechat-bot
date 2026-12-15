@@ -60,6 +60,7 @@ class Hit:
     lex: float | None = None    # IDF coverage of the question, when in the lexical list
     cos: float | None = None    # cosine, when in the vector list
     rerank: float | None = None # the cross-encoder's score, when reranking is on
+    next_text: str | None = None # the next chunk (part + 1) of the same document, when known; "" at the end
 
 
 class Retriever:
@@ -80,6 +81,7 @@ class Retriever:
         self._ids: list[int] = []
         self._mat = None
         self._toks: dict[int, tuple[str, set[str]]] = {}
+        self._next: dict[tuple[str, str, int], str] = {}
 
     def _signature(self) -> tuple:
         n, last = self._db.execute("SELECT COUNT(*), MAX(updated_at) FROM chunk").fetchone()
@@ -97,7 +99,8 @@ class Retriever:
         sig = self._signature()
         if sig == self._sig:
             return
-        rows = self._db.execute("SELECT id, source, ref_id, url, title, text, sha1, vec, model FROM chunk").fetchall()
+        rows = self._db.execute("SELECT id, source, ref_id, part, url, title, text, sha1, vec, model FROM chunk").fetchall()
+        self._next = {(r["source"], r["ref_id"], r["part"]): r["text"] for r in rows}
         groups = list(DEFAULT_SYNONYMS) + [g.split("=") for g in sig[3].split("\n") if "=" in g]
         rewrite = synonym_rewriter(groups) or (lambda text: text)
         if sig[3] != (self._sig or (None,) * 4)[3]:
@@ -201,6 +204,6 @@ class Retriever:
                 break
         return out
 
-    @staticmethod
-    def _hit(r: dict) -> Hit:
-        return Hit(r["id"], r["source"], r["ref_id"], r["url"], r["title"], r["text"], 0.0)
+    def _hit(self, r: dict) -> Hit:
+        return Hit(r["id"], r["source"], r["ref_id"], r["url"], r["title"], r["text"], 0.0,
+                   next_text=self._next.get((r["source"], r["ref_id"], r["part"] + 1), ""))
