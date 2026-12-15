@@ -13,6 +13,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **Use published `quotegate>=0.2.0` package for verbatim quote parsing and sentence expansion (`requirements.txt`, `wxbot/rag.py`).** `wxbot/rag.py` now delegates `_parse()` and `sentence()` to `quotegate.parse()` and `quotegate.sentence()` while keeping domain-specific block, campus, and retired-service checks in `_why_not()`. /
   **改为直接依赖已发布的`quotegate>=0.2.0`包处理原文引用解析与整句扩写（`requirements.txt`、`wxbot/rag.py`）。** `wxbot/rag.py`的`_parse()`与`sentence()`委托给`quotegate.parse()`和`quotegate.sentence()`，同时在`_why_not()`中保留列表块、表格头表行、校区区分与停用服务校验。
 
+### Fixed / 修复
+- **Prevent false `cut_off` drops on intact `split_guide` colon-lists (`wxbot/retrieve.py`, `wxbot/rag.py`).** `Retriever` now populates `Hit.next_text` with the next chunk (`part + 1`) of the same document, and `rag._list_block()` uses `_list_continues()` to drop a trailing list only when it actually continues into `next_text` (falling back to the length check when `next_text` is `None`). /
+  **修复`split_guide`完整列表块被`_list_block`误判为截断的问题（`wxbot/retrieve.py`、`wxbot/rag.py`）。** `Retriever`现在会为每条`Hit`填充同文档下一片段`next_text`（末尾为`""`），`rag._list_block()`通过`_list_continues()`仅在下一片段确实续接该列表时才拦截，未传入`next_text`时仍沿用长度兜底判断。
+
 ## 2026-12-14
 
 ### Added / 新增

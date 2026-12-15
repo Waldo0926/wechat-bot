@@ -976,3 +976,42 @@ def test_rag_sentence_and_parse_delegate_to_quotegate():
     h = hit(1, "qa", "https://www.monash.edu.my/visa", "签证怎么续", "签证怎么续\n答：可以，提前三个月在 EMGS 申请。")
     span = rag.sentence("提前三个月", h)
     assert span is not None and h.text[span[0]:span[1]] == "答：可以，提前三个月在 EMGS 申请。"
+
+
+def test_intact_list_on_long_guide_chunk_passes_when_next_chunk_does_not_continue(kb):
+    items = "\n".join(f"· 第 {i} 份文件：护照原件和复印件，以及本人签名的申请表格。" for i in range(1, 7))
+    body = "开银行账户\n" + "开户前请先确认你的学生证已经生效，并带齐所有文件。" * 12 + "\n你必须携带以下文件去开设银行账户：\n" + items
+    assert len(body) - len("开银行账户") - 1 > rag.CHUNK_CHARS - 100
+
+    # When next_text is empty (end of page) or starts a new section / numbered heading / footnote, keep the list.
+    for nxt in (
+        "",
+        "开银行账户\n责任：\n委员会将：\n· 确保符合规定。",
+        "开银行账户\n2. 费用说明\n一般免收开户手续费。",
+        "开银行账户\n* 注释：以上材料需提供英文版。",
+    ):
+        h = hit(1, "hub_guide", "https://www.monash.edu.my/bank", "开银行账户", body)
+        h.next_text = nxt
+        text, why = ground("[1] 你必须携带以下文件去开设银行账户：", [h])
+        assert why == "ok" and "第 6 份文件" in text
+
+    # When the next chunk repeats the intro (split_guide) or continues with list items / overlap, still drop.
+    for cont in (
+        "开银行账户\n办理流程\n你必须携带以下文件去开设银行账户：\n· 第 7 份文件：住址证明。",
+        "开银行账户\n· 第 7 份文件：住址证明。",
+        "开银行账户\n以及本人签名的申请表格。\n· 第 7 份文件：住址证明。",
+    ):
+        h = hit(1, "hub_guide", "https://www.monash.edu.my/bank", "开银行账户", body)
+        h.next_text = cont
+        assert ground("[1] 你必须携带以下文件去开设银行账户：", [h]) == (None, "fragment")
+
+    # Retriever populates Hit.next_text with part+1's text and "" for the final part.
+    part1 = "开银行账户\n办理流程\n一般需要三个工作日。"
+    Chunks(kb).sync("hub_guide", [
+        Doc("hub_guide", "bank", 0, "https://www.monash.edu.my/bank", "开银行账户", body),
+        Doc("hub_guide", "bank", 1, "https://www.monash.edu.my/bank", "开银行账户", part1),
+    ])
+    hits = Retriever(kb).search("开银行账户 办理流程 文件", limit=5)
+    by_part = {0 if h.text == body else 1: h for h in hits if h.ref_id == "bank"}
+    assert by_part[0].next_text == part1
+    assert by_part[1].next_text == ""

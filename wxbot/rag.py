@@ -385,6 +385,30 @@ def _line_at(text: str, i: int) -> tuple[int, int]:
     return start, len(text) if end < 0 else end
 
 
+def _list_continues(head: str, items: list[str], h: Hit) -> bool:
+    """Whether a colon-intro list at the end of a chunk actually continues in the next chunk of the document.
+    split_guide() keeps lists up to soft_max (700 chars) intact on one chunk, so body > 400 alone falsely
+    drops complete lists when next_text is known; fall back to the length heuristic when next_text is None."""
+    if h.next_text is None:
+        return len(h.text) - len(h.title) - 1 > CHUNK_CHARS - 100
+    if not h.next_text:
+        return False
+    body = h.next_text[len(h.title) + 1:] if h.next_text.startswith(h.title + "\n") else h.next_text
+    nxt = [ln.strip() for ln in body.split("\n") if ln.strip()]
+    if not nxt:
+        return False
+    if any(_FAQ_PREFIX.sub("", ln).strip() == head for ln in nxt[:2]):
+        return True
+    is_bullet = items[-1].startswith(("·", "•", "-", "*"))
+
+    def same_kind(line: str) -> bool:
+        if is_bullet:
+            return line.startswith(("· ", "• ", "- ")) or (items[-1].startswith("* ") and line.startswith("* "))
+        return bool(_LIST_ITEM.match(line))
+
+    return same_kind(nxt[0]) or (len(nxt) >= 2 and nxt[0] in items[-1] and same_kind(nxt[1]))
+
+
 def _list_block(h: Hit, at: int) -> str | None:
     """The line starting at `at`, which ends in a colon ("你必须携带以下文件去开设银行账户："), with every
     list item under it, or None when that cannot be read right on its own. Its items, the model is told to
@@ -401,9 +425,8 @@ def _list_block(h: Hit, at: int) -> str | None:
         if not _LIST_ITEM.match(line):
             break
         items.append(line.strip())
-    # A list that runs to the end of a full chunk may go on in the next one. A taught answer is one chunk.
-    body = len(h.text) - len(h.title) - 1
-    cut_off = len(items) == len(lines) - 1 and h.source != "qa" and body > CHUNK_CHARS - 100
+    # A list that runs to the end of a chunk may go on in the next one. A taught answer is one chunk.
+    cut_off = len(items) == len(lines) - 1 and h.source != "qa" and _list_continues(head, items, h)
     block = "\n".join([head] + items)
     if not items or cut_off or len(items) > MAX_ITEMS or len(block) > MAX_BLOCK:
         return None
