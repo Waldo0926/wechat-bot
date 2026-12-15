@@ -138,8 +138,10 @@ async def _post_chat(http: aiohttp.ClientSession, messages: list[dict], *, timeo
             data = await resp.json(content_type=None)
     except TimeoutError:
         raise
-    except aiohttp.ClientError as exc:
+    except (aiohttp.ClientError, ValueError) as exc:
         raise LLMError(f"{type(exc).__name__}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise LLMError(f"unexpected reply: {str(data)[:200]}")
     try:
         text = data["choices"][0]["message"]["content"] or ""
     except (KeyError, IndexError, TypeError):

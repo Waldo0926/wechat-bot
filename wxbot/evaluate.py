@@ -129,18 +129,59 @@ def rag_status(route: str, detail: str) -> str:
     return m.group(1)
 
 
-async def judge(http: aiohttp.ClientSession, q: dict, reply: str) -> int | None:
+def _judge_with(
+    http: aiohttp.ClientSession,
+    q: dict,
+    reply: str,
+    *,
+    judge_model: str | None = None,
+    judge_base: str | None = None,
+    judge_key: str | None = None,
+    judge_max_tokens: int | None = None,
+    judge_extra: dict | None = None,
+) -> Any:
     points = "\n".join(f"- {p}" for p in q["expected_points"])
-    try:
-        got = await llm.chat(http, [{"role": "system", "content": JUDGE_SYSTEM},
-                                    {"role": "user", "content": f"问题：{q['question']}\n参考要点：\n{points}\n\n"
-                                                                f"机器人的回答：\n{reply[:1500]}"}],
-                             timeout=30, model=JUDGE_MODEL, max_tokens=JUDGE_MAX_TOKENS, base=JUDGE_BASE,
-                             key=JUDGE_KEY, extra=JUDGE_EXTRA)
-    except (llm.LLMError, TimeoutError):
-        return None
-    m = re.search(r"[01]", got.text)
-    return int(m.group(0)) if m else None
+
+    async def _call() -> int | None:
+        try:
+            got = await llm.chat(
+                http,
+                [
+                    {"role": "system", "content": JUDGE_SYSTEM},
+                    {
+                        "role": "user",
+                        "content": f"问题：{q['question']}\n参考要点：\n{points}\n\n机器人的回答：\n{reply[:1500]}",
+                    },
+                ],
+                timeout=30,
+                model=judge_model or JUDGE_MODEL,
+                max_tokens=JUDGE_MAX_TOKENS if judge_max_tokens is None else judge_max_tokens,
+                base=JUDGE_BASE if judge_base is None else judge_base,
+                key=JUDGE_KEY if judge_key is None else judge_key,
+                extra=JUDGE_EXTRA if judge_extra is None else judge_extra,
+            )
+        except (llm.LLMError, TimeoutError):
+            return None
+        m = re.search(r"[01]", got.text)
+        return int(m.group(0)) if m else None
+
+    return _call()
+
+
+async def judge(http: aiohttp.ClientSession, q: dict, reply: str) -> int | None:
+    return await _judge_with(http, q, reply)
+
+
+ABLATIONS = (
+    "full",
+    "no-rules",
+    "lexical-only",
+    "no-rerank",
+    "no-abstain-guard",
+    "pick-quotes",
+    "pick-ids",
+    "no-quotegate",
+)
 
 
 def _asks(questions: list[dict], variants: bool) -> list[tuple[dict, str, str | None, str]]:
@@ -201,10 +242,15 @@ def load_progress(path: Path | None) -> dict[str, dict]:
 
 async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use_rag: bool,
               model: str | None = None, with_judge: bool = False, gap: float = 0.0,
-              variants: bool = False, baseline: bool = False, progress: Path | None = None) -> list[Row]:
+              variants: bool = False, baseline: bool = False, progress: Path | None = None,
+              ablation: str = "full") -> list[Row]:
     """progress: a file each finished question is added to at once, so a run that stops (a day's quota, a
     restart) goes on from there the next time with the same name, and nothing is asked twice."""
-    base_retriever = Retriever(kb, embed.load(), rerank.load())
+    if ablation not in ABLATIONS:
+        raise ValueError(f"unknown ablation {ablation!r}; choose from {', '.join(ABLATIONS)}")
+    embedder = None if ablation == "lexical-only" else embed.load()
+    reranker = None if ablation == "no-rerank" else rerank.load()
+    base_retriever = Retriever(kb, embedder, reranker)
 
     class _EvalRetriever:
         """Avoid running the exact same search twice per eval question (once for Hit@5, once inside Brain)."""
@@ -223,52 +269,72 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
         def __getattr__(self, name: str):
             return getattr(self._inner, name)
 
-    retriever = _EvalRetriever(base_retriever)
-    rag = Rag(kb, http, retriever, model, cache=False) if use_rag and not baseline else None
-    brain = Brain(kb, http, set(), rag)
-    models = ([model or config.LLM_MODEL] if rag else []) + ([JUDGE_MODEL] if with_judge else [])
-    done = load_progress(progress)
-    if progress:
-        progress.parent.mkdir(parents=True, exist_ok=True)
-    asks = _asks(questions, variants)
-    rows = []
-    for n, (q, qid, mr, text) in enumerate(asks, 1):
-        if qid in done:
-            rows.append(Row(**done[qid]))
-            continue
-        await _mind_quota(models)
-        all_hits = retriever.search(text, max(5, config.RAG_LIMIT))
-        hits = all_hits[:5]
+    prev_pick = config.RAG_PICK
+    if ablation == "pick-quotes":
+        config.RAG_PICK = "quote"
+    elif ablation == "pick-ids":
+        config.RAG_PICK = "ids"
 
-        async def ask():
-            start = time.monotonic()
-            if baseline:
-                top = next((h.url for h in hits if h.url), None)
-                return top, "retrieval" if top else "miss", "top1", 0.0
-            # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
-            # allow_auto=False: eval runs on the live knowledge base, and an answer found on the web or by the
-            # AI life layer must not be saved into it as a new Q&A because a test question asked it.
-            reply, route, detail = await brain.answer(text, MP_BUDGET_S, allow_auto=False)
-            return reply, route, detail, time.monotonic() - start
-
-        reply, route, detail, seconds = await _retrying(ask, qid)
-        want = _keys(q["expected_urls"])
-        row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
-                  bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
-                  rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr)
-        if with_judge and q["answerable"] and not mr:
-            row.correct = (await _retrying(lambda: judge(http, q, reply), f"judge {qid}")) if reply else 0
-        rows.append(row)
+    try:
+        retriever = _EvalRetriever(base_retriever)
+        rag = (
+            Rag(kb, http, retriever, model, cache=False, verify_quotes=(ablation != "no-quotegate"))
+            if use_rag and not baseline
+            else None
+        )
+        brain = Brain(
+            kb,
+            http,
+            set(),
+            rag,
+            skip_rules=(ablation == "no-rules"),
+            suppress_weak_on_unsure=(ablation != "no-abstain-guard"),
+        )
+        models = ([model or config.LLM_MODEL] if rag else []) + ([JUDGE_MODEL] if with_judge else [])
+        done = load_progress(progress)
         if progress:
-            with progress.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
-        if n % 50 == 0:
-            log.info("eval: %d/%d asked", n, len(asks))
-        if gap and row.rag not in ("-", "skipped", "cached", "no chunks"):
-            # A free tier's tokens-per-minute limit would otherwise turn most of a run into 429 errors,
-            # which measures the limit, not the model.
-            await asyncio.sleep(gap)
-    return rows
+            progress.parent.mkdir(parents=True, exist_ok=True)
+        asks = _asks(questions, variants)
+        rows = []
+        for n, (q, qid, mr, text) in enumerate(asks, 1):
+            if qid in done:
+                rows.append(Row(**done[qid]))
+                continue
+            await _mind_quota(models)
+            all_hits = retriever.search(text, max(5, config.RAG_LIMIT))
+            hits = all_hits[:5]
+
+            async def ask():
+                start = time.monotonic()
+                if baseline:
+                    top = next((h.url for h in hits if h.url), None)
+                    return top, "retrieval" if top else "miss", "top1", 0.0
+                # As on the 公众号: a question the rules answered may only wait for what is left of the reply budget.
+                # allow_auto=False: eval runs on the live knowledge base, and an answer found on the web or by the
+                # AI life layer must not be saved into it as a new Q&A because a test question asked it.
+                reply, route, detail = await brain.answer(text, MP_BUDGET_S, allow_auto=False)
+                return reply, route, detail, time.monotonic() - start
+
+            reply, route, detail, seconds = await _retrying(ask, qid)
+            want = _keys(q["expected_urls"])
+            row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
+                      bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
+                      rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr)
+            if with_judge and q["answerable"] and not mr:
+                row.correct = (await _retrying(lambda: judge(http, q, reply), f"judge {qid}")) if reply else 0
+            rows.append(row)
+            if progress:
+                with progress.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(asdict(row), ensure_ascii=False) + "\n")
+            if n % 50 == 0:
+                log.info("eval: %d/%d asked", n, len(asks))
+            if gap and row.rag not in ("-", "skipped", "cached", "no chunks"):
+                # A free tier's tokens-per-minute limit would otherwise turn most of a run into 429 errors,
+                # which measures the limit, not the model.
+                await asyncio.sleep(gap)
+        return rows
+    finally:
+        config.RAG_PICK = prev_pick
 
 
 def _pct(n: int, d: int) -> str:
@@ -335,12 +401,16 @@ def agreement(results: dict[str, dict], labels_path: Path = LABELS) -> str | Non
     if not labels_path.exists():
         return None
     labels = [json.loads(line) for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    pairs = []
+    by_item: dict[tuple[str, str], dict[str, int]] = {}
     for lab in labels:
-        run_rows = {r["id"]: r for r in (results.get(lab["run"]) or {}).get("rows", [])}
-        r = run_rows.get(lab["id"])
+        by_item.setdefault((lab["id"], lab["run"]), {})[str(lab.get("rater", "owner"))] = int(lab["correct"])
+    pairs = []
+    for (qid, rname), rmarks in by_item.items():
+        run_rows = {r["id"]: r for r in (results.get(rname) or {}).get("rows", [])}
+        r = run_rows.get(qid)
         if r and r.get("correct") is not None:
-            pairs.append((int(r["correct"]), int(lab["correct"])))
+            human = rmarks["owner"] if "owner" in rmarks else (1 if sum(rmarks.values()) >= len(rmarks) / 2 else 0)
+            pairs.append((int(r["correct"]), int(human)))
     if not pairs:
         return None
     from .study import kappa
@@ -377,13 +447,27 @@ def report(results: dict[str, dict], n_questions: int, questions: str = "eval/qu
         s = summary(res["rows"])
         lines.append(f"| {name} | {s['retrieval']} | {s['link']} | {s['reworded']} | {s['answered']} | {s['correct']} | {s['abstain']} | "
                      f"{s['uncited']} | {s['unsure']} | {s['cut']} | {s['unsupported']} | {s['timeout']} | {s['p50']} | {s['p95']} | {s['over4']} |")
+    from . import study
+
     lines += ["", "Runs / 每次运行：", ""]
     for name, res in results.items():
-        lines.append(f"- **{name}**: {res['mode']}, model `{res.get('model') or '-'}`, embedder `{res.get('embedder') or 'off'}`, "
-                     f"judge `{res.get('judge') or '-'}`, {res['at']}, {res.get('chunks', 0)} chunks")
+        same_fam = study.same_model_family(res.get("model"), res.get("judge"))
+        judge_note = f"`{res.get('judge') or '-'}`" + (" (⚠ 同源裁判 / same-family judge)" if same_fam else "")
+        ablate_note = f", ablation `{res['ablation']}`" if res.get("ablation") and res["ablation"] != "full" else ""
+        lines.append(
+            f"- **{name}**: {res['mode']}{ablate_note}, model `{res.get('model') or '-'}`, "
+            f"embedder `{res.get('embedder') or 'off'}`, judge {judge_note}, {res['at']}, {res.get('chunks', 0)} chunks"
+        )
     agree = agreement(results)
     if agree:
         lines += ["", f"Judge agreement with the human labels in `eval/labels.jsonl` / 裁判和人工标注一致率：{agree}"]
+        bias = study.judge_bias_report(results)
+        if bias:
+            rg = f"，Rogan-Gladen 偏差校正后准确率 {100 * bias['rogan_gladen']:.1f}%" if bias["rogan_gladen"] is not None else ""
+            lines.append(
+                f"Judge bias audit / 裁判偏差统计：FP={bias['fp']}，FN={bias['fn']}，"
+                f"偏差 {100 * bias['bias_delta']:+.1f}pp{rg}"
+            )
     lines += [
         "",
         "How to read it / 怎么看：检索命中@5 是前 5 个片段里有没有期望的链接；回答正确由固定的裁判模型对照参考要点打 0/1；"
@@ -396,10 +480,71 @@ def report(results: dict[str, dict], n_questions: int, questions: str = "eval/qu
     return "\n".join(lines)
 
 
+async def rejudge_run(
+    results: dict[str, dict],
+    run_name: str,
+    http: aiohttp.ClientSession,
+    questions: list[dict],
+    *,
+    judge_model: str,
+    judge_name: str | None = None,
+    judge_base: str | None = None,
+    judge_key: str | None = None,
+    judge_max_tokens: int | None = None,
+    judge_extra: dict | None = None,
+    aggregate: str | None = None,
+    gap: float = 0.0,
+) -> dict[str, Any]:
+    """Re-score an existing saved run with a cross-family judge without re-running retrieval or generation."""
+    if run_name not in results:
+        raise SystemExit(f"no run named {run_name!r}; runs: {', '.join(results) or '(none)'}")
+    res = results[run_name]
+    qs = {q["id"]: q for q in questions}
+    jname = judge_name or judge_model
+    orig_judge = res.get("judge")
+    scored = 0
+    for r in res["rows"]:
+        if r.get("variant_of") or not r["answerable"]:
+            continue
+        judges = r.setdefault("judges", {})
+        if orig_judge and r.get("correct") in (0, 1) and str(orig_judge) not in judges:
+            judges[str(orig_judge)] = int(r["correct"])
+        if not r.get("reply"):
+            judges[jname] = 0
+            continue
+        q = qs.get(r["id"], {"id": r["id"], "question": r["question"], "expected_points": []})
+        await _mind_quota([judge_model])
+        mark = await _retrying(
+            lambda q=q, rep=r["reply"]: _judge_with(
+                http,
+                q,
+                rep,
+                judge_model=judge_model,
+                judge_base=judge_base,
+                judge_key=judge_key,
+                judge_max_tokens=judge_max_tokens,
+                judge_extra=judge_extra,
+            ),
+            f"rejudge {r['id']}",
+        )
+        if mark in (0, 1):
+            judges[jname] = int(mark)
+            scored += 1
+        if aggregate == "majority" and judges:
+            vals = [v for v in judges.values() if v in (0, 1)]
+            if vals:
+                r["correct"] = 1 if sum(vals) > len(vals) / 2 else 0
+        if gap:
+            await asyncio.sleep(gap)
+    if aggregate == "majority":
+        res["judge"] = f"majority({','.join(sorted({k for r in res['rows'] for k in (r.get('judges') or {})}))})"
+    return {"run": run_name, "judge": jname, "scored": scored}
+
+
 async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, out: Path,
                questions_path: Path = QUESTIONS, gap: float = 0.0, *, variants: bool = False,
                baseline: bool = False, web: bool = False, fresh: bool = False,
-               sample: int | None = None) -> dict[str, Any]:
+               sample: int | None = None, ablation: str = "full") -> dict[str, Any]:
     if not web:
         # The rules and the RAG answer only, as every run before the web and AI life layers existed: a run is
         # then comparable with the old ones, and 400 reworded questions do not use up the Tavily quota.
@@ -415,12 +560,14 @@ async def main(name: str, use_rag: bool, model: str | None, with_judge: bool, ou
     async with aiohttp.ClientSession() as http:
         await hub.guides.load_now(http)
         rows = await run(kb, http, questions, use_rag=use_rag, model=model, with_judge=with_judge, gap=gap,
-                         variants=variants, baseline=baseline, progress=progress)
+                         variants=variants, baseline=baseline, progress=progress, ablation=ablation)
     use_rag = use_rag and not baseline
     results[name] = {
         "mode": ("baseline" if baseline else "rag" if use_rag else "rule") + (" + web" if web else ""),
+        "ablation": ablation,
         "model": (model or config.LLM_MODEL) if use_rag else None,
-        "embedder": config.EMBED_MODEL if embed.load() else None, "judge": JUDGE_MODEL if with_judge else None,
+        "embedder": config.EMBED_MODEL if (embed.load() and ablation != "lexical-only") else None,
+        "judge": JUDGE_MODEL if with_judge else None,
         "at": time.strftime("%Y-%m-%d %H:%M"),
         "chunks": kb.db.execute("SELECT COUNT(*) FROM chunk").fetchone()[0],
         "rows": [asdict(r) for r in rows],
