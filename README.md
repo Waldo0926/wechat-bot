@@ -75,7 +75,7 @@ Measured results from [docs/EVAL.md](docs/EVAL.md) (1177 questions, 2026-12-15, 
 | Model calls where no quote passed, sent to human | 2% (17/1027) |
 | Replies over the 4 s WeChat budget | 4 of 1177 |
 
-53 of the 1177 questions were written by hand (43 answerable, 10 unanswerable) and 1124 by `eval-generate` from the 2026-12-15 sources (1047 answerable, 130 unanswerable in total), raising abstention from 62% (`r9-20261215`) to 87%. Some things to keep in mind: in the full runs the same local model answers and judges; in the earlier 1208-question `r7` run, 60 questions were also marked by four judges, which agree with each other 80% to 93% of the time. The live model `qwen/qwen3.8-27b` has only been run on a fixed sample of 80 questions, see [docs/EVAL-models-80.md](docs/EVAL-models-80.md). The October 2026 comparison of rules only and rules plus RAG on 50 questions is kept in [docs/EVAL-50.md](docs/EVAL-50.md).
+53 of the 1177 questions were written by hand (43 answerable, 10 unanswerable) and 1124 by `eval-generate` from the 2026-12-15 sources (1047 answerable, 130 unanswerable in total), raising abstention from 62% (`r9-20261215`) to 87%. Some things to keep in mind: in the full runs the same local model answers and judges; in the earlier 1208-question series, 60 stratified `r5` questions were also marked by four judges, with 86.7% to 94.9% agreement against `gemma4:26b` and `deepseek-flash`. The live model `qwen/qwen3.8-27b` has only been run on a fixed sample of 80 questions, see [docs/EVAL-models-80.md](docs/EVAL-models-80.md). The October 2026 comparison of rules only and rules plus RAG on 50 questions is kept in [docs/EVAL-50.md](docs/EVAL-50.md).
 
 ## Rules first, a model only as an option
 
