@@ -133,7 +133,7 @@ No network is needed: `tests/test_hub.py` runs a fake Monash Hub on `aiohttp.tes
 公众号 XML to the real `MPServer` app; `tests/test_brain.py` drives `Brain.handle` with a stubbed hub; `tests/test_ilink.py`
 runs the iLink client against a fake iLink server; `tests/test_login.py` runs the QR login against a fake iLink server.
 Add a test with every behaviour change (the existing ones show the style).
-CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F`, `pytest`, and `pip-audit` on every PR.
+CI (`.github/workflows/test.yml`) runs `ruff check --select E9,F`, `python mypy_ratchet.py` (no new mypy errors), `pytest`, and `pip-audit` on every PR.
 
 ## Project-status synchronization
 

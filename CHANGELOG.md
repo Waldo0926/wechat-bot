@@ -8,6 +8,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ### Added / 新增
 - **`real-export` / `real-import`: a hand-labelled test set from real questions (`wxbot/study.py`, `wxbot/__main__.py`, `docs/OPERATIONS*.md`).** Samples 150 distinct questions people actually sent (half answered, half missed at the time, fixed seed), leaving out the owner's admin chat and own WeChat, commands, small talk, greetings, screened messages, duplicates, phrasings taught word for word and questions already in `eval/questions.jsonl`, and masks phone numbers, emails and student ids. The labelled sheet becomes `data/eval/questions-real.jsonl` for `eval --questions`; both files stay in git-ignored `data/`. /
   **新增 `real-export` / `real-import`：用真实提问做人工标注测试集（`wxbot/study.py`、`wxbot/__main__.py`、`docs/OPERATIONS*.md`）。** 从日志里抽 150 道真人发过的不同问题（当时答上和没答上各一半，固定随机种子），排除作者管理员对话和作者自己的微信、命令、闲聊、打招呼、被拦下的消息、重复问题、原样教过的问法和 `eval/questions.jsonl` 已有的题，并把电话、邮箱、学号换成 `[号码]`。标注好的表转成 `data/eval/questions-real.jsonl` 给 `eval --questions` 用，两个文件都只放在不提交的 `data/` 里。
+- **mypy type checking in CI, failing only on new errors (`mypy.ini`, `mypy_ratchet.py`, `mypy-baseline.json`).** The 104 errors already in `wxbot/` are counted per file and error code; CI fails when a file gets a new one. Most are `Optional` values the code already guards (SQLite rows, rerank scores), so they are left to be fixed file by file, with `python mypy_ratchet.py --update` lowering the baseline after each fix. /
+  **CI 加入 mypy 类型检查，只拦新增错误（`mypy.ini`、`mypy_ratchet.py`、`mypy-baseline.json`）。** `wxbot/` 现有的 104 个错误按文件和错误类型计数，某个文件多出新错误时 CI 失败。这些错误大多是代码里已经判断过的可空值（SQLite 行、重排分数），之后按文件逐步修，每次修完运行 `python mypy_ratchet.py --update` 降低基线。
 
 ## 2026-12-15
 
