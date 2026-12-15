@@ -279,4 +279,6 @@ W='systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory
 
 **机器人答不上的问题。** `$W misses-export --days 90` 写出 `data/study/misses.csv`：最近 90 天转给作者的、被拦下的、只猜了一个“你问的是不是…”的、走了 AI 生活回答的问题，同一个问题合成一行，带出现次数和自动猜的原因。在“人工归类”一列改正自动猜错的，再运行 `python -m wxbot misses-summary misses.csv`，就会按“结果 × 原因”统计。
 
+**真实提问测试集。** 大题库是模型按机器人自己的资料出的题，而且写拒答规则的时候看过里面那批不可回答题，分数会偏高。`$W real-export` 从日志里抽 150 道真人发过的不同问题（当时答上和没答上的各一半，固定随机种子，再跑一次得到同一张表），写到 `data/eval/real-candidates.csv`。会排除作者的管理员对话和作者自己的微信（`WXBOT_OWNER_WXID`）、命令、闲聊、打招呼、被拦下的消息、重复的问题、已经原样教过的问法，以及 `eval/questions.jsonl` 里已有的题；电话、邮箱和学号换成 `[号码]`。拷到笔记本，填“能答吗”（1 或 0），能答的再填至少一个参考链接和参考要点，然后 `python -m wxbot real-import real-candidates.csv` 写出 `data/eval/questions-real.jsonl`（空着的行跳过，能答却没填链接的会列出来）。用 `eval --mode rag --judge --questions data/eval/questions-real.jsonl` 打分，再用上面的 `label-export` 给这次运行的裁判做人工标注。这两个文件都不要提交，里面是真人打的字。
+
 **两个模型对比。** 用不同的名字跑两次评测，比如一次用 `.env` 里的模型，一次用另一家的 key 文件（见第 10 节），然后 `$W eval-diff "rag a" "rag b"`：列出哪边带对了链接而另一边没有、哪边答了而另一边转人工、两边摘到同一句的比例，以及表现不一样的题。`rule` 和某次 RAG 运行比、或者和 `baseline top1` 比，也是同样的用法。

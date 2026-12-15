@@ -3,6 +3,12 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-16
+
+### Added / 新增
+- **`real-export` / `real-import`: a hand-labelled test set from real questions (`wxbot/study.py`, `wxbot/__main__.py`, `docs/OPERATIONS*.md`).** Samples 150 distinct questions people actually sent (half answered, half missed at the time, fixed seed), leaving out the owner's admin chat and own WeChat, commands, small talk, greetings, screened messages, duplicates, phrasings taught word for word and questions already in `eval/questions.jsonl`, and masks phone numbers, emails and student ids. The labelled sheet becomes `data/eval/questions-real.jsonl` for `eval --questions`; both files stay in git-ignored `data/`. /
+  **新增 `real-export` / `real-import`：用真实提问做人工标注测试集（`wxbot/study.py`、`wxbot/__main__.py`、`docs/OPERATIONS*.md`）。** 从日志里抽 150 道真人发过的不同问题（当时答上和没答上各一半，固定随机种子），排除作者管理员对话和作者自己的微信、命令、闲聊、打招呼、被拦下的消息、重复问题、原样教过的问法和 `eval/questions.jsonl` 已有的题，并把电话、邮箱、学号换成 `[号码]`。标注好的表转成 `data/eval/questions-real.jsonl` 给 `eval --questions` 用，两个文件都只放在不提交的 `data/` 里。
+
 ## 2026-12-15
 
 ### Added / 新增

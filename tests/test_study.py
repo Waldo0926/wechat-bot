@@ -110,3 +110,51 @@ def test_the_first_guess_at_why_reads_the_question_the_way_a_person_would():
         assert study.cause(q, "miss", "") == want, q
     assert study.cause("怎么开学生证明", "miss", "") != "问日期或年份"   # 开学 is inside 开学生证明
 
+
+
+def test_real_questions_leave_out_the_owner_commands_taught_phrasings_and_private_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(study.config, "OWNER_WXID", "owner_wxid")
+    kb = KB(tmp_path / "kb.sqlite")
+    kb.add_qa("选课在哪个系统弄", "在 WES 里选课")
+    kb.log("mp:a", "选课在哪个系统弄", "qa", "qa#1 0.90")                 # taught word for word: too easy
+    kb.log("mp:a", "宿舍可以养猫吗", "miss")
+    kb.log("mp:b", "宿舍可以养猫吗？", "miss")                           # the same question again
+    kb.log("web:c", "学生证丢了去哪里补办", "hub", "key_dates")
+    kb.log("pc:d", "我电话 012-345 6789 学号 35925248 签证怎么续", "rag", "chunks 1 ok")
+    kb.log("pc:owner_wxid", "测试一下机器人会不会答签证", "rag", "chunks 1 ok")  # the owner testing
+    kb.log("x@im.wechat", "管理员问的问题不算真实提问", "miss")
+    kb.log("mp:e", "待答", "command")
+    kb.log("mp:e", "谢谢", "chat", "thanks")
+    found = {q for _, q, _ in study.real_candidates(kb, ["学生证丢了去哪里补办"])}
+    assert found == {"宿舍可以养猫吗", "我电话 [号码] 学号 [号码] 签证怎么续"}
+
+
+def test_the_real_sheet_takes_half_answered_half_missed_and_comes_back_as_eval_questions(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    for i in range(10):
+        kb.log(f"mp:{i}", f"没答上的第{i}个问题是什么", "miss")
+        kb.log(f"mp:{i}", f"已经答了的第{i}个问题是什么", "hub", "x")
+    out = tmp_path / "real.csv"
+    assert study.export_real(kb, out, n=6, seed=1) == (6, 20)
+    rows = list(csv.DictReader(out.open(encoding="utf-8-sig")))
+    assert [r["id"] for r in rows] == ["r001", "r002", "r003", "r004", "r005", "r006"]
+    assert sum(r["现在的结果"] == "没答上" for r in rows) == 3
+    assert study.export_real(kb, tmp_path / "again.csv", n=6, seed=1) == (6, 20)
+    assert (tmp_path / "again.csv").read_text(encoding="utf-8-sig") == out.read_text(encoding="utf-8-sig")
+    assert study.export_real(kb, tmp_path / "all.csv", n=50)[0] == 20             # asks for more than there are
+
+    cols = study.REAL_COLS
+    rows[0][cols[4]], rows[0][cols[5]], rows[0][cols[6]] = "1", "https://a.example/x 不是链接", "要点一；要点二"
+    rows[1][cols[4]] = "0"
+    rows[2][cols[4]] = "1"                                              # answerable but no link: reported
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+    qs_file = tmp_path / "questions-real.jsonl"
+    written, blank, problems = study.import_real(out, qs_file)
+    assert (written, blank) == (2, 3) and problems == ["r003: 能答的题要填至少一个参考链接"]
+    qs = [json.loads(line) for line in qs_file.read_text(encoding="utf-8").splitlines()]
+    assert qs[0] == {"id": "r001", "question": rows[0][cols[2]], "answerable": True,
+                     "expected_urls": ["https://a.example/x"], "expected_points": ["要点一", "要点二"], "tags": ["real"]}
+    assert qs[1]["answerable"] is False and qs[1]["expected_urls"] == []

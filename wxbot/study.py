@@ -15,17 +15,25 @@ write a file for a person to read or fill in; none of them changes the knowledge
    one gets the expected link and the other does not, where one answers and the other forwards, and how many
    of the quoted sentences they share. This is differential testing between the two, as DFlare (Tian et al.,
    TOSEM 2023) compares a compressed model with the original to find where they behave differently.
+
+4. A test set from real questions (`real-export`, `real-import`). The big eval set is written by a model from
+   the bot's own sources, so it is easier than what people really send, and its unanswerable questions were
+   used while the abstain rules were written. This samples questions students and parents actually asked
+   (answered and not answered, half each), drops the owner's own tests, commands, small talk, duplicates and
+   phrasings that were taught word for word, and writes a sheet for the owner to label by hand. The labelled
+   file stays in data/ (git-ignored): it is what real people typed.
 """
 from __future__ import annotations
 
 import csv
 import json
+import random
 import re
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import evaluate, triage, websearch
+from . import config, evaluate, triage, websearch
 from .kb import KB
 
 # -- 1. human labels -------------------------------------------------------------------------------------
@@ -258,3 +266,93 @@ def diff_runs(results: dict[str, dict], a: str, b: str) -> str:
                   f"**{a}**（{ra[i]['route']}）：{_short(ra[i]['reply'])}", "",
                   f"**{b}**（{rb[i]['route']}）：{_short(rb[i]['reply'])}", ""]
     return "\n".join(lines) + "\n"
+
+
+# -- 4. a test set from real questions -------------------------------------------------------------------
+
+REAL_COLS = ["id", "日期", "问题", "现在的结果", "能答吗（1 能答，0 应该转人工）", "参考链接（多个用空格隔开）",
+             "参考要点（多条用；隔开）", "备注"]
+# Not questions: the owner's commands, small talk the bot answered itself, what the screen held back, joins.
+NOT_QUESTIONS = {"command", "chat", "screened", "join", "intro", "learned"}
+NOT_ANSWERED = {"miss", "no_forward", "hub_down"}
+# A phone number, an email or a student id in a message is replaced before anything is written.
+_PII = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+|\+?\d[\d -]{6,}\d")
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text.lower())
+
+
+def _is_owner(user_id: str) -> bool:
+    # The admin chat is the owner's own iLink channel; his personal WeChat tests the bot too.
+    return user_id.endswith("@im.wechat") or bool(config.OWNER_WXID and user_id == f"pc:{config.OWNER_WXID}")
+
+
+def real_candidates(kb: KB, skip_texts: list[str] = ()) -> list[tuple[float, str, str]]:
+    """Every distinct real question in the log, oldest first: (time, text, route of its first ask)."""
+    from .brain import is_greeting, sign_off        # brain imports a lot; only needed here
+
+    skip = {_norm(t) for (t,) in kb.db.execute("SELECT text FROM qa_phrase")}
+    skip |= {_norm(t) for t in skip_texts}
+    seen: dict[str, tuple[float, str, str]] = {}
+    for r in kb.db.execute("SELECT at, user_id, question, route FROM log ORDER BY at"):
+        if r["route"] in NOT_QUESTIONS or _is_owner(r["user_id"]):
+            continue
+        q = _PII.sub("[号码]", " ".join(r["question"].split()))
+        key = _norm(q)
+        if not key or key in skip or key in seen or len(triage.content(q)) < 4:
+            continue
+        if sign_off(q) or is_greeting(q):
+            continue
+        seen[key] = (r["at"], q, r["route"])
+    return list(seen.values())
+
+
+def export_real(kb: KB, out: Path, n: int = 150, seed: int = 20261215,
+                skip_texts: list[str] = ()) -> tuple[int, int]:
+    """A sheet of `n` real questions to label, half the bot answered and half it did not when they were asked
+    (so both kinds are there whatever the bot does now). Returns (rows written, distinct questions found)."""
+    found = real_candidates(kb, skip_texts)
+    rng = random.Random(seed)
+    missed = [c for c in found if c[2] in NOT_ANSWERED]
+    answered = [c for c in found if c[2] not in NOT_ANSWERED]
+    rng.shuffle(missed)
+    rng.shuffle(answered)
+    take_missed = min(len(missed), n // 2)
+    take_answered = min(len(answered), n - take_missed)
+    take_missed = min(len(missed), n - take_answered)          # fill up from the other side if one runs short
+    picked = missed[:take_missed] + answered[:take_answered]
+    rng.shuffle(picked)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(REAL_COLS)
+        for i, (at, q, route) in enumerate(picked, 1):
+            result = "没答上" if route in NOT_ANSWERED else f"答了（{route}）"
+            w.writerow([f"r{i:03d}", time.strftime("%Y-%m-%d", time.localtime(at)), q, result, "", "", "", ""])
+    return len(picked), len(found)
+
+
+def import_real(path: Path, out: Path) -> tuple[int, int, list[str]]:
+    """The labelled sheet as an eval question file. Returns (written, left blank, problems).
+    An answerable row needs at least one link, or retrieval and "link in reply" cannot be scored."""
+    written, blank, problems, lines = 0, 0, [], []
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            mark = (row.get(REAL_COLS[4]) or "").strip()
+            if mark not in ("0", "1"):
+                blank += 1
+                continue
+            urls = [u for u in (row.get(REAL_COLS[5]) or "").split() if u.startswith("http")]
+            points = [p.strip() for p in re.split(r"[；;\n]", row.get(REAL_COLS[6]) or "") if p.strip()]
+            if mark == "1" and not urls:
+                problems.append(f"{row['id']}: 能答的题要填至少一个参考链接")
+                continue
+            q = {"id": row["id"], "question": row[REAL_COLS[2]], "answerable": mark == "1",
+                 "expected_urls": urls if mark == "1" else [], "expected_points": points if mark == "1" else [],
+                 "tags": ["real"]}
+            lines.append(json.dumps(q, ensure_ascii=False) + "\n")
+            written += 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("".join(lines), encoding="utf-8")
+    return written, blank, problems
