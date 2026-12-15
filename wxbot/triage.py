@@ -99,9 +99,13 @@ _AD = re.compile(
 
 # Graded work is the student's own (the owner's rule: no feature that does it for them).
 _CHEAT = re.compile(
-    r"(帮|替|代)(我|忙|人)?(写|做|考|完成|搞定)(一下|下|个|篇|份|这个|这篇|这份|这道|这次|我的)*"
+    r"(帮|替|代)(我|忙|人)?(代)?(写|做|考|完成|搞定)(一下|下|个|篇|份|这个|这篇|这份|这道|这次|我的)*"
     r"(作业|论文|essay|assignment|quiz|考试|测验|报告|代码|题|project)|"
-    r"(作业|quiz|测验|assignment)(的)?答案|求答案|答案(发|给)我|找(人)?代(写|考|做)|代写|代考|代做", re.I)
+    r"(帮|替|代)(我|忙|人)?(代)?(签(到|一下|个到|一下课|课)?|打卡)|"
+    r"(作业|quiz|测验|assignment)(的)?答案|求答案|答案(发|给)我|找(人)?代(写|考|做)|代写|代考|代做|代签(到|一下|个到|课)?|代打卡",
+    re.I,
+)
+_CHEAT_POLICY = re.compile(r"学术不端|违规|违纪|处分|算不算|后果|政策|规定")
 
 # Things a general chatbot does and this bot does not.
 _GENERAL = re.compile(
@@ -189,7 +193,7 @@ def screen_early(text: str) -> str | None:
         return "ad"
     if _LINK.search(text) and not topical and not _ASK.search(_LINK.sub("", text)):
         return "ad"                            # a bare link from a stranger
-    if _CHEAT.search(re.sub(r"\s+", "", text)):
+    if _CHEAT.search(re.sub(r"\s+", "", text)) and not _CHEAT_POLICY.search(text):
         return "cheat"
     if len(plain) > 24:
         return None                            # long enough to be about something: let the knowledge try

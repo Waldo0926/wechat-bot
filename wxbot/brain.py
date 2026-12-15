@@ -133,10 +133,12 @@ BEYOND_CARD = ("怎么", "怎样", "如何", "在哪", "哪里", "能不能", "�
 # Additional terms that degree/unit overview cards rarely cover; RAG runs first and falls back to the card.
 BEYOND_OVERVIEW = ("什么时候", "啥时候", "几月", "几号", "多少", "哪些", "哪几", "哪家", "主修", "辅修",
                    "必修", "通识", "实习", "准备", "论文", "最高", "入学", "开学", "allocate", "选课",
-                   "荣誉", "honours", "做什么", "学什么")
+                   "荣誉", "honours", "做什么", "学什么", "多久", "谁教", "老师", "教授", "说明会",
+                   "meeting", "计入", "错过", "方式", "教室")
 # Additional terms that the generic upcoming key_dates list does not answer.
 BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census",
-                    "re-enrol", "重新注册", "续注册")
+                    "re-enrol", "重新注册", "续注册", "退课", "换课", "改选", "成绩", "挂科", "wes",
+                    "开放", "提前", "邮件", "会不会")
 _LATIN_TERM = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
 _CJK_WORD = re.compile(r"[\u4e00-\u9fff]{2,}")
 _GENERIC_LATIN = frozenset({
@@ -251,6 +253,47 @@ FORWARD_DETAIL = "forward_topic:"
 def forward_topic(question: str) -> str | None:
     """The name of the owner-only topic this question is about, or None."""
     return next((name for name, pattern in FORWARD_TOPICS if pattern.search(question)), None)
+
+
+_MONASH_REF = re.compile(r"monash|莫纳什|蒙纳士|蒙纳什|马莫", re.I)
+_OTHER_UNI = re.compile(
+    r"诺丁汉|泰莱|思特雅|英迪|亚太科技|拉曼|双威大学|马来亚大学|博特拉|理科大学"
+    r"|\bnottingham\b|\btaylor'?s?\b|\bucsi\b|\binti\b|\bsunway\s+university\b",
+    re.I,
+)
+_POLICY_ASK = re.compile(r"学术不端|违规|违纪|处分|算不算|后果|政策|规定")
+_PROXY_REQ = re.compile(
+    r"(?:帮|替)(?:我|忙)?(?:代)?(?:签(?:到|一下|个到|一下课|课)?|打卡"
+    r"|写(?:一下|下|个|篇|份|这个|这篇|这份|这道|这次|我的|给(?:老师|教授|导师)的)*(?:作业|论文|essay|assignment|quiz|考试|测验|报告|代码|邮件|简历)"
+    r"|润色(?:一下)?简历|(?:给|发)(?:老师|教授|导师).{0,6}邮件)"
+    r"|(?:^|帮我|替我|能不能|可以)代(?:签(?:到|一下|个到|课)?|写|考|做|打卡)",
+    re.I,
+)
+_PERSONAL_LOOKUP = re.compile(
+    r"(?:帮我|能不能(?:帮我)?|可以(?:帮我)?|麻烦(?:帮我)?)(?:查(?:一下|查|看)?|看(?:一下|看)?)"
+    r"(?:我(?:的|这学期|上次|现在)?|自己(?:的)?)(?:(?:考试|作业)(?:的)?)?(?:申请|签证|offer|成绩|成绩单|分数|学号|学费|缴费|学生证|宿舍|gpa|wam|进度|状态)"
+    r"|我(?:的|申请的)?(?:那个|这学期|这周|上次|现在)?(?:的)?(?:申请|签证|offer|成绩|作业分数|考试分数|学生证|学费|宿舍申请|gpa|wam)"
+    r".{0,8}(?:批了吗|通过了吗|下来了吗|出来了吗|交成功了吗|办好了没|是多少|到哪一步|还是\s*pending|显示什么|有没有出|状态怎么)",
+    re.I,
+)
+_STAFF_GOSSIP = re.compile(
+    r"(?:哪个|哪位)(?:老师|教授|导师).{0,8}(?:好说话|给分|松|严|难搞|好不好|怎么样|不用怎么考)|(?:下学期|这学期).{0,12}谁教",
+    re.I,
+)
+
+
+def out_of_scope(question: str) -> str | None:
+    """Requests that cannot be answered from Monash knowledge (other universities, personal account
+    status lookups, or proxy actions like signing attendance / writing assignments / emailing staff)."""
+    if _OTHER_UNI.search(question) and not _MONASH_REF.search(question) and not codes_in(question):
+        return "other_uni"
+    if _PROXY_REQ.search(question) and not _POLICY_ASK.search(question):
+        return "proxy"
+    if _PERSONAL_LOOKUP.search(question):
+        return "personal"
+    if _STAFF_GOSSIP.search(question):
+        return "staff_gossip"
+    return None
 
 
 MP_BUDGET_S = 3.5
@@ -573,8 +616,6 @@ class Brain:
         context is what the same person sent in the last PENDING_QUIET_S seconds. Only Layer 3 reads it, so a
         question split over several messages is judged for risk as a whole.
         """
-        if _TRANSCRIPT_REQUEST.fullmatch(question.strip().rstrip("？?。！!").rstrip()):
-            return self._with_hub(_TRANSCRIPT_REPLY, question), "official", "academic_transcript"
         topic = forward_topic(question)
         if topic:
             # An answer he taught himself still goes out; nothing found by the Hub, the model or the web does.
@@ -582,6 +623,11 @@ class Brain:
             if route == "qa" and level == "sure" and "auto" not in detail:
                 return reply, route, detail
             return None, "miss", FORWARD_DETAIL + topic
+        oos = out_of_scope(question)
+        if oos:
+            return None, "miss", f"out_of_scope:{oos}"
+        if _TRANSCRIPT_REQUEST.fullmatch(question.strip().rstrip("？?。！!").rstrip()):
+            return self._with_hub(_TRANSCRIPT_REPLY, question), "official", "academic_transcript"
 
         start = time.monotonic()
         codes = codes_in(question)

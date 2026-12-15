@@ -470,3 +470,31 @@ def test_join_words_inside_a_longer_question_are_not_a_join_request():
     assert brain_mod.asks_to_join("群二维码过期了")
     assert not brain_mod.asks_to_join("群里说的那个 assignment 延期申请要在哪里交表格")
     assert not brain_mod.asks_to_join("FIT2102 有期末考试吗")
+
+
+def test_out_of_scope_abstains_and_allows_legitimate_monash_questions(b, monkeypatch):
+    b.kb.add_qa("GPA怎么算", "GPA 按学分加权计算。")
+    b.kb.add_qa("宿舍申请", "去双威官网申请宿舍。")
+    for q in (
+        "诺丁汉马来西亚分校的学费贵吗？",
+        "帮我查一下我的学号是多少",
+        "帮我代签一下明早8点的课",
+        "帮我给老师发个邮件问延期",
+        "能不能查一下我上次考试的分数？",
+        "我申请的那个宿舍申请通过了吗？",
+        "帮我写个给导师的邮件，问问成绩什么时候出",
+        "下学期ACC1001是谁教啊？听说那个老师很难搞",
+    ):
+        reply, route, detail = asyncio.run(b.answer(q))
+        assert reply is None and route == "miss" and detail.startswith("out_of_scope:")
+
+    assert asyncio.run(b.answer("怎么申请成绩单"))[1] == "official"
+    assert asyncio.run(b.answer("GPA怎么算"))[1] == "qa"
+    assert brain_mod.out_of_scope("从泰莱转学到 Monash 要什么条件") is None
+    assert brain_mod.out_of_scope("找人代写算不算学术不端") is None
+
+    kd = hub.HubAnswer("strong", "马来西亚校区接下来的日期", "key_dates")
+    ov = hub.HubAnswer("strong", "FIT3199 · 实习（2026 Handbook）", "handbook_overview")
+    assert brain_mod.beyond_card("如果我想换课，最晚什么时候要在WES里搞定？", kd)
+    assert brain_mod.beyond_card("FIT3199这个internship要实习多久呀？", ov)
+    assert brain_mod.beyond_card("下学期ACC1001是谁教啊？", ov)
