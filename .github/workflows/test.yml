@@ -21,6 +21,8 @@ jobs:
       - run: pip install -r requirements-dev.txt ruff
       # Syntax errors and pyflakes only: undefined names, unused imports and the like.
       - run: ruff check --select E9,F .
+      # mypy, failing only on errors that are new: the ones already there are counted in mypy-baseline.json.
+      - run: python mypy_ratchet.py
       # python -m puts the repo root on sys.path, so the tests can import wxbot. No test downloads a model or
       # calls a language model: both are faked.
       - run: python -m pytest -q
