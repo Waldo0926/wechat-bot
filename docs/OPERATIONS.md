@@ -494,6 +494,18 @@ every answer is right, high agreement says little.
 distinct question with how often it came, and a first guess at the cause. Correct the guesses in the 人工归类
 column, then `python -m wxbot misses-summary misses.csv` prints symptom against cause.
 
+**A test set from real questions.** The big set is written by a model from the bot's own sources, and its
+unanswerable questions were looked at while the abstain rules were written, so it flatters the bot. `$W real-export`
+samples 150 distinct questions people really sent (half the bot answered at the time, half it did not; a fixed seed
+gives the same sheet again) into `data/eval/real-candidates.csv`. It leaves out the owner's admin chat and his own
+WeChat (`WXBOT_OWNER_WXID`), commands, small talk, greetings, what the screen held, duplicates, phrasings taught
+word for word and questions already in `eval/questions.jsonl`, and replaces phone numbers, emails and student ids
+with `[号码]`. Copy it to the laptop, fill in 能答吗 (1 or 0) and, for answerable rows, at least one reference link
+and the points, then `python -m wxbot real-import real-candidates.csv` writes `data/eval/questions-real.jsonl`
+(rows left blank are skipped, an answerable row with no link is reported). Score it with
+`eval --mode rag --judge --questions data/eval/questions-real.jsonl`, and label the judge on that run with
+`label-export` as above. Keep both files out of git: they are what real people typed.
+
 **Two models side by side.** Run the eval twice under different names, e.g. once with the `.env` model and once
 with another provider's key file (§10), then `$W eval-diff "rag a" "rag b"`: how many questions each gets the link
 for when the other does not, which one answers where the other forwards, how many quoted sentences they share, and

@@ -1,5 +1,6 @@
 """python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,
-index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff}"""
+index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,
+real-export,real-import}"""
 from __future__ import annotations
 
 import argparse
@@ -165,6 +166,11 @@ def _slug(name: str) -> str:
     return re.sub(r"[^\w.]+", "-", name).strip("-")
 
 
+def evaluate_questions() -> list[dict]:
+    from . import evaluate
+    return evaluate.load_questions()
+
+
 def _study(args: argparse.Namespace) -> None:
     from . import study
     store = config.DATA / "eval" / "results.json"
@@ -181,6 +187,17 @@ def _study(args: argparse.Namespace) -> None:
         print(f"{n} distinct questions from the last {args.days:g} days: {args.out}")
     elif args.cmd == "misses-summary":
         print(study.summarise_misses(Path(args.file)))
+    elif args.cmd == "real-export":
+        skip = [q["question"] for q in evaluate_questions()]
+        n, found = study.export_real(KB(config.DB_FILE), Path(args.out), args.n, args.seed, skip)
+        print(f"{n} of {found} distinct real questions: {args.out}\nfill in the 能答吗 column (1 or 0), the links "
+              f"and the points, then: real-import {args.out}")
+    elif args.cmd == "real-import":
+        written, blank, problems = study.import_real(Path(args.file), Path(args.out))
+        print(f"{written} questions written to {args.out}, {blank} rows left blank")
+        for p in problems:
+            print("  " + p)
+        print(f"then: eval --mode rag --judge --questions {args.out}")
     elif args.cmd == "eval-diff":
         text = study.diff_runs(study.load_results(store), args.a, args.b)
         out = Path(args.out or config.DATA / "eval" / f"diff-{_slug(args.a)}-vs-{_slug(args.b)}.md")
@@ -272,6 +289,13 @@ def main() -> None:
     me.add_argument("--out", default=str(config.DATA / "study" / "misses.csv"))
     ms = sub.add_parser("misses-summary", help="count a misses CSV by symptom and cause")
     ms.add_argument("file")
+    re_ = sub.add_parser("real-export", help="sample real questions from the log as a sheet to label by hand")
+    re_.add_argument("--n", type=int, default=150)
+    re_.add_argument("--seed", type=int, default=20261215)
+    re_.add_argument("--out", default=str(config.DATA / "eval" / "real-candidates.csv"))
+    ri = sub.add_parser("real-import", help="turn the labelled sheet into an eval question file")
+    ri.add_argument("file")
+    ri.add_argument("--out", default=str(config.DATA / "eval" / "questions-real.jsonl"))
     ed = sub.add_parser("eval-diff", help="compare two eval runs question by question")
     ed.add_argument("a")
     ed.add_argument("b")
@@ -340,7 +364,8 @@ def main() -> None:
         asyncio.run(_index(args.full, not args.no_hub))
     elif args.cmd == "search":
         _search(args.question, args.limit)
-    elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff"):
+    elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff",
+                      "real-export", "real-import"):
         _study(args)
     elif args.cmd == "eval-generate":
         from . import evalgen
