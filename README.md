@@ -63,19 +63,19 @@ Most chat bots such as [CowAgent](https://github.com/zhayujie/CowAgent) let a mo
 | Nothing fits | Depends on prompt | Forwarded to a human |
 | Cost per message | A model call | Rules cost nothing; optional model uses a free tier |
 
-Measured results from [docs/EVAL.md](docs/EVAL.md) (1208 questions, 2026-12-07, `r7-round5-full`, local `gemma4:26b` answering, `bge-m3` retrieval):
+Measured results from [docs/EVAL.md](docs/EVAL.md) (1177 questions, 2026-12-15, `r10-abstain-opt`, local `gemma4:26b` answering, `bge-m3` retrieval):
 
 | | Result |
 | --- | --- |
-| Right source in the top 5 passages | 84% (907/1081) |
-| Correct answers (judged by `gemma4:26b`) | 83% (898/1081, 95% interval 81% to 85%) |
-| Correct answers (judged again by `deepseek-flash`) | 79% (854/1081) |
-| Questions with no answer left unanswered (sent to human) | 67% (85/127, interval 58% to 75%) |
-| Model calls where code stripped at least one quote | 19% (199/1063) |
-| Model calls where no quote passed, sent to human | 1% (15/1063) |
-| Replies over the 4 s WeChat budget | 1 of 1208 |
+| Right source in the top 5 passages | 80% (835/1047) |
+| Correct answers (judged by `gemma4:26b`) | 83% (874/1047, 95% interval 81% to 86%) |
+| Correct answers (earlier 1208-question `r7`, judged again by `deepseek-flash`) | 79% (854/1081) |
+| Questions with no answer left unanswered (sent to human) | 87% (113/130, interval 80% to 92%) |
+| Model calls where code stripped at least one quote | 18% (188/1027) |
+| Model calls where no quote passed, sent to human | 2% (17/1027) |
+| Replies over the 4 s WeChat budget | 4 of 1177 |
 
-50 of the 1208 questions were written by hand and the rest by `eval-generate` from the bot's own sources; 127 have no answer in any source and should go to a human. Some things to keep in mind: in the full runs the same local model answers and judges, so 60 questions were also marked by four judges, which agree with each other 80% to 93% of the time; a check of the 1038 generated answerable questions found 169 missing their subject and 9 about events that are out of date, and the cleaned set has not been run yet; abstention is the weakest number. The live model `qwen/qwen3.8-27b` has only been run on a fixed sample of 80 questions, see [docs/EVAL-models-80.md](docs/EVAL-models-80.md). The October 2026 comparison of rules only and rules plus RAG on 50 questions is kept in [docs/EVAL-50.md](docs/EVAL-50.md).
+53 of the 1177 questions were written by hand (43 answerable, 10 unanswerable) and 1124 by `eval-generate` from the 2026-12-15 sources (1047 answerable, 130 unanswerable in total), raising abstention from 62% (`r9-20261215`) to 87%. Some things to keep in mind: in the full runs the same local model answers and judges; in the earlier 1208-question `r7` run, 60 questions were also marked by four judges, which agree with each other 80% to 93% of the time. The live model `qwen/qwen3.8-27b` has only been run on a fixed sample of 80 questions, see [docs/EVAL-models-80.md](docs/EVAL-models-80.md). The October 2026 comparison of rules only and rules plus RAG on 50 questions is kept in [docs/EVAL-50.md](docs/EVAL-50.md).
 
 ## Rules first, a model only as an option
 
@@ -86,7 +86,7 @@ Main path matching uses `jieba` words + CJK bigrams with IDF weighting (`wxbot/k
 3. **Deterministic verification**: `wxbot/rag.py` checks every quote word for word (ignoring spaces) against its passage, expands to full sentences, drops context-dependent fragments (list items, trailing colons, `；并且`), pairs lead-ins (`此流程`, `是的，`, `不，`) with their preceding question sentence, separates Australian rules at the bottom, and forwards to the owner if nothing survives.
 4. **Strict 4 s WeChat budget**: 公众号 replies never block past the 4 s budget; slow background runs still cache for 7 days.
 
-Benchmarking uses `eval/questions.jsonl` (50 curated questions) and `eval-generate` (1208 questions in total); full runs and metrics live in [docs/EVAL.md](docs/EVAL.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md) (§10, §11).
+Benchmarking uses `eval/questions.jsonl` (50 curated questions) and `eval-generate` (1177 questions in the refreshed 2026-12-15 set); full runs and metrics live in [docs/EVAL.md](docs/EVAL.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md) (§10, §11).
 
 ## Features
 
