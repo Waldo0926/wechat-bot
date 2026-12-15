@@ -204,6 +204,31 @@ def _study(args: argparse.Namespace) -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")
         print(text.split("## ")[0] + f"\nfull list: {out}")
+    elif args.cmd == "blind-export":
+        out = Path(args.out or config.DATA / "study" / "blind-sheet.csv")
+        key_path = Path(args.key or out.with_suffix(".key.json"))
+        from . import evaluate
+        qs = evaluate_questions() if not args.questions else evaluate.load_questions(Path(args.questions))
+        n = study.export_blind(
+            study.load_results(store),
+            args.runs,
+            out,
+            key_path,
+            questions=qs,
+            seed=args.seed,
+            sample=args.sample,
+            include_unanswerable=args.include_unanswerable,
+        )
+        print(f"{n} blinded answers: {out}\nkey (keep hidden until done): {key_path}")
+    elif args.cmd == "blind-import":
+        res = study.import_blind(Path(args.file), Path(args.key), rater=args.rater)
+        print(f"{res['added_or_changed']} blind marks saved to eval/labels.jsonl, {res['skipped']} skipped")
+        if res["error_types"]:
+            print("error types:", ", ".join(f"{k}={v}" for k, v in res["error_types"].items()))
+    elif args.cmd == "judge-audit":
+        print(study.judge_audit_markdown(study.load_results(store), args.run))
+    elif args.cmd == "eval-ablate":
+        print(study.ablation_report(study.load_results(store), args.base, args.runs))
 
 
 def main() -> None:
@@ -275,6 +300,36 @@ def main() -> None:
                          "free tier gets about 80 a day)")
     ev.add_argument("--fresh", action="store_true",
                     help="start over instead of going on from where a run of this name stopped")
+    from . import evaluate as _ev
+    ev.add_argument("--ablate", choices=_ev.ABLATIONS, default="full",
+                    help="controlled single-factor ablation preset (default: full)")
+    ej = sub.add_parser("eval-judge", help="re-score an existing eval run with another (cross-family) judge model")
+    ej.add_argument("run", help="run name in data/eval/results.json")
+    ej.add_argument("--judge-model", required=True)
+    ej.add_argument("--judge-name", default=None)
+    ej.add_argument("--judge-base", default=None)
+    ej.add_argument("--judge-key", default=None)
+    ej.add_argument("--aggregate", choices=["majority"], default=None)
+    ej.add_argument("--gap", type=float, default=0.0)
+    ej.add_argument("--questions", default=None)
+    ej.add_argument("--out", default=str(config.DATA / "eval" / "EVAL.md"))
+    be = sub.add_parser("blind-export", help="export 1+ runs as a shuffled blind grading CSV + sealed key JSON")
+    be.add_argument("runs", nargs="+")
+    be.add_argument("--out", default=None)
+    be.add_argument("--key", default=None)
+    be.add_argument("--questions", default=None)
+    be.add_argument("--seed", type=int, default=20261216)
+    be.add_argument("--sample", type=int, default=None)
+    be.add_argument("--include-unanswerable", action="store_true")
+    bi = sub.add_parser("blind-import", help="unblind a graded CSV into eval/labels.jsonl")
+    bi.add_argument("file")
+    bi.add_argument("--key", required=True)
+    bi.add_argument("--rater", default="owner")
+    ja = sub.add_parser("judge-audit", help="report multi-judge agreement, same-family warning, and human bias calibration")
+    ja.add_argument("run")
+    ea = sub.add_parser("eval-ablate", help="print a paired ablation comparison table with McNemar exact p-values")
+    ea.add_argument("base")
+    ea.add_argument("runs", nargs="+")
     eg = sub.add_parser("eval-generate", help="write eval questions from the knowledge base and official pages")
     eg.add_argument("--model", default=None, help="model that writes them (default openai/gpt-oss-120b)")
     eg.add_argument("--unanswerable", type=int, default=120, help="questions the bot should forward")
@@ -365,8 +420,36 @@ def main() -> None:
     elif args.cmd == "search":
         _search(args.question, args.limit)
     elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff",
-                      "real-export", "real-import"):
+                      "real-export", "real-import", "blind-export", "blind-import", "judge-audit", "eval-ablate"):
         _study(args)
+    elif args.cmd == "eval-judge":
+        from . import evaluate
+        store = config.DATA / "eval" / "results.json"
+        results = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
+        qs = evaluate.load_questions(Path(args.questions)) if args.questions else evaluate.load_questions()
+
+        async def _rejudge() -> dict:
+            async with aiohttp.ClientSession() as http:
+                return await evaluate.rejudge_run(
+                    results,
+                    args.run,
+                    http,
+                    qs,
+                    judge_model=args.judge_model,
+                    judge_name=args.judge_name,
+                    judge_base=args.judge_base,
+                    judge_key=args.judge_key,
+                    aggregate=args.aggregate,
+                    gap=args.gap,
+                )
+
+        summary_info = asyncio.run(_rejudge())
+        store.parent.mkdir(parents=True, exist_ok=True)
+        store.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(evaluate.report(results, len(qs), evaluate.question_label(Path(args.questions) if args.questions else evaluate.QUESTIONS)), encoding="utf-8")
+        print(f"rejudged {summary_info['run']} with {summary_info['judge']}: {summary_info['scored']} scored\nreport: {out}")
     elif args.cmd == "eval-generate":
         from . import evalgen
         progress = config.DATA / "eval" / "progress" / "generate.jsonl"
@@ -378,10 +461,10 @@ def main() -> None:
         name = args.name or ("baseline top1" if args.baseline else f"rag {model}" if args.mode == "rag" else "rule")
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
-        qs = Path(args.questions) if args.questions else evaluate.QUESTIONS
-        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs, args.gap,
+        qs_path = Path(args.questions) if args.questions else evaluate.QUESTIONS
+        s = asyncio.run(evaluate.main(name, args.mode == "rag", model, args.judge, out, qs_path, args.gap,
                                       variants=args.variants, baseline=args.baseline, web=args.web,
-                                      fresh=args.fresh, sample=args.sample))
+                                      fresh=args.fresh, sample=args.sample, ablation=args.ablate))
         print(f"{name}: " + ", ".join(f"{k} {v}" for k, v in s.items()) + f"\nreport: {out}")
 
 

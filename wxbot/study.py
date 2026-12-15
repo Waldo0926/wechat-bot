@@ -26,12 +26,15 @@ write a file for a person to read or fill in; none of them changes the knowledge
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import math
 import random
 import re
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Any
 
 from . import config, evaluate, triage, websearch
 from .kb import KB
@@ -234,6 +237,10 @@ def diff_runs(results: dict[str, dict], a: str, b: str) -> str:
     link_b = [i for i in both if rb[i]["answerable"] and rb[i]["link_in_reply"] and not ra[i]["link_in_reply"]]
     only_a = [i for i in both if ra[i]["reply"] and not rb[i]["reply"]]
     only_b = [i for i in both if rb[i]["reply"] and not ra[i]["reply"]]
+    corr_a = [i for i in both if ra[i]["answerable"] and ra[i].get("correct") == 1 and rb[i].get("correct") == 0]
+    corr_b = [i for i in both if rb[i]["answerable"] and rb[i].get("correct") == 1 and ra[i].get("correct") == 0]
+    abs_a = [i for i in both if not ra[i]["answerable"] and ra[i]["reply"] is None and rb[i]["reply"] is not None]
+    abs_b = [i for i in both if not rb[i]["answerable"] and rb[i]["reply"] is None and ra[i]["reply"] is not None]
     shared = total = 0
     for i in both:
         qa, qb = set(_QUOTE.findall(ra[i]["reply"] or "")), set(_QUOTE.findall(rb[i]["reply"] or ""))
@@ -241,6 +248,9 @@ def diff_runs(results: dict[str, dict], a: str, b: str) -> str:
             shared += len(qa & qb)
             total += len(qa | qb)
     same_route = sum(ra[i]["route"] == rb[i]["route"] for i in both)
+    p_link = mcnemar_p(len(link_a), len(link_b))
+    p_corr = mcnemar_p(len(corr_a), len(corr_b)) if (corr_a or corr_b or any(ra[i].get("correct") is not None and rb[i].get("correct") is not None for i in both if ra[i]["answerable"])) else None
+    p_abs = mcnemar_p(len(abs_a), len(abs_b)) if any(not ra[i]["answerable"] for i in both) else None
     lines = [
         f"# {a} 和 {b} 的对比",
         "",
@@ -251,8 +261,27 @@ def diff_runs(results: dict[str, dict], a: str, b: str) -> str:
         f"| 走同一条路线（规则、RAG、转人工） | {same_route} |",
         f"| 只有 {a} 带对链接 | {len(link_a)} |",
         f"| 只有 {b} 带对链接 | {len(link_b)} |",
+        f"| 带对链接 McNemar 精确 p 值 | {p_link:.4f} |",
         f"| {a} 答了，{b} 转人工 | {len(only_a)} |",
         f"| {b} 答了，{a} 转人工 | {len(only_b)} |",
+        *(
+            [
+                f"| 只有 {a} 答对（裁判） | {len(corr_a)} |",
+                f"| 只有 {b} 答对（裁判） | {len(corr_b)} |",
+                f"| 回答正确 McNemar 精确 p 值 | {p_corr:.4f} |",
+            ]
+            if p_corr is not None
+            else []
+        ),
+        *(
+            [
+                f"| 只有 {a} 正确拒答 | {len(abs_a)} |",
+                f"| 只有 {b} 正确拒答 | {len(abs_b)} |",
+                f"| 拒答 McNemar 精确 p 值 | {p_abs:.4f} |",
+            ]
+            if p_abs is not None
+            else []
+        ),
         f"| 两边都摘了句子时，摘到同一句的比例 | {evaluate._pct(shared, total)} |",
         "",
         "## 表现不一样的题",
@@ -356,3 +385,507 @@ def import_real(path: Path, out: Path) -> tuple[int, int, list[str]]:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(lines), encoding="utf-8")
     return written, blank, problems
+
+
+# -- 5. blind human evaluation, judge bias audit, selective risk & ablations ----------------------------
+
+BLIND_COLS = [
+    "blind_id",
+    "问题",
+    "参考要点",
+    "系统回答",
+    "人工打分（填 1 或 0）",
+    "错误类型（可选：幻觉/漏要点/错校区/过时/不该答/其他）",
+    "备注",
+]
+
+_AU_LEAK_TERMS = re.compile(
+    r"(?<![A-Za-z])(?:CoE|OSHC|ESOS|Centrelink|HECS-HELP|FEE-HELP|OS-HELP|Confirmation of Enrolment|subclass\s*500)(?![A-Za-z])",
+    re.IGNORECASE,
+)
+_AU_QUESTION = re.compile(r"澳洲|澳大利亚|墨尔本|clayton|caulfield|australia", re.IGNORECASE)
+_FAMILY_RE = re.compile(r"(gpt-oss|gpt|gemma|qwen|glm|deepseek|llama|claude|gemini|mistral)", re.IGNORECASE)
+
+
+def mcnemar_p(b: int, c: int) -> float:
+    """Exact two-sided McNemar's test p-value from discordant pair counts (b, c)."""
+    n = b + c
+    if n <= 0:
+        return 1.0
+    k = min(b, c)
+    if n <= 500:
+        tail = sum(math.comb(n, i) for i in range(k + 1)) * (0.5 ** n)
+    else:
+        log_half = math.log(0.5)
+        tail = sum(
+            math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + n * log_half)
+            for i in range(k + 1)
+        )
+    return min(1.0, 2.0 * tail)
+
+
+def same_model_family(ans_model: str | None, judge_model: str | None) -> bool:
+    """True when answering and judging models belong to the same underlying model family."""
+    if not ans_model or not judge_model or ans_model == "-" or judge_model == "-":
+        return False
+    a_low = ans_model.split("/")[-1].lower()
+    j_low = judge_model.split("/")[-1].lower()
+    ma = _FAMILY_RE.search(a_low)
+    mj = _FAMILY_RE.search(j_low)
+    if ma and mj:
+        return ma.group(1) == mj.group(1)
+    return a_low.split(":")[0] == j_low.split(":")[0]
+
+
+def fleiss_kappa(ratings: list[list[int]]) -> float | None:
+    """Fleiss' kappa for N subjects each rated 0/1 by k >= 2 raters."""
+    if not ratings:
+        return None
+    n = len(ratings)
+    k = len(ratings[0])
+    if k < 2 or any(len(row) != k for row in ratings):
+        return None
+    p_ones = sum(sum(1 for v in row if v == 1) for row in ratings) / (n * k)
+    p_zeros = 1.0 - p_ones
+    pe = p_ones * p_ones + p_zeros * p_zeros
+    if pe >= 1.0:
+        return None
+    p_i = []
+    for row in ratings:
+        c1 = sum(1 for v in row if v == 1)
+        c0 = k - c1
+        p_i.append((c1 * (c1 - 1) + c0 * (c0 - 1)) / (k * (k - 1)))
+    po = sum(p_i) / n
+    return (po - pe) / (1.0 - pe)
+
+
+def export_blind(
+    results: dict[str, dict],
+    runs: list[str],
+    out_csv: Path,
+    key_path: Path,
+    *,
+    questions: list[dict] | None = None,
+    seed: int = 20261216,
+    sample: int | None = None,
+    include_unanswerable: bool = False,
+) -> int:
+    """Export 1+ runs for true blind human grading (no run name, route, or judge score in CSV)."""
+    if not runs:
+        raise ValueError("at least one run name is required")
+    for run in runs:
+        if run not in results:
+            raise SystemExit(f"no run named {run!r}; runs: {', '.join(results) or '(none)'}")
+
+    qs = {q["id"]: q for q in (questions or evaluate.load_questions())}
+    chosen_ids: set[str] | None = None
+    if sample and sample > 0:
+        all_ids = sorted(
+            {
+                r["id"]
+                for run in runs
+                for r in results[run]["rows"]
+                if not r.get("variant_of") and (include_unanswerable or r["answerable"])
+            },
+            key=lambda i: hashlib.sha1(i.encode()).hexdigest(),
+        )
+        chosen_ids = set(all_ids[:sample])
+
+    items: list[tuple[str, dict]] = []
+    for run in runs:
+        for r in results[run]["rows"]:
+            if r.get("variant_of"):
+                continue
+            if not include_unanswerable and not r["answerable"]:
+                continue
+            if chosen_ids is not None and r["id"] not in chosen_ids:
+                continue
+            items.append((run, r))
+
+    rng = random.Random(seed)
+    rng.shuffle(items)
+
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    key_map: dict[str, dict[str, Any]] = {}
+
+    with out_csv.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(BLIND_COLS)
+        for idx, (run, r) in enumerate(items, 1):
+            bid = f"B{idx:04d}"
+            points = "；".join(qs.get(r["id"], {}).get("expected_points", []))
+            if not r["answerable"] and not points:
+                points = "（资料无答案，应转人工不回答）"
+            reply = r["reply"] or "（没有回答，转给作者）"
+            w.writerow([bid, r["question"], points, reply, "", "", ""])
+            key_map[bid] = {
+                "id": r["id"],
+                "run": run,
+                "judge_correct": r.get("correct"),
+                "answerable": r["answerable"],
+            }
+
+    key_path.write_text(
+        json.dumps({"seed": seed, "runs": runs, "items": key_map}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return len(items)
+
+
+def _read_labels(labels_path: Path) -> list[dict]:
+    if not labels_path.exists():
+        return []
+    return [json.loads(line) for line in labels_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def import_blind(
+    csv_path: Path,
+    key_path: Path,
+    labels_path: Path = evaluate.LABELS,
+    *,
+    rater: str = "owner",
+) -> dict[str, Any]:
+    """Unblind a graded CSV using its sealed key JSON and merge into eval/labels.jsonl."""
+    key_data = json.loads(key_path.read_text(encoding="utf-8"))
+    key_items: dict[str, dict[str, Any]] = key_data.get("items", {})
+    have: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for entry in _read_labels(labels_path):
+        have[(entry["id"], entry["run"], str(entry.get("rater", "owner")))] = entry
+
+    changed = skipped = 0
+    error_types: Counter[str] = Counter()
+    with csv_path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            bid = (row.get(BLIND_COLS[0]) or "").strip()
+            mark = (row.get(BLIND_COLS[4]) or "").strip()
+            if mark not in ("0", "1") or bid not in key_items:
+                skipped += 1
+                continue
+            meta = key_items[bid]
+            err = (row.get(BLIND_COLS[5]) or "").strip()
+            note = (row.get(BLIND_COLS[6]) or "").strip()
+            rec: dict[str, Any] = {
+                "id": meta["id"],
+                "run": meta["run"],
+                "correct": int(mark),
+                "rater": rater,
+                "blind": True,
+            }
+            if err:
+                rec["error_type"] = err
+                error_types[err] += 1
+            if note:
+                rec["note"] = note
+            k = (meta["id"], meta["run"], rater)
+            if have.get(k) != rec:
+                have[k] = rec
+                changed += 1
+
+    labels_path.parent.mkdir(parents=True, exist_ok=True)
+    labels_path.write_text(
+        "".join(json.dumps(d, ensure_ascii=False) + "\n" for d in have.values()),
+        encoding="utf-8",
+    )
+    return {"added_or_changed": changed, "skipped": skipped, "error_types": dict(error_types)}
+
+
+def judge_bias_report(
+    results: dict[str, dict],
+    labels_path: Path = evaluate.LABELS,
+    *,
+    run: str | None = None,
+) -> dict[str, Any] | None:
+    """Compare LLM judge scores against human labels: confusion matrix, kappa, and Rogan-Gladen."""
+    labels = _read_labels(labels_path)
+    if not labels:
+        return None
+    if run is not None:
+        labels = [lab for lab in labels if lab.get("run") == run]
+    if not labels:
+        return None
+
+    # Deduplicate per (id, run) using first owner/rater label for judge calibration, while also keeping all raters.
+    by_item: dict[tuple[str, str], dict[str, int]] = defaultdict(dict)
+    err_counts: Counter[str] = Counter()
+    for lab in labels:
+        rater = str(lab.get("rater", "owner"))
+        by_item[(lab["id"], lab["run"])][rater] = int(lab["correct"])
+        if lab.get("error_type"):
+            err_counts[str(lab["error_type"])] += 1
+
+    pairs: list[tuple[int, int]] = []
+    for (qid, rname), rmarks in by_item.items():
+        run_rows = {r["id"]: r for r in (results.get(rname) or {}).get("rows", [])}
+        row = run_rows.get(qid)
+        if not row or row.get("correct") is None:
+            continue
+        human = rmarks["owner"] if "owner" in rmarks else (1 if sum(rmarks.values()) >= len(rmarks) / 2 else 0)
+        pairs.append((int(row["correct"]), int(human)))
+
+    inter_pairs: list[tuple[int, int]] = []
+    for rmarks in by_item.values():
+        if len(rmarks) >= 2:
+            vals = [rmarks[k] for k in sorted(rmarks)[:2]]
+            inter_pairs.append((vals[0], vals[1]))
+
+    if not pairs:
+        return None
+
+    tp = sum(j == 1 and h == 1 for j, h in pairs)
+    tn = sum(j == 0 and h == 0 for j, h in pairs)
+    fp = sum(j == 1 and h == 0 for j, h in pairs)
+    fn = sum(j == 0 and h == 1 for j, h in pairs)
+    n = len(pairs)
+    judge_rate = (tp + fp) / n
+    human_rate = (tp + fn) / n
+    sens = tp / (tp + fn) if (tp + fn) else None
+    spec = tn / (tn + fp) if (tn + fp) else None
+    prec = tp / (tp + fp) if (tp + fp) else None
+    rogan_gladen: float | None = None
+    if sens is not None and spec is not None and (sens + spec) > 1.0:
+        rogan_gladen = max(0.0, min(1.0, (judge_rate + spec - 1.0) / (sens + spec - 1.0)))
+
+    return {
+        "n": n,
+        "tp": tp,
+        "tn": tn,
+        "fp": fp,
+        "fn": fn,
+        "agreement": (tp + tn) / n,
+        "kappa": kappa(pairs),
+        "judge_rate": judge_rate,
+        "human_rate": human_rate,
+        "bias_delta": judge_rate - human_rate,
+        "sensitivity": sens,
+        "specificity": spec,
+        "precision": prec,
+        "rogan_gladen": rogan_gladen,
+        "inter_rater_n": len(inter_pairs),
+        "inter_rater_kappa": kappa(inter_pairs) if inter_pairs else None,
+        "error_types": dict(err_counts),
+    }
+
+
+def selective_metrics(rows: list[dict]) -> dict[str, Any]:
+    """Selective prediction metrics: coverage, P(correct | answered), false-answer risk, and abstention F1."""
+    orig = [r for r in rows if not r.get("variant_of")]
+    ans = [r for r in orig if r["answerable"]]
+    unans = [r for r in orig if not r["answerable"]]
+
+    answered_ans = [r for r in ans if r["reply"] is not None]
+    judged_answered = [r for r in answered_ans if r.get("correct") is not None]
+    judged_all_ans = [r for r in ans if r.get("correct") is not None or r["reply"] is None]
+
+    coverage = len(answered_ans) / len(ans) if ans else 0.0
+    sel_acc = (sum(1 for r in judged_answered if r["correct"] == 1) / len(judged_answered)) if judged_answered else None
+
+    wrong_ans = sum(1 for r in judged_answered if r["correct"] == 0)
+    wrong_unans = sum(1 for r in unans if r["reply"] is not None)
+    denom = len(judged_all_ans) + len(unans)
+    false_risk = ((wrong_ans + wrong_unans) / denom) if denom else None
+
+    abs_tp = sum(1 for r in unans if r["reply"] is None)
+    abs_fp = sum(1 for r in ans if r["reply"] is None)
+    abs_fn = wrong_unans
+    abs_prec = abs_tp / (abs_tp + abs_fp) if (abs_tp + abs_fp) else None
+    abs_rec = abs_tp / (abs_tp + abs_fn) if (abs_tp + abs_fn) else None
+    abs_f1 = (
+        (2 * abs_prec * abs_rec / (abs_prec + abs_rec))
+        if abs_prec is not None and abs_rec is not None and (abs_prec + abs_rec) > 0
+        else None
+    )
+    return {
+        "coverage": coverage,
+        "selective_accuracy": sel_acc,
+        "false_answer_risk": false_risk,
+        "abstention_precision": abs_prec,
+        "abstention_recall": abs_rec,
+        "abstention_f1": abs_f1,
+        "answered_answerable": len(answered_ans),
+        "answerable_total": len(ans),
+        "judged_answered": len(judged_answered),
+        "wrong_answered": wrong_ans + wrong_unans,
+    }
+
+
+def audit_campus_leakage(rows: list[dict]) -> dict[str, Any]:
+    """Detect replies to non-Australia questions that mention Australia-only terms outside an AU heading."""
+    orig = [r for r in rows if not r.get("variant_of") and r.get("reply")]
+    checked = 0
+    leaked_ids: list[str] = []
+    for r in orig:
+        if _AU_QUESTION.search(r["question"]):
+            continue
+        checked += 1
+        reply = r["reply"] or ""
+        # Any text before an explicit Australia section heading must not contain Australia-only terms.
+        au_idx = len(reply)
+        for marker in ("澳洲校区（", "澳洲校区页面"):
+            pos = reply.find(marker)
+            if pos >= 0:
+                au_idx = min(au_idx, pos)
+        before_au = reply[:au_idx]
+        if _AU_LEAK_TERMS.search(before_au):
+            leaked_ids.append(str(r["id"]))
+    return {
+        "checked": checked,
+        "leaked": len(leaked_ids),
+        "rate": (len(leaked_ids) / checked) if checked else 0.0,
+        "ids": leaked_ids,
+    }
+
+
+def ablation_report(results: dict[str, dict], base_run: str, compare_runs: list[str]) -> str:
+    """Controlled ablation table with deltas, McNemar p-values, selective risk, and campus leakage."""
+    for name in [base_run, *compare_runs]:
+        if name not in results:
+            raise SystemExit(f"no run named {name!r}; runs: {', '.join(results) or '(none)'}")
+
+    base_rows = {r["id"]: r for r in results[base_run]["rows"] if not r.get("variant_of")}
+    lines = [
+        f"# 消融实验对比（基线：{base_run}）",
+        "",
+        "| 配置 | 检索命中@5 | 带对链接 (Δ) | 回答正确 (Δ, McNemar p) | 选择性准确率 | 误答风险 | 不该答没答 (Δ, McNemar p) | 澳洲术语泄漏 | P50 / P95 |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for name in [base_run, *compare_runs]:
+        rows = results[name]["rows"]
+        s = evaluate.summary(rows)
+        sel = selective_metrics(rows)
+        leak = audit_campus_leakage(rows)
+        sel_str = f"{100 * sel['selective_accuracy']:.0f}%" if sel["selective_accuracy"] is not None else "-"
+        risk_str = f"{100 * sel['false_answer_risk']:.0f}%" if sel["false_answer_risk"] is not None else "-"
+        leak_str = f"{leak['leaked']}/{leak['checked']}"
+
+        if name == base_run:
+            link_col = s["link"]
+            corr_col = s["correct"]
+            abs_col = s["abstain"]
+        else:
+            cur = {r["id"]: r for r in rows if not r.get("variant_of")}
+            both = [i for i in base_rows if i in cur]
+            lb = sum(1 for i in both if base_rows[i]["answerable"] and base_rows[i]["link_in_reply"] and not cur[i]["link_in_reply"])
+            lc = sum(1 for i in both if base_rows[i]["answerable"] and cur[i]["link_in_reply"] and not base_rows[i]["link_in_reply"])
+            ans_both = [i for i in both if base_rows[i]["answerable"]]
+            base_l = sum(1 for i in ans_both if base_rows[i]["link_in_reply"]) / len(ans_both) if ans_both else 0.0
+            cur_l = sum(1 for i in ans_both if cur[i]["link_in_reply"]) / len(ans_both) if ans_both else 0.0
+            link_col = f"{s['link']} ({100 * (cur_l - base_l):+.1f}pp, p={mcnemar_p(lb, lc):.3f})"
+
+            jb = sum(1 for i in ans_both if base_rows[i].get("correct") == 1 and cur[i].get("correct") == 0)
+            jc = sum(1 for i in ans_both if base_rows[i].get("correct") == 0 and cur[i].get("correct") == 1)
+            j_both = [i for i in ans_both if base_rows[i].get("correct") is not None and cur[i].get("correct") is not None]
+            if j_both:
+                base_c = sum(1 for i in j_both if base_rows[i]["correct"] == 1) / len(j_both)
+                cur_c = sum(1 for i in j_both if cur[i]["correct"] == 1) / len(j_both)
+                corr_col = f"{s['correct']} ({100 * (cur_c - base_c):+.1f}pp, p={mcnemar_p(jb, jc):.3f})"
+            else:
+                corr_col = s["correct"]
+
+            un_both = [i for i in both if not base_rows[i]["answerable"]]
+            ab = sum(1 for i in un_both if base_rows[i]["reply"] is None and cur[i]["reply"] is not None)
+            ac = sum(1 for i in un_both if base_rows[i]["reply"] is not None and cur[i]["reply"] is None)
+            if un_both:
+                base_a = sum(1 for i in un_both if base_rows[i]["reply"] is None) / len(un_both)
+                cur_a = sum(1 for i in un_both if cur[i]["reply"] is None) / len(un_both)
+                abs_col = f"{s['abstain']} ({100 * (cur_a - base_a):+.1f}pp, p={mcnemar_p(ab, ac):.3f})"
+            else:
+                abs_col = s["abstain"]
+
+        lines.append(
+            f"| {name} | {s['retrieval']} | {link_col} | {corr_col} | {sel_str} | {risk_str} | "
+            f"{abs_col} | {leak_str} | {s['p50']} / {s['p95']} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def judge_audit_markdown(
+    results: dict[str, dict],
+    run_name: str,
+    labels_path: Path = evaluate.LABELS,
+) -> str:
+    """Summarize multi-judge agreement, Fleiss' kappa, same-family warning, and human blind bias."""
+    if run_name not in results:
+        raise SystemExit(f"no run named {run_name!r}; runs: {', '.join(results) or '(none)'}")
+    res = results[run_name]
+    rows = [r for r in res["rows"] if not r.get("variant_of") and r["answerable"]]
+    ans_model = res.get("model")
+    primary_judge = res.get("judge")
+
+    # Collect per-judge scores (falling back to top-level row["correct"] under primary_judge).
+    judge_names: list[str] = []
+    per_row_judges: list[dict[str, int]] = []
+    for r in rows:
+        jmap: dict[str, int] = {}
+        if isinstance(r.get("judges"), dict):
+            for jn, val in r["judges"].items():
+                if val in (0, 1):
+                    jmap[str(jn)] = int(val)
+        if primary_judge and r.get("correct") in (0, 1) and str(primary_judge) not in jmap:
+            jmap[str(primary_judge)] = int(r["correct"])
+        for jn in jmap:
+            if jn not in judge_names:
+                judge_names.append(jn)
+        per_row_judges.append(jmap)
+
+    lines = [f"# 裁判一致性与偏差审计：{run_name}", ""]
+    if ans_model:
+        lines.append(f"- 回答模型：`{ans_model}`")
+    if judge_names:
+        lines += ["", "## 各裁判通过率", "", "| 裁判 | 样本数 | 通过率 (95% 区间) | 同源风险 |", "|---|---|---|---|"]
+        for jn in judge_names:
+            vals = [jm[jn] for jm in per_row_judges if jn in jm]
+            warn = "⚠ 同源裁判" if same_model_family(ans_model, jn) else "跨家族"
+            lines.append(f"| {jn} | {len(vals)} | {evaluate._pct_ci(sum(vals), len(vals))} | {warn} |")
+
+    if len(judge_names) >= 2:
+        lines += ["", "## 裁判间一致性", ""]
+        for i in range(len(judge_names)):
+            for k in range(i + 1, len(judge_names)):
+                ja, jb = judge_names[i], judge_names[k]
+                pairs = [(jm[ja], jm[jb]) for jm in per_row_judges if ja in jm and jb in jm]
+                if pairs:
+                    agree_s = evaluate._pct(sum(a == b for a, b in pairs), len(pairs))
+                    kap = kappa(pairs)
+                    kap_s = f"{kap:.2f}" if kap is not None else "N/A"
+                    lines.append(f"- `{ja}` vs `{jb}`：一致率 {agree_s}，Cohen's kappa {kap_s}")
+        full_matrix = [[jm[jn] for jn in judge_names] for jm in per_row_judges if all(jn in jm for jn in judge_names)]
+        if len(judge_names) >= 3 and full_matrix:
+            fk = fleiss_kappa(full_matrix)
+            if fk is not None:
+                lines.append(f"- {len(judge_names)} 个裁判联合 Fleiss' kappa：{fk:.2f}（{len(full_matrix)} 题）")
+        maj = [
+            1 if sum(jm.values()) > len(jm) / 2 else 0
+            for jm in per_row_judges
+            if len(jm) == len(judge_names)
+        ]
+        if maj:
+            lines.append(f"- 多数投票通过率：{evaluate._pct_ci(sum(maj), len(maj))}")
+
+    bias = judge_bias_report(results, labels_path, run=run_name)
+    if bias:
+        lines += [
+            "",
+            "## 人工盲评校准",
+            "",
+            f"- 样本数：{bias['n']}（TP={bias['tp']}, TN={bias['tn']}, FP={bias['fp']}, FN={bias['fn']}）",
+            f"- 裁判与人工一致率：{100 * bias['agreement']:.1f}%"
+            + (f"，Cohen's kappa {bias['kappa']:.2f}" if bias["kappa"] is not None else ""),
+            f"- 裁判通过率 {100 * bias['judge_rate']:.1f}% vs 人工通过率 {100 * bias['human_rate']:.1f}%（偏差 {100 * bias['bias_delta']:+.1f}pp）",
+        ]
+        if bias["rogan_gladen"] is not None:
+            lines.append(f"- Rogan-Gladen 偏差校正后估计准确率：{100 * bias['rogan_gladen']:.1f}%")
+        if bias["inter_rater_kappa"] is not None:
+            lines.append(f"- 人工标注者间 Cohen's kappa：{bias['inter_rater_kappa']:.2f}（{bias['inter_rater_n']} 题）")
+        if bias["error_types"]:
+            dist = "，".join(f"{k}: {v}" for k, v in sorted(bias["error_types"].items(), key=lambda kv: -kv[1]))
+            lines.append(f"- 错误类型分布：{dist}")
+
+    leak = audit_campus_leakage(res["rows"])
+    lines += [
+        "",
+        "## 校区规则安全审计",
+        "",
+        f"- 非澳洲问题回复中未加标牌的澳洲术语泄漏：{leak['leaked']}/{leak['checked']}（{100 * leak['rate']:.1f}%）",
+    ]
+    return "\n".join(lines) + "\n"

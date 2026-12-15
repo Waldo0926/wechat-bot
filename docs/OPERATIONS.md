@@ -506,7 +506,6 @@ and the points, then `python -m wxbot real-import real-candidates.csv` writes `d
 `eval --mode rag --judge --questions data/eval/questions-real.jsonl`, and label the judge on that run with
 `label-export` as above. Keep both files out of git: they are what real people typed.
 
-**Two models side by side.** Run the eval twice under different names, e.g. once with the `.env` model and once
-with another provider's key file (§10), then `$W eval-diff "rag a" "rag b"`: how many questions each gets the link
-for when the other does not, which one answers where the other forwards, how many quoted sentences they share, and
-the questions where they differ. The same works for `rule` against a RAG run, or a run against `baseline top1`.
+**Two models side by side and controlled ablations.** Run `eval` under different names (or `--ablate lexical-only`, `no-rerank`, `no-rules`, `no-abstain-guard`, `pick-ids`), then `$W eval-diff "rag a" "rag b"` (includes exact two-sided McNemar p-values) or `$W eval-ablate "base" "ablation1" "ablation2"` for a summary table with selective accuracy, false-answer risk, and Australian-term leakage checks.
+
+**Blind grading and cross-family judge audit.** Run `blind-export "run1" "run2" --out blind.csv --key blind.key.json` to strip run names, routes, and LLM judge scores before human review, then `blind-import blind.csv --key blind.key.json` to unblind into `eval/labels.jsonl`. Re-score any saved run with another judge model via `eval-judge <run> --judge-model ...`, and inspect `judge-audit <run>` for Fleiss' kappa, same-family warnings, Rogan-Gladen bias adjustment, and campus-leakage rate.

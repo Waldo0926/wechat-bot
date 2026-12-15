@@ -86,7 +86,7 @@
 3. **逐字校验**：`wxbot/rag.py` 忽略空格后逐字核对原文、扩为整句、拦截依赖上下文的列表/断尾句、补全「此流程 / 是的 / 不」前缀问句、把澳洲规则单独放末尾；无可用摘句时压住弱匹配直接转人工。
 4. **严守 4 秒预算**：公众号仅等待剩余时间预算，后台完成的调用缓存 7 天。
 
-`eval/questions.jsonl`（50 道人工题）与 `eval-generate`（2026年12月15日刷新题库合共1177题）的评测方法见 [docs/EVAL.md](docs/EVAL.md) 与 [docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md) 第 10、11 节。
+`eval/questions.jsonl`（50 道人工题）与 `eval-generate`（2026年12月15日刷新题库合共1177题）的评测方法见 [docs/EVAL.md](docs/EVAL.md) 与 [docs/OPERATIONS.zh-CN.md](docs/OPERATIONS.zh-CN.md) 第 10、11 节，支持随机盲评标注（`blind-export` / `blind-import`）、跨家族裁判复评与偏差校准（`eval-judge`、`judge-audit`）以及带精确 McNemar 检验的单因素消融对比（`eval --ablate`、`eval-ablate`）。
 
 ## 功能
 

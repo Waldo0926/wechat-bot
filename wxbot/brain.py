@@ -546,11 +546,14 @@ def _history_text(kb: KB, qa_id: int, show: int = 5) -> str:
 
 
 class Brain:
-    def __init__(self, kb: KB, http: aiohttp.ClientSession, admins: set[str], rag: Rag | None = None):
+    def __init__(self, kb: KB, http: aiohttp.ClientSession, admins: set[str], rag: Rag | None = None,
+                 *, skip_rules: bool = False, suppress_weak_on_unsure: bool = True):
         self.kb = kb
         self.http = http
         self.admins = admins
         self.rag = rag          # the optional RAG answer (WXBOT_RAG=1); None: rules only
+        self.skip_rules = skip_rules
+        self.suppress_weak_on_unsure = suppress_weak_on_unsure
         # The owner's own WeChat, reached through the MonashGuide account ("pc:<wxid>"). When set, it gets
         # the 待答 notes and can use the admin commands there; ClawBot is then only the alert channel.
         self.owner_pc = f"pc:{config.OWNER_WXID}" if config.OWNER_WXID else ""
@@ -633,20 +636,23 @@ class Brain:
         codes = codes_in(question)
         # The passage search starts before the rules, so with a reranker on it runs while they wait for the Hub.
         # Not for a unit code: the rules almost always answer those.
-        pending = self.rag.search_soon(question) if self.rag is not None and not codes else None
-        reply, route, detail, level = await self._rules(question)
+        pending = self.rag.search_soon(question) if self.rag is not None and (not codes or self.skip_rules) else None
+        if self.skip_rules:
+            reply, route, detail, level = None, "miss", "", "fair"
+        else:
+            reply, route, detail, level = await self._rules(question)
         if level == "sure":
             return reply, route, detail
         # A question naming a unit is the Handbook's, so the RAG answer is not asked, unless the Hub's card
         # for that unit does not answer it; then the RAG answer must be about that unit too.
-        if self.rag is not None and (not codes or level == "check"):
+        if self.rag is not None and (self.skip_rules or not codes or level == "check"):
             has_answer = route not in ("miss", "hub_down")
             timeout = config.LLM_TIMEOUT
             if has_answer and budget_s is not None:
                 timeout = min(timeout, budget_s - (time.monotonic() - start))
             if not (has_answer and timeout < 0.5):
                 got = await self.rag.answer(question, timeout, pending)
-                if got.text and codes:
+                if got.text and codes and not self.skip_rules:
                     cited_blob = "\n".join(
                         [got.text] + [f"{h.title} {h.url or ''} {h.text}" for h in got.cited_hits]
                     )
@@ -656,7 +662,7 @@ class Brain:
                     quoted, sep, sources = got.text.partition("\n\n参考：\n")
                     room = config.REPLY_BYTES - len((quoted + sep).encode())
                     return quoted + sep + self._with_hub(sources, question, room=room), "rag", got.detail
-                if got.unsure and level != "check" or level == "guess":
+                if self.suppress_weak_on_unsure and (got.unsure and level != "check" or level == "guess"):
                     reply, route, detail = None, "miss", f"{detail} | rag {got.detail}".strip()
                 elif reply is not None:
                     return reply, route, f"{detail} | rag {got.detail}".strip()

@@ -86,7 +86,7 @@ Main path matching uses `jieba` words + CJK bigrams with IDF weighting (`wxbot/k
 3. **Deterministic verification**: `wxbot/rag.py` checks every quote word for word (ignoring spaces) against its passage, expands to full sentences, drops context-dependent fragments (list items, trailing colons, `；并且`), pairs lead-ins (`此流程`, `是的，`, `不，`) with their preceding question sentence, separates Australian rules at the bottom, and forwards to the owner if nothing survives.
 4. **Strict 4 s WeChat budget**: 公众号 replies never block past the 4 s budget; slow background runs still cache for 7 days.
 
-Benchmarking uses `eval/questions.jsonl` (50 curated questions) and `eval-generate` (1177 questions in the refreshed 2026-12-15 set); full runs and metrics live in [docs/EVAL.md](docs/EVAL.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md) (§10, §11).
+Benchmarking uses `eval/questions.jsonl` (50 curated questions) and `eval-generate` (1177 questions in the refreshed 2026-12-15 set); full runs and metrics live in [docs/EVAL.md](docs/EVAL.md) and [docs/OPERATIONS.md](docs/OPERATIONS.md) (§10, §11), including shuffled blind human grading (`blind-export` / `blind-import`), cross-family judge re-scoring and calibration (`eval-judge`, `judge-audit`), and paired single-factor ablations with exact McNemar p-values (`eval --ablate`, `eval-ablate`).
 
 ## Features
 

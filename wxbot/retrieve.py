@@ -139,11 +139,15 @@ class Retriever:
                 found = self._lex.search(self._lex.query(question), symmetric=False, limit=CANDIDATES * 3)
                 lex_list = [(i, s) for i, s, _ in found if s >= LEX_MIN]
             vec_list: list[tuple[int, float]] = []
-            if self._mat is not None:
+            if self._mat is not None and self.embedder is not None:
                 import numpy as np
-                sims = self._mat @ self.embedder.query(question)
-                order = np.argsort(-sims)[:CANDIDATES * 3]
-                vec_list = [(self._ids[j], float(sims[j])) for j in order if sims[j] >= VEC_MIN]
+                try:
+                    qvec = self.embedder.query(question)
+                    sims = self._mat @ qvec
+                    order = np.argsort(-sims)[:CANDIDATES * 3]
+                    vec_list = [(self._ids[j], float(sims[j])) for j in order if sims[j] >= VEC_MIN]
+                except Exception as exc:
+                    log.warning("search: embedder failed, falling back to lexical: %s", exc)
             rows = self._rows
         if sources:
             lex_list = [x for x in lex_list if rows[x[0]]["source"] in sources]
@@ -180,7 +184,11 @@ class Retriever:
                 need = pool_n - len(pool)
                 pool.extend(rest[:need])
                 rest = rest[need:]
-            scores = self.reranker.scores(question, [h.text for h in pool])
+            try:
+                scores = self.reranker.scores(question, [h.text for h in pool])
+            except Exception as exc:
+                log.warning("search: reranker failed, keeping fused order: %s", exc)
+                scores = None
             if scores is not None:        # None: a remote reranker that failed, with no local one behind it
                 for h, s in zip(pool, scores):
                     h.rerank = float(s)

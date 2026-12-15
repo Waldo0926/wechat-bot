@@ -33,7 +33,7 @@
 ## 命令行子命令
 
 ```bash
-python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,label-export,label-import,misses-export,misses-summary,eval-diff,coverage}
+python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync-api,status,backup,purge,export-qa,import-qa,qa-diff,index,search,eval,eval-generate,eval-judge,eval-ablate,label-export,label-import,blind-export,blind-import,judge-audit,misses-export,misses-summary,real-export,real-import,eval-diff,coverage}
 ```
 
 ## 配置（环境变量）

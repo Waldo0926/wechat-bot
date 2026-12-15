@@ -745,7 +745,7 @@ def ground(reply: str, hits: list[Hit], question: str = "") -> tuple[str | None,
 
 class Rag:
     def __init__(self, kb: KB, http: aiohttp.ClientSession, retriever: Retriever, model: str | None = None,
-                 cache: bool = True, retry: bool | None = None):
+                 cache: bool = True, retry: bool | None = None, verify_quotes: bool = True):
         self.kb = kb
         self.http = http
         self.retriever = retriever
@@ -753,6 +753,7 @@ class Rag:
         self.cache = cache          # off for eval, which must call the model every time
         # A retry only fills the cache, so without one there is nothing for it to do.
         self.retry = cache and (config.RAG_RETRY if retry is None else retry)
+        self.verify_quotes = verify_quotes
         kb.db.executescript(SCHEMA)
         columns = {row["name"] for row in kb.db.execute("PRAGMA table_info(rag_cache)")}
         if "cited_ids" not in columns:
@@ -796,6 +797,18 @@ class Rag:
             # Not cached: a passing failure must not stick to the question for a week.
             log.warning("rag: %s failed: %s", self.model, str(exc) or type(exc).__name__)
             return Result(None, f"chunks {ids} error{omit_note}", kept, omitted=omitted)
+        if not self.verify_quotes:
+            raw_text = reply.text.strip()
+            tokens = reply.prompt_tokens + reply.completion_tokens
+            seconds = reply.seconds
+            is_unsure = not raw_text or ("不确定" in raw_text and len(raw_text) < 40)
+            if is_unsure:
+                return Result(None, f"chunks {ids} raw unsure {tokens}t {seconds:.1f}s{omit_note}", kept,
+                              seconds=seconds, tokens=tokens, unsure=True, omitted=omitted)
+            sources = "\n".join(_source_line(i, h) for i, h in enumerate(kept, 1))
+            out_text = f"{raw_text}\n\n参考：\n{sources}" if sources else raw_text
+            return Result(out_text, f"chunks {ids} raw {tokens}t {seconds:.1f}s{omit_note}", kept, kept,
+                          seconds=seconds, tokens=tokens, omitted=omitted)
         found, why = quotes(reply.text, kept, question)
         text, cited = _render_cited(found, kept) if found else (None, [])
         tokens = reply.prompt_tokens + reply.completion_tokens
