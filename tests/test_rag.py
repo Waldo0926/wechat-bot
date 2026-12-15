@@ -1015,3 +1015,9 @@ def test_intact_list_on_long_guide_chunk_passes_when_next_chunk_does_not_continu
     by_part = {0 if h.text == body else 1: h for h in hits if h.ref_id == "bank"}
     assert by_part[0].next_text == part1
     assert by_part[1].next_text == ""
+
+
+def test_rag_prompts_include_out_of_scope_abstention_guidance():
+    for prompt in (rag.SYSTEM, rag.SYSTEM_IDS):
+        assert "以下情况资料里没有答案，必须直接回答「这个我不确定」" in prompt
+        assert "查个人实时进度" in prompt

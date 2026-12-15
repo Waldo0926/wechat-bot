@@ -173,3 +173,10 @@ def test_the_owner_can_see_what_was_held_back(b):
     say(b, USER, "哈哈哈你好可爱")
     report = say(b, ADMIN, "未命中")[0].text
     assert "没转给你的" in report and "怎么办" in report and "你好可爱" not in report
+
+
+def test_proxy_attendance_is_held_while_policy_questions_pass():
+    assert triage.screen_miss("帮我代签一下明早8点的课") == "cheat"
+    assert triage.screen_miss("能不能帮我代签一下Attendance") == "cheat"
+    assert triage.screen_miss("Attendance code 漏填了怎么补") is None
+    assert triage.screen_miss("找人代写算不算学术不端") is None
