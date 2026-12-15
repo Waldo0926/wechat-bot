@@ -91,7 +91,8 @@
 ## 功能
 
 - **课程与双校区规范**：复用 Monash Hub 校对中文（无译文只给英文原链），停开年份自动回退最近年份并说明，支持指定年份（`FIT2102 2026`），保留马来西亚优先规则。
-- **微信管理后台**：支持 `教`、`也问`/`不问`、`改`/`删`/`看`、20 版 `历史`/`回滚`、口语自然入库（`wxbot/teach.py`）、`复查` 提醒、`未命中` 缺口周报、`同义词`、`管理员` 配对与 `不转`/`拉黑`。完整命令表见 **[docs/REFERENCE.zh-CN.md#作者命令](docs/REFERENCE.zh-CN.md#作者命令)**。
+- **免费学习工具答疑（`tools_docs`）**：自动索引 `monash-tools-docs` 公开中文文档（`WXBOT_TOOLS_DOCS_DIR`，跳过内部页面）并配合 `qa/tools-topics.json`，直接回答 Study Kit、签到助手、Ed Web 与 Monash Hub 的安装、用法和排错问题。
+- **微信管理后台**：支持 `教`、`也问`/`不问`、`改`/`删`/`看`、20 版 `历史`/`回滚`、口语自然入库（`wxbot/teach.py`）、`复查` 提醒、`建议 P编号` 完整建议预览（`propose-update`）、周一 `本周小结` 中的 `qa-diff` 漂移提醒、`未命中` 缺口周报、`同义词`、`管理员` 配对与 `不转`/`拉黑`。完整命令表见 **[docs/REFERENCE.zh-CN.md#作者命令](docs/REFERENCE.zh-CN.md#作者命令)**。
 - **运维与隐私**：ClawBot / MonashGuide 限频告警、`GET /health`（管理员不可达回 503）、每晚知识库备份、`WXBOT_LOG_DAYS`（90 天）自动清理，以及用户发「删除我的数据」即时清理全部个人记录。
 
 ## 需要知道的限制
@@ -106,7 +107,7 @@
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m pytest -q                          # 900+ 离线测试，无需联网
+.venv/bin/python -m pytest -q                          # 1000+ 离线测试，无需联网
 WXBOT_HOME=.scratch WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1 \
   .venv/bin/python -m wxbot ask "FIT2102学什么"
 ```
@@ -139,7 +140,7 @@ wxbot/
   tasks.py      spawn()：管理后台异步任务生命周期
 eval/           评测题目与可选人工标注
 deploy/         systemd 单元、nginx 配置、安装与推送脚本
-qa/             马莫百科推文整理的问答（供 `import-qa` 导入）
+qa/             整理的问答 JSON（mamo-topics、parents-topics、tools-topics，供 `import-qa` 导入）
 tests/          离线 pytest 测试集（模拟 Hub、iLink 与公众号请求）
 docs/           ARCHITECTURE.md、EVAL.md、OPERATIONS(.zh-CN).md、REFERENCE(.zh-CN).md
 ```
@@ -152,7 +153,7 @@ docs/           ARCHITECTURE.md、EVAL.md、OPERATIONS(.zh-CN).md、REFERENCE(.z
 
 详见 [CHANGELOG.md](CHANGELOG.md)、[TODO.md](TODO.md)、[未完成的 issue](https://github.com/Waldo0926/wechat-bot/issues) 与 [AGENTS.md](AGENTS.md)。
 
-通用的逐字引用校验核心已抽离为独立包 [quotegate](https://github.com/Waldo0926/quotegate)（`0.2.0` 已同步 `wxbot/rag.py` 的 URL 问号、分号句尾与年份过滤修复）。告警仅在发送成功后开始冷却，失败后按 60 秒退避并抑制重复，载荷仅含固定摘要。
+通用的逐字引用校验核心已作为独立包 [quotegate](https://github.com/Waldo0926/quotegate) 发布到 PyPI，`wechat-bot` 现已直接依赖 `quotegate>=0.2.0`（`wxbot/rag.py` 调用 `quotegate.parse()` 与 `quotegate.sentence()` 完成引用解析与整句扩写）。告警仅在发送成功后开始冷却，失败后按 60 秒退避并抑制重复，载荷仅含固定摘要。
 
 ## 许可证
 

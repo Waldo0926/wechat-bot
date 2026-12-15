@@ -91,7 +91,8 @@ Benchmarking uses `eval/questions.jsonl` (50 curated questions) and `eval-genera
 ## Features
 
 - **Handbook & campus rules**: uses Monash Hub's reviewed Chinese translations (unknown text keeps links to the English original), falls back to the latest available Handbook year when a unit drops out, supports explicit year queries (`FIT2102 2026`), and preserves Malaysia-first ordering.
-- **Owner WeChat console**: teach (`教`), add phrasings (`也问`/`不问`), edit/delete/inspect (`改`/`删`/`看`), 20-version revision history & rollback (`历史`/`回滚`), plain-text auto-teaching (`wxbot/teach.py`), review reminders (`复查`), stale-miss digest (`未命中`), synonyms (`同义词`), multi-admin pairing (`管理员`), and restriction lists (`不转`/`拉黑`). Full command table: **[docs/REFERENCE.md#owner-commands](docs/REFERENCE.md#owner-commands)**.
+- **Free study tools Q&A (`tools_docs`)**: indexes public Chinese guides from `monash-tools-docs` (`WXBOT_TOOLS_DOCS_DIR`, skipping private pages) alongside `qa/tools-topics.json` so students can ask about Study Kit, Attendance Helper, Ed Web, and Monash Hub.
+- **Owner WeChat console**: teach (`教`), add phrasings (`也问`/`不问`), edit/delete/inspect (`改`/`删`/`看`), 20-version revision history & rollback (`历史`/`回滚`), plain-text auto-teaching (`wxbot/teach.py`), review reminders (`复查`), full proposal previews (`建议 P编号` via `propose-update`), weekly Monday `qa-diff` drift checks in `本周小结`, stale-miss digest (`未命中`), synonyms (`同义词`), multi-admin pairing (`管理员`), and restriction lists (`不转`/`拉黑`). Full command table: **[docs/REFERENCE.md#owner-commands](docs/REFERENCE.md#owner-commands)**.
 - **Operations & privacy**: automated `未命中` digests, ClawBot/MonashGuide rate-limited alerts, `GET /health` (503 if admins unreachable), nightly KB backups, 90-day log retention (`WXBOT_LOG_DAYS`), and instant `删除我的数据` self-deletion.
 
 ## Constraints worth knowing
@@ -139,7 +140,7 @@ wxbot/
   tasks.py      spawn(): keeps background tasks referenced until done
 eval/           evaluation questions and optional labels
 deploy/         systemd units, nginx config, install and push scripts
-qa/             Q&A extracted from 马莫百科 posts for `import-qa`
+qa/             Curated Q&A JSON files (mamo-topics, parents-topics, tools-topics) for `import-qa`
 tests/          offline pytest suites (fake Hub, iLink, and 公众号 requests)
 docs/           ARCHITECTURE.md, EVAL.md, OPERATIONS(.zh-CN).md, REFERENCE(.zh-CN).md
 ```
@@ -152,7 +153,7 @@ Runs on the VPS under `/opt/wechat-bot` as user `wxbot`; deploy from `origin/mai
 
 See [CHANGELOG.md](CHANGELOG.md), [TODO.md](TODO.md), [open issues](https://github.com/Waldo0926/wechat-bot/issues), and [AGENTS.md](AGENTS.md).
 
-The standalone quote-verification core was extracted into [quotegate](https://github.com/Waldo0926/quotegate) (`0.2.0` syncs the latest URL, semicolon, and year fixes from `wxbot/rag.py`). Alert cooldowns begin only after successful delivery, with a 60 s backoff on failed sends and fixed summary payloads.
+The standalone quote-verification core lives in [quotegate](https://github.com/Waldo0926/quotegate), and `wechat-bot` now depends on `quotegate>=0.2.0` from PyPI (`wxbot/rag.py` delegates quote parsing and sentence expansion to `quotegate.parse()` and `quotegate.sentence()`). Alert cooldowns begin only after successful delivery, with a 60 s backoff on failed sends and fixed summary payloads.
 
 ## License
 
