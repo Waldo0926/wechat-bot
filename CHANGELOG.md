@@ -11,6 +11,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - **mypy type checking in CI, failing only on new errors (`mypy.ini`, `mypy_ratchet.py`, `mypy-baseline.json`).** The 104 errors already in `wxbot/` are counted per file and error code; CI fails when a file gets a new one. Most are `Optional` values the code already guards (SQLite rows, rerank scores), so they are left to be fixed file by file, with `python mypy_ratchet.py --update` lowering the baseline after each fix. /
   **CI 加入 mypy 类型检查，只拦新增错误（`mypy.ini`、`mypy_ratchet.py`、`mypy-baseline.json`）。** `wxbot/` 现有的 104 个错误按文件和错误类型计数，某个文件多出新错误时 CI 失败。这些错误大多是代码里已经判断过的可空值（SQLite 行、重排分数），之后按文件逐步修，每次修完运行 `python mypy_ratchet.py --update` 降低基线。
 
+### Docs / 文档
+- **Fix four-judge agreement range in README (`README.md`, `README.zh-CN.md`).** Updated the 60-question four-judge calibration agreement range from `80% to 93%` to `86.7% to 94.9%` (agreement against `gemma4:26b` and `deepseek-flash` on the stratified `r5` sample), matching the recorded calibration table. /
+  **修正README中的四裁判一致率区间（`README.md`、`README.zh-CN.md`）。** 将60题四裁判交叉核对的一致率由`80%到93%`更正为`86.7%至94.9%`（对应`r5`分层抽样与`gemma4:26b`及`deepseek-flash`的一致率），与记录的校准数据表对齐。
+
 ## 2026-12-15
 
 ### Added / 新增
