@@ -120,7 +120,7 @@ def parse_quote(content: str) -> tuple[str, str] | None:
 
 class PCWeChat:
     def __init__(self, http: aiohttp.ClientSession, kb: KB, brain: Brain,
-                 route: Callable[[list[Out]], Awaitable[None]], api: str | None = None):
+                 route: Callable[[list[Out]], Awaitable[bool | None]], api: str | None = None):
         self.http = http
         self.kb = kb
         self.brain = brain

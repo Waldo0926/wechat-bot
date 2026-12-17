@@ -133,7 +133,7 @@ def digest_due(now: float, last_sent: str) -> bool:
     return not last_sent.isdigit() or now - int(last_sent) > 6 * 86400
 
 
-async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[bool | None]]) -> None:
     """Once a week, the questions the bot could not answer go to the owner, so phrasings and synonyms
     get added without anyone reading the log. Nothing is sent for a week with no misses."""
     while True:
@@ -141,12 +141,20 @@ async def weekly_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
         try:
             if not digest_due(time.time(), brain.kb.kv_get("digest_sent")):
                 continue
-            brain.kb.kv_set("digest_sent", str(int(time.time())))
             text = "\n\n".join(
                 t for t in (brain.near_misses(7), brain.forward_summary(7), brain.qa_drift_summary()) if t
             )
-            if text:
-                await deliver([Out(a, "📊 本周小结\n" + text) for a in brain.note_targets()])
+            if not text:
+                brain.kb.kv_set("digest_sent", str(int(time.time())))
+                log.info("weekly digest: nothing to report this week")
+                continue
+            targets = brain.note_targets()
+            if await deliver([Out(a, "📊 本周小结\n" + text) for a in targets]) is False:
+                # Not marked as sent, so the next check (DIGEST_CHECK_S later) tries again.
+                log.warning("weekly digest not delivered; retrying in %d s", DIGEST_CHECK_S)
+                continue
+            brain.kb.kv_set("digest_sent", str(int(time.time())))
+            log.info("weekly digest sent to %d recipient(s)", len(targets))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -165,9 +173,16 @@ def auto_digest_due(now: float, last_sent: str, hour: int | None = None) -> bool
     return (prev.tm_year, prev.tm_yday) != (t.tm_year, t.tm_yday)
 
 
-async def nightly_auto_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+EMPTY_AUTO_DIGEST = "🌙 今日知识库动态（22:00 汇总）\n今天知识库没有新动态"
+
+
+async def nightly_auto_digest(brain: Brain, deliver: Callable[[list[Out]], Awaitable[bool | None]]) -> None:
     """At 22:00 each evening, send a summary of Q&As auto-added today and open optimisation proposals
-    for the owner to review, edit, approve or reject. Silent when there is nothing to report."""
+    for the owner to review, edit, approve or reject. A quiet day still gets one line, so a missing
+    message means something is wrong rather than "nothing happened" (owner, 2026-12-17).
+
+    Brain.auto_digest marks what it lists as shown, so the text is kept in kv until it has been
+    delivered: a failed send is retried with the same text instead of losing those items."""
     while True:
         await asyncio.sleep(AUTO_DIGEST_CHECK_S)
         try:
@@ -175,11 +190,19 @@ async def nightly_auto_digest(brain: Brain, deliver: Callable[[list[Out]], Await
             last = brain.kb.kv_get("auto_digest_sent")
             if not auto_digest_due(now, last):
                 continue
-            since = int(last) if last.isdigit() else now - 86400
+            text = brain.kb.kv_get("auto_digest_pending")
+            if not text:
+                since = int(last) if last.isdigit() else now - 86400
+                text = brain.auto_digest(since) or EMPTY_AUTO_DIGEST
+                brain.kb.kv_set("auto_digest_pending", text)
+            targets = brain.note_targets()
+            if await deliver([Out(a, text) for a in targets]) is False:
+                log.warning("nightly auto digest not delivered; retrying in %d s", AUTO_DIGEST_CHECK_S)
+                continue
             brain.kb.kv_set("auto_digest_sent", str(int(now)))
-            text = brain.auto_digest(since)
-            if text:
-                await deliver([Out(a, text) for a in brain.note_targets()])
+            brain.kb.kv_set("auto_digest_pending", "")
+            log.info("nightly auto digest sent to %d recipient(s)%s", len(targets),
+                     " (nothing new today)" if text == EMPTY_AUTO_DIGEST else "")
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -202,7 +225,7 @@ def nudge_text(kb: KB, now: float | None = None) -> str | None:
     return "\n".join([head, *rows, "回复「答 编号 答案」或「忽略 编号」。"])
 
 
-async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[bool | None]]) -> None:
     """Once a day while any question has waited over 24 h: the 待答 note may have been missed, or sent
     while ClawBot was down, and 公众号 users cannot ask again in a way that reaches the owner."""
     while True:
@@ -213,15 +236,17 @@ async def pending_nudge(brain: Brain, deliver: Callable[[list[Out]], Awaitable[N
                 continue
             text = nudge_text(brain.kb)
             if text:
+                if await deliver([Out(a, text) for a in brain.note_targets()]) is False:
+                    log.warning("pending reminder not delivered; retrying in %d s", NUDGE_CHECK_S)
+                    continue
                 brain.kb.kv_set("pending_nudged", str(int(time.time())))
-                await deliver([Out(a, text) for a in brain.note_targets()])
         except asyncio.CancelledError:
             raise
         except Exception as exc:
             log.warning("pending reminder failed: %s", exc)
 
 
-async def pending_notes(brain: Brain, deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+async def pending_notes(brain: Brain, deliver: Callable[[list[Out]], Awaitable[bool | None]]) -> None:
     """Send the 待答 notes held back so that several messages from one person go as one note."""
     while True:
         await asyncio.sleep(NOTE_CHECK_S)
@@ -257,14 +282,17 @@ async def retention(kb: KB) -> None:
 
 # -- run ----------------------------------------------------------------------------------------------
 
-async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> None:
+async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> bool:
+    """Send one message through the MonashGuide account; False when it could not be sent."""
     if not pc:
         log.warning("pcwx disabled; dropped message for %s", o.to[:16])
-        return
+        return False
     try:
         await pc.deliver(o)
+        return True
     except Exception as exc:
         log.error("pcwx send to %s failed: %s", o.to[:16], exc)
+        return False
 
 
 def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | None,
@@ -313,18 +341,22 @@ class Bot:
         self.seen[key] = now
         return False
 
-    async def deliver(self, outs: list[Out]) -> None:
+    async def deliver(self, outs: list[Out]) -> bool:
+        """Send every message; True only when all of them went out (or were queued for the 公众号)."""
+        ok = True
         for o in outs:
             if o.to.startswith(mp.PREFIX):
                 self.kb.queue_outbox(o.to, o.text)
                 continue
             if o.to.startswith(pcwx.PREFIX):
-                await deliver_pc(self.pc, o)
+                ok = await deliver_pc(self.pc, o) and ok
                 continue
             try:
                 await self.client.send_text(o.to, o.text[:3800], self.kb.context_token(o.to))
             except Exception as exc:
                 log.error("send to %s failed: %s", o.to[:10], exc)
+                ok = False
+        return ok
 
     async def process(self, msg: dict[str, Any]) -> None:
         sender = str(msg.get("from_user_id") or "").strip()
@@ -413,17 +445,19 @@ async def run() -> None:
         ilink_bot = Bot(http, kb, account, brain) if account else None
         pc: pcwx.PCWeChat | None = None
 
-        async def forward(outs: list[Out]) -> None:
+        async def forward(outs: list[Out]) -> bool:
             if ilink_bot:
-                await ilink_bot.deliver(outs)
-                return
+                return await ilink_bot.deliver(outs)
+            ok = True
             for o in outs:
                 if o.to.startswith(mp.PREFIX):
                     kb.queue_outbox(o.to, o.text)
                 elif o.to.startswith(pcwx.PREFIX):
-                    await deliver_pc(pc, o)
+                    ok = await deliver_pc(pc, o) and ok
                 else:
                     log.warning("no iLink login; dropped message for %s: %s", o.to[:10], o.text[:60])
+                    ok = False
+            return ok
 
         pc_runner = None
         if config.PCWX_API and config.PCWX_SECRET:

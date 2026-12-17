@@ -215,3 +215,10 @@ def test_transient_remote_reranker_timeout_is_info_until_repeated(monkeypatch, c
     assert [lvl for lvl, _ in records] == [logging.INFO, logging.INFO, logging.INFO, logging.INFO, logging.WARNING]
     _, plain, cooldown = alerts._match(records[-1][1])
     assert "远程重排服务" in plain and cooldown == 6 * 3600
+
+
+def test_undelivered_digest_has_its_own_plain_alert():
+    _, plain, cooldown = alerts._match("nightly auto digest not delivered; retrying in 600 s")
+    assert "22:00 汇总" in plain and cooldown == 6 * 3600
+    _, plain2, _ = alerts._match("pending reminder not delivered; retrying in 3600 s")
+    assert plain2 == plain

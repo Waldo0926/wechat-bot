@@ -32,6 +32,8 @@ PLAIN = [
     (re.compile(r"getupdates|poll error"), "ClawBot 连续 3 次收消息出错，30 秒后自动重试；一直收到这条提醒的话，看看 VPS 的网络", COOLDOWN_S),
     (re.compile(r"handling message failed"), "处理一条消息时程序出错了", COOLDOWN_S),
     (re.compile(r"send to .* failed|dropped message"), "有一条消息没能发出去", COOLDOWN_S),
+    # bot.py retries these every few minutes until they go out; one reminder every 6 hours is enough.
+    (re.compile(r"(digest|reminder) not delivered"), "22:00 汇总、本周小结或待答提醒没发出去，机器人会自动重试", 6 * 3600),
     (re.compile(r"bad signature"), "有请求用错误的签名访问公众号接口（可能是扫描器，一般可以忽略）", COOLDOWN_S),
     (re.compile(r"i18n files unavailable"), "读不到 Monash Hub 的中文词典，课程答案暂时会是英文", COOLDOWN_S),
     # Remote reranker falls back to local ONNX when unavailable; only warn on repeated failures.

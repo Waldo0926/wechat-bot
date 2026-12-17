@@ -6,6 +6,18 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## 2026-12-17
 
 ### Fixed / 修复
+- **22:00 digest always sends, and owner notes are only marked as sent after they went out (`wxbot/bot.py`, `wxbot/alerts.py`, `wxbot/mp.py`, `wxbot/pcwx.py`, `docs/OPERATIONS*.md`).**
+  - A day with nothing to report now sends one line, `今天知识库没有新动态`, so a missing 22:00 message means something is broken. Before this, a quiet day and a failed send looked the same to the owner (the 2026-12-16 digest ran at 22:08 with nothing to report and sent nothing).
+  - `Bot.deliver`, `deliver_pc` and the run loop's `forward` now return whether every message went out. `nightly_auto_digest`, `weekly_digest` and `pending_nudge` set `auto_digest_sent` / `digest_sent` / `pending_nudged` only after a successful send and retry on the next check otherwise. Before, the flag was set first, so a failed send lost that day's digest.
+  - `Brain.auto_digest` marks the items it lists as shown, so the 22:00 text is stored in `kv.auto_digest_pending` and a retry resends the same text instead of building an emptier one.
+  - Each send is logged (`sent to N recipient(s)`), and an undelivered digest or reminder gets its own plain alert with a 6 hour cooldown. /
+  **22:00 汇总没内容也会发，发给作者的汇总和提醒要真的发出去才算发过（`wxbot/bot.py`、`wxbot/alerts.py`、`wxbot/mp.py`、`wxbot/pcwx.py`、`docs/OPERATIONS*.md`）。**
+  - 当天没有可汇报的内容时也发一行 `今天知识库没有新动态`，没收到 22:00 消息就说明出问题了。以前"没内容"和"发送失败"在作者那边看起来一样（2026-12-16 的汇总 22:08 跑了，但没有内容，所以什么都没发）。
+  - `Bot.deliver`、`deliver_pc` 和 `run` 里的 `forward` 现在会返回消息是否全部发出。`nightly_auto_digest`、`weekly_digest`、`pending_nudge` 只在发送成功后才写 `auto_digest_sent` / `digest_sent` / `pending_nudged`，失败就在下一轮重试。以前是先记已发送再发，发送失败当天的汇总就丢了。
+  - `Brain.auto_digest` 会把列出的条目标成已展示，所以 22:00 的内容先存进 `kv.auto_digest_pending`，重试时发同一份，不会重新生成一份少了内容的。
+  - 每次发送都会写日志（`sent to N recipient(s)`），汇总或提醒没发出去时单独提醒作者一次，6 小时内不重复。
+
+### Fixed / 修复
 - **Enforce remaining reply budget on Layer 2/3 fallbacks, normalize reranker logits, and fix `_GENERIC_CN_TOPIC` typo (`wxbot/brain.py`, `wxbot/rag.py`, `wxbot/retrieve.py`).**
   - `Brain.answer()` now caps `websearch.official_fallback` (`>= 1.0s` left) and `websearch.life_fallback` (`>= 0.8s` left) against remaining `budget_s` instead of always passing `config.LLM_TIMEOUT`.
   - Added `Hit.rerank_prob` in `wxbot/retrieve.py` and `_rerank_prob()` sigmoid normalization in `wxbot/rag.py` so `curated_wins` suppression stays calibrated when falling back from a remote sigmoid reranker to local `OnnxReranker` raw logits.
