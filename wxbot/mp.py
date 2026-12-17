@@ -115,7 +115,7 @@ def welcome_then(welcome: str, answer: str, limit: int = MAX_REPLY_BYTES) -> str
 
 
 class MPServer:
-    def __init__(self, brain: Brain, kb: KB, forward: Callable[[list[Out]], Awaitable[None]]):
+    def __init__(self, brain: Brain, kb: KB, forward: Callable[[list[Out]], Awaitable[bool | None]]):
         self.brain = brain
         self.kb = kb
         self.forward = forward        # delivers messages meant for someone other than the sender

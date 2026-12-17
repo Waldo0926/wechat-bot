@@ -26,6 +26,12 @@ age of the last iLink poll, counts, pending questions). Normal operation needs n
 pushed to the owner's ClawBot chat by `wxbot/alerts.py`. When ClawBot cannot deliver (expired login), alerts go to the
 owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set. Questions that have waited over a day get the
 owner one reminder a day ("⏰ 有 N 个问题等了超过一天还没回复") on the same channels.
+Every evening at 22:00 (`WXBOT_AUTO_DIGEST_HOUR`) the owner gets "🌙 今日知识库动态": auto-added Q&As, proposals to
+approve, answers that no longer match the official pages and answers due for review. A quiet day still gets the one line
+"今天知识库没有新动态", so no message at all means something is wrong. The 22:00 digest, the weekly digest and the 待答
+reminder are only marked as sent once the send worked; otherwise they are retried on the next check and the owner gets
+one alert ("…没发出去，机器人会自动重试"). The 22:00 text is kept in `kv.auto_digest_pending` until it goes out, so a retry
+sends the same items. `journalctl -u wechat-bot | grep digest` shows each send ("sent to N recipient(s)").
 
 For a check from outside the box, `GET /health` on the bot (`127.0.0.1:8102/health`) answers 200 while the owner can be
 reached and 503 when the ClawBot session expired or its polling stopped for 15 minutes, with counts only
