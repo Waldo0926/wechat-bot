@@ -5,6 +5,10 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-17
 
+### Added / 新增
+- **The owner hears when an official page an answer cites changes (`wxbot/watch.py`).** Every 6 hours the bot reads Monash Hub's new `/api/v1/official-changes` and sends the pages a taught answer links or a Monash Hub FAQ cites, with the answers that use them and the sentences added and removed. It only reports; nothing is changed. Needs the Monash Hub pull request that adds the endpoint. /
+  **回答引用的官网页面改了会提醒作者（`wxbot/watch.py`）。** 机器人每 6 小时读一次 Monash Hub 新加的 `/api/v1/official-changes`，把被机器人回答链接、或被 Monash Hub FAQ 引用的改动页面发给作者，附上用到它的回答和新增、删掉的句子。只提醒，不会改回答。需要 Monash Hub 加这个接口的那个 PR
+
 ### Changed / 变更
 - **Graduation answers follow the new process and the free ceremonies announced today (`qa/mamo-topics.json`).**
   - 「毕业要申请吗」 is rewritten from the live monash.edu pages: no application at either campus, the four steps (course completion, Conferral Confirmation form, monthly conferral, My eQuals and the posted testamur), the 2027 course completion deadlines, what happens after a missed form deadline, and the 3 month / 12 month delay rules, which are now on the conferral page.

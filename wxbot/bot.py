@@ -12,7 +12,7 @@ from typing import Any
 
 import aiohttp
 
-from . import config, ilink, mp, pcwx, rag
+from . import config, ilink, mp, pcwx, rag, watch
 from .web import WebAPI
 from .alerts import AlertHandler
 from .brain import Brain, Out
@@ -486,6 +486,7 @@ async def run() -> None:
             spawn(weekly_digest(brain, forward))
             spawn(nightly_auto_digest(brain, forward))
             spawn(pending_nudge(brain, forward))
+            spawn(watch.official_watch(kb, http, brain.note_targets, forward))
         try:
             if ilink_bot:
                 await ilink_bot.run()
