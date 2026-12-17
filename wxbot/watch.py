@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import hub
+from .brain import Out
 from .kb import KB
 
 log = logging.getLogger("wxbot.watch")
@@ -109,13 +110,13 @@ async def check_once(kb: KB, session: Any, now: datetime | None = None) -> str:
 
 
 async def official_watch(kb: KB, session: Any, targets: Callable[[], list[str]],
-                         deliver: Callable[[list[Any]], Awaitable[None]], out: Callable[[str, str], Any]) -> None:
+                         deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
     while True:
         await asyncio.sleep(CHECK_S)
         try:
             text = await check_once(kb, session)
             if text:
-                await deliver([out(to, text) for to in targets()])
+                await deliver([Out(to, text) for to in targets()])
                 log.info("official page changes sent (%d bytes)", len(text.encode()))
         except asyncio.CancelledError:
             raise

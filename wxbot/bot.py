@@ -486,7 +486,7 @@ async def run() -> None:
             spawn(weekly_digest(brain, forward))
             spawn(nightly_auto_digest(brain, forward))
             spawn(pending_nudge(brain, forward))
-            spawn(watch.official_watch(kb, http, brain.note_targets, forward, Out))
+            spawn(watch.official_watch(kb, http, brain.note_targets, forward))
         try:
             if ilink_bot:
                 await ilink_bot.run()
