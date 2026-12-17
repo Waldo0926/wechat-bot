@@ -82,3 +82,17 @@ def test_canonical_url():
     assert canonical_url("https://mp.weixin.qq.com/s?__biz=X&amp;mid=1&amp;idx=1&amp;sn=Y&amp;chksm=Z#rd") == \
         "https://mp.weixin.qq.com/s?__biz=X&mid=1&idx=1&sn=Y"
     assert canonical_url("https://mp.weixin.qq.com/s/abc#wechat_redirect") == "https://mp.weixin.qq.com/s/abc"
+
+
+def test_post_list_json_wins_over_mamo_ts(tmp_path):
+    ts = tmp_path / "mamo.ts"
+    ts.write_text(TS, encoding="utf-8")
+    assert [p["title"] for p in mamo.read_posts(str(ts))][0] == "马莫百科｜赴台必看"
+    import json
+    (tmp_path / "mamo-posts.json").write_text(json.dumps([
+        {"url": "https://mp.weixin.qq.com/s/new", "date": "2026-12-17", "title": "新的一篇", "topic": "policy",
+         "mainland": {"title": "x"}},
+    ], ensure_ascii=False), encoding="utf-8")
+    posts = mamo.read_posts(str(ts))
+    assert posts == [{"url": "https://mp.weixin.qq.com/s/new", "date": "2026-12-17", "title": "新的一篇",
+                      "topic": "policy"}]

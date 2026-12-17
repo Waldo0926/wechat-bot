@@ -498,3 +498,49 @@ def test_out_of_scope_abstains_and_allows_legitimate_monash_questions(b, monkeyp
     assert brain_mod.beyond_card("如果我想换课，最晚什么时候要在WES里搞定？", kd)
     assert brain_mod.beyond_card("FIT3199这个internship要实习多久呀？", ov)
     assert brain_mod.beyond_card("下学期ACC1001是谁教啊？", ov)
+
+
+def test_shoulu_puts_the_post_on_the_hub_and_tells_the_owner(b, monkeypatch):
+    from wxbot import config, hubpost, mamo
+    calls, told = [], []
+
+    async def add_article(http, kb, url):
+        return 9, {"url": url, "title": "马莫百科｜新的一篇", "digest": "摘要", "page": ""}
+
+    async def publish(http, url, art, page, topic=None):
+        calls.append((url, topic))
+        return {"status": "opened", "number": 5, "url": "https://github.com/x/pull/5", "sha": "s",
+                "post": {"date": "2026-12-17", "topic": "visa", "cover": "/img/mamo/x.jpg"}}
+
+    async def merge(http, number, sha, notify, **kw):
+        await notify("✅ 网站已合并，十分钟左右部署上线")
+
+    async def notify(outs):
+        told.extend(o.text for o in outs)
+        return True
+    monkeypatch.setattr(mamo, "add_article", add_article)
+    monkeypatch.setattr(hubpost, "publish", publish)
+    monkeypatch.setattr(hubpost, "merge_when_green", merge)
+    monkeypatch.setattr(config, "GITHUB_TOKEN", "t")
+    b.notify = notify
+
+    async def go():
+        outs = await b.handle(ADMIN, "收录 https://mp.weixin.qq.com/s/abc 签证")
+        for _ in range(5):
+            await asyncio.sleep(0)
+        return outs
+    outs = asyncio.run(go())
+    assert "已收录文章 #9" in outs[0].text and "Monash Hub" in outs[0].text
+    assert calls == [("https://mp.weixin.qq.com/s/abc", "visa")]
+    assert "分类「签证与证件」" in told[0] and told[-1].startswith("✅ 网站已合并")
+
+
+def test_shoulu_without_a_token_only_fills_the_knowledge_base(b, monkeypatch):
+    from wxbot import config, mamo
+
+    async def add_article(http, kb, url):
+        return 3, {"url": url, "title": "T", "digest": "", "page": ""}
+    monkeypatch.setattr(mamo, "add_article", add_article)
+    monkeypatch.setattr(config, "GITHUB_TOKEN", "")
+    outs = asyncio.run(b.handle(ADMIN, "https://mp.weixin.qq.com/s/abc"))
+    assert outs[0].text == "✅ 已收录文章 #3：T"

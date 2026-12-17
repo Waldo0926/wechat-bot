@@ -468,6 +468,7 @@ async def run() -> None:
         else:
             log.info("WXBOT_PCWX_API/SECRET not set; personal-account (group chat) channel disabled")
 
+        brain.notify = forward
         send_alert = alert_sender(ilink_bot, brain.admins, pc, config.OWNER_WXID)
         if send_alert:
             logging.getLogger().addHandler(AlertHandler(send_alert, asyncio.get_running_loop()))

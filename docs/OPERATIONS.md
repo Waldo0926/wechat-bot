@@ -182,6 +182,31 @@ visitor may have closed the tab and cannot be reached later, so the panel asks t
 id, never the id itself) and purged on the same schedule as everything else (§8). One visitor gets 8 questions a
 minute, like everyone else.
 
+## 5d. New 马莫百科 posts on Monash Hub (`wxbot/hubpost.py`)
+
+The post list is `frontend/data/mamo-posts.json` in the monash-hub repository. The website, the mainland site
+and the mini program read it, and `mamo-sync` copies it here. Nothing can list the account's posts for us
+(personal 订阅号 lost the publish-list API in July 2025, and the links are not searchable), so the owner sends the
+article link once:
+
+1. The owner sends the link to the bot, alone or as `收录 <link> [topic]` (topic: 政策, 新生, 签证, 交换, 系统;
+   guessed from the title when left out).
+2. The bot stores the article and indexes it for the RAG answer right away (it used to wait for the 6-hour sync).
+3. With `WXBOT_GITHUB_TOKEN` set, it reads the cover and date off the article page, makes the 720x306 cover,
+   commits both to a `mamo/post-…` branch through the GitHub API and opens a pull request.
+4. When every check on the pull request has passed it merges it (squash), which deploys the Hub as usual, and
+   tells the owner. A failed check, or checks still running after 40 minutes, is left for the owner with the
+   link. `WXBOT_HUB_AUTOMERGE=0` always leaves the merge to him.
+
+The token: GitHub → Settings → Developer settings → Fine-grained tokens, repository access `monash-hub` only,
+permissions Contents and Pull requests set to read and write. Put it in `.env` as `WXBOT_GITHUB_TOKEN=` and
+restart `wechat-bot`. Posts from another account are only stored, never put on the Hub.
+
+The 公众号 server also listens for `MASSSENDJOBFINISH` and `PUBLISHJOBFINISH`. If WeChat sends one with article
+links after a post goes out, the bot does the same as 收录 on its own and tells the owner. Whether it does for
+posts sent from the 公众号 backend is not documented; `journalctl -u wechat-bot | grep JOBFINISH` after the next
+post shows whether anything arrived.
+
 ## 6. Everyday administration
 
 All from the owner's ClawBot chat (list: `管理`). Typical flow: a "❓ 待答 #12" note arrives → reply
