@@ -555,3 +555,43 @@ def test_tools_docs_indexes_public_mdx_and_skips_private(kb, monkeypatch, tmp_pa
     r = Retriever(kb, FakeEmbedder())
     hits = r.search("怎么安装 Study Kit")
     assert hits and hits[0].source == "tools_docs" and hits[0].url == d.url
+
+
+def test_rerank_prob_flag_and_expanded_synonyms(kb, monkeypatch):
+    chunks.Chunks(kb).sync("hub_guide", [
+        chunks.Doc("hub_guide", "lang", 0, "https://www.monash.edu.my/lang",
+                   "语言班安排", "语言班安排\n语言班在开课前两周安排分班测试。"),
+        chunks.Doc("hub_guide", "lang2", 0, "https://www.monash.edu.my/lang-fee",
+                   "语言班费用", "语言班费用\n语言班按周缴纳学费。"),
+        chunks.Doc("hub_guide", "prohib", 0, "https://www.monash.edu.my/prohib",
+                   "课程互斥规定", "课程互斥规定\n存在互斥关系的课程不能同时修读或重复计分。"),
+        chunks.Doc("hub_guide", "cover", 0, "https://www.monash.edu.my/cover",
+                   "作业封面页", "作业封面页\n提交作业前需附上填写完整的封面页。"),
+        chunks.Doc("hub_guide", "login", 0, "https://www.monash.edu.my/panopto",
+                   "Panopto 登录", "Panopto 登录\n使用学生邮箱账号登录 Panopto 观看录播。"),
+        chunks.Doc("hub_guide", "plan", 0, "https://www.monash.edu.my/plan",
+                   "Course plan guide", "Course plan guide\nUse Course Map to plan units across semesters."),
+    ])
+    plain_r = Retriever(kb)
+    assert plain_r.search("语言版什么时候测试")[0].ref_id == "lang"
+    assert plain_r.search("prohibition 是什么意思")[0].ref_id == "prohib"
+    assert plain_r.search("cover page 是什么")[0].ref_id == "cover"
+    assert plain_r.search("怎么登陆 Panopto")[0].ref_id == "login"
+    assert plain_r.search("在哪里做选课规划")[0].ref_id == "plan"
+
+    # Local ndarray reranker marks rerank_prob=False even when scores fall in [0, 1].
+    class LocalArrayReranker:
+        def scores(self, question, passages):
+            return np.array([0.8 if i == 0 else 0.1 for i in range(len(passages))], dtype=np.float32)
+
+    local_hits = Retriever(kb, None, LocalArrayReranker()).search("语言班", limit=3)
+    assert len(local_hits) >= 2 and all(h.rerank is not None and h.rerank_prob is False for h in local_hits)
+
+    # Remote sigmoid list reranker marks rerank_prob=True.
+    monkeypatch.setattr(rerank.urllib.request, "urlopen", lambda req, timeout: FakeReply({
+        "results": [{"index": i, "relevance_score": 0.9 if i == 0 else 0.2}
+                    for i in range(len(json.loads(req.data)["documents"]))]
+    }))
+    remote = rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.5)
+    remote_hits = Retriever(kb, None, remote).search("语言班", limit=3)
+    assert len(remote_hits) >= 2 and all(h.rerank is not None and h.rerank_prob is True for h in remote_hits)

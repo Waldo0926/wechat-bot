@@ -376,3 +376,36 @@ def test_searxng_search_filters_domains_and_works_without_tavily(tmp_path, monke
     asyncio.run(go())
 
 
+def test_layer2_and_layer3_enforce_remaining_budget(tmp_path, monkeypatch):
+    async def no_hub(http, q, *a, **kw):
+        return None
+    monkeypatch.setattr(hub, "ask", no_hub)
+    monkeypatch.setattr(hub, "key_dates", no_hub)
+    monkeypatch.setattr(config, "QUERY_REWRITE", True)
+    monkeypatch.setattr(config, "AI_LIFE", True)
+    monkeypatch.setattr(config, "LLM_TIMEOUT", 8.0)
+
+    seen_timeouts: list[tuple[str, float]] = []
+
+    async def fake_official(http, kb, rag_inst, question, timeout=8.0):
+        seen_timeouts.append(("l2", timeout))
+        return None
+
+    async def fake_life(http, question, timeout=6.0, context=""):
+        seen_timeouts.append(("l3", timeout))
+        return None
+
+    monkeypatch.setattr(websearch, "official_fallback", fake_official)
+    monkeypatch.setattr(websearch, "life_fallback", fake_life)
+
+    b = Brain(KB(tmp_path / "kb.sqlite"), http=object(), admins={ADMIN})
+    # Insufficient budget (< 1.0 s for L2, < 0.8 s for L3) skips both without calling 8 s defaults.
+    asyncio.run(b.answer("马来西亚转换插头", budget_s=0.5))
+    assert seen_timeouts == []
+
+    # With a 3.0 s budget, both layers receive timeouts bounded by <= 3.0 s instead of config.LLM_TIMEOUT (8.0 s).
+    asyncio.run(b.answer("马来西亚转换插头", budget_s=3.0))
+    assert [name for name, _ in seen_timeouts] == ["l2", "l3"]
+    assert all(0.8 <= t <= 3.0 for _, t in seen_timeouts)
+
+
