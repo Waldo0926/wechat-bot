@@ -110,7 +110,7 @@ async def check_once(kb: KB, session: Any, now: datetime | None = None) -> str:
 
 
 async def official_watch(kb: KB, session: Any, targets: Callable[[], list[str]],
-                         deliver: Callable[[list[Out]], Awaitable[None]]) -> None:
+                         deliver: Callable[[list[Out]], Awaitable[object]]) -> None:
     while True:
         await asyncio.sleep(CHECK_S)
         try:
