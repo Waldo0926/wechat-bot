@@ -5,6 +5,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-17
 
+### Changed / 变更
+- **Graduation answers follow the new process and the free ceremonies announced today (`qa/mamo-topics.json`).**
+  - 「毕业要申请吗」 is rewritten from the live monash.edu pages: no application at either campus, the four steps (course completion, Conferral Confirmation form, monthly conferral, My eQuals and the posted testamur), the 2027 course completion deadlines, what happens after a missed form deadline, and the 3 month / 12 month delay rules, which are now on the conferral page.
+  - New 「毕业典礼」 pair: no attendance fee from 2027 (announcement of 17 December 2026), invitation and GFP Portal RSVP after conferral, the two Malaysia rounds of 2027 with their conferral month and RSVP deadline, tickets, gown hire and fees at Sunway Resort Hotel, dress code, deferring once, and the Malaysia enquiry email. 「毕业典礼怎么报名」 moves from the conferral pair to it.
+  - Live only after `import-qa` on the server (docs/OPERATIONS.md §6). /
+  **毕业相关回答按新流程和今天公布的免费典礼更新（`qa/mamo-topics.json`）。**
+  - 按 monash.edu 实时页面重写「毕业要申请吗」：两个校区都不用申请，写清四步（课程完成、Conferral Confirmation 表格、每月授予、My eQuals 和邮寄证书）、2027 年课程完成截止日、错过表格截止会怎样，以及推迟 3 个月和 12 个月的规则（授予页面现在写了）
+  - 新增「毕业典礼」：2027 年起参加典礼免费（2026 年 12 月 17 日公告），授予后收到邀请、在 GFP Portal 报名，马莫 2027 年两轮典礼对应的授予月份和报名截止，门票、Sunway Resort Hotel 现场租学位服和罚款，着装要求，只能改期一次，马来西亚咨询邮箱。「毕业典礼怎么报名」从授予那条移到这条
+  - 要在服务器上跑 `import-qa` 才会生效（docs/OPERATIONS.md §6）
+
 ### Fixed / 修复
 - **Enforce remaining reply budget on Layer 2/3 fallbacks, normalize reranker logits, and fix `_GENERIC_CN_TOPIC` typo (`wxbot/brain.py`, `wxbot/rag.py`, `wxbot/retrieve.py`).**
   - `Brain.answer()` now caps `websearch.official_fallback` (`>= 1.0s` left) and `websearch.life_fallback` (`>= 0.8s` left) against remaining `budget_s` instead of always passing `config.LLM_TIMEOUT`.
