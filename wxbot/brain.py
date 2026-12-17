@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 
 from . import admin_nlp, chunks, config, crosscheck, hub, mamo, teach, triage, websearch
-from .kb import KB, Match, clear_lead, denies, person_key, squeeze
+from .kb import KB, Match, clear_lead, contexts, denies, person_key, squeeze, tokens, without_context
 from .retrieve import Retriever
 
 if TYPE_CHECKING:
@@ -636,6 +636,9 @@ class Brain:
 
         start = time.monotonic()
         codes = codes_in(question)
+        if (not codes and contexts(question) and not tokens(without_context(question))
+                and not triage.asks(question) and not self.kb.match_qa(question, limit=1)):
+            return None, "miss", "context_only"
         # The passage search starts before the rules, so with a reranker on it runs while they wait for the Hub.
         # Not for a unit code: the rules almost always answer those.
         pending = self.rag.search_soon(question) if self.rag is not None and (not codes or self.skip_rules) else None

@@ -198,6 +198,8 @@ _CONTEXT = (
     ("campus", "au", re.compile(r"(?:monash\s*)?(?:澳(?:洲|大利亚)(?:校区|本部|分校)?|克莱顿|考菲尔德)|"
                                 r"monash\s*australia|australia\s*campus|australia|clayton|caulfield")),
     ("stage", "new", re.compile(r"大一新生|新同学|新生|大一|freshman|first[\s-]*year")),
+    ("degree", "pg", re.compile(r"研究生(?!院)|硕士(?:生)?|博士(?:生)?|(?<![a-z0-9])(?:postgraduate|master(?:'s|s)?|ph\.?d\.?)(?![a-z0-9])")),
+    ("degree", "ug", re.compile(r"本科(?:生)?|(?<![a-z0-9])(?:undergraduate|bachelor(?:'s|s)?)(?![a-z0-9])")),
     ("person", "senior", re.compile(r"(?:waldo\s*)?(?:学长|学姐)(?:好)?|waldo")),
 )
 
@@ -208,10 +210,10 @@ _CONTEXT = (
 CONTEXT_MISSING = 0.95
 
 # Groups where the answer differs by name. A phrasing for 新生 or one ending in 学长 asks the same thing.
-_STRICT = {"campus", "student"}
+_STRICT = {"campus", "student", "degree"}
 # Groups where a pair that names what the question names beats one that names nothing. Not the campus:
 # most pairs are for Malaysia without saying so, and "马来西亚校区怎么打印" is answered by "怎么打印".
-_MISSED = {"student"}
+_MISSED = {"student", "degree"}
 
 
 def contexts(text: str) -> set[tuple[str, str]]:
@@ -462,6 +464,7 @@ class KB:
         self._lock = threading.RLock()
         self._qa_index: _Index | None = None
         self._qa_bare: _Index | None = None
+        self._qa_bare_empty: set[tuple[int, str]] = set()
         self._qa_context: dict[int, set[tuple[str, str]]] = {}
         self._data_version = self._current_data_version()
         self._art_index: _Index | None = None
@@ -507,6 +510,7 @@ class KB:
             # A phrasing that is only a campus ("马来西亚校区在哪" leaves 在哪) has nothing left and is not in it.
             bare = [(r["qa_id"], r["text"], tokens(rewrite(without_context(r["text"])))) for r in rows]
             self._qa_bare = _Index([d for d in bare if d[2]], rewrite)
+            self._qa_bare_empty = {(doc_id, text) for doc_id, text, toks in bare if not toks}
             # Who a pair is for: what every phrasing of it names. "去澳洲交换" among the exchange
             # phrasings is a destination, and the others name no campus, so that pair is for both.
             self._qa_context = {}
@@ -601,6 +605,15 @@ class KB:
                     hits = sorted(((d, sc if kinds <= contexts(ph) else sc * CONTEXT_MISSING, ph)
                                    for d, sc, ph in hits), key=lambda h: -h[1])
                 hits = hits[:limit]
+            elif named:
+                # A question with only context words (such as "研究生" or "本地生") must not match
+                # a topic-specific phrasing like "研究生要修MPU吗" or "本地生MPU". Only phrasings
+                # whose own non-context tokens are also empty (such as "马来西亚校区在哪") qualify.
+                def weigh_empty(doc_id: int, phrase: str) -> float:
+                    if (doc_id, phrase) not in self._qa_bare_empty:
+                        return 0.0
+                    return 0.0 if _other_context(named, contexts(phrase)) else 1.0
+                hits = idx.search(idx.query(question), symmetric=True, limit=limit, weigh=weigh_empty)
             # The pair that was taught this very question, word for word. Stopwords can make another pair
             # score the same 1.0 (没有 is dropped), and the tie turned a sure answer into "你问的是不是…"
             # about the wrong one. Only when exactly one pair has the phrasing: taught twice is a real tie.
