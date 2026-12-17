@@ -5,6 +5,16 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-17
 
+### Fixed / 修复
+- **Stop bare context words such as `研究生` from matching topic Q&As (`wxbot/kb.py`, `wxbot/brain.py`).**
+  - Added degree-level context patterns (`研究生`, `硕士`, `博士`, `本科`, and English equivalents, excluding `研究生院` and `mastercard`) to `_CONTEXT`, `_STRICT`, and `_MISSED` so degree words do not hijack unrelated queries like `研究生怎么选课` or `1.5年研究生需要更新ikad吗` to the MPU Q&A.
+  - Restricted `KB.match_qa` fallback for context-only queries (when stripping context leaves no tokens) to phrasings whose own non-context tokens are also empty (such as `马来西亚校区在哪`), instead of letting bare words like `研究生`, `本地生`, `国际生`, `新生`, or `学长` falsely match topic-specific Q&As.
+  - Short-circuited bare context-only inputs without question words in `Brain.answer()` as `context_only` misses so Hub/RAG are skipped and `triage.screen_miss` asks the user for a complete question. /
+  **修复仅发送 `研究生` 等身份/校区词时误命中专题问答的问题（`wxbot/kb.py`、`wxbot/brain.py`）。**
+  - 在 `_CONTEXT`、`_STRICT` 与 `_MISSED` 补充学历层级词（`研究生`、`硕士`、`博士`、`本科` 及对应英文，排除 `研究生院` 与 `mastercard`），避免带 `研究生` 的问题（如 `研究生怎么选课`、`1.5年研究生需要更新ikad吗`）被高 IDF 词拉到 MPU 通识课问答。
+  - 限制 `KB.match_qa` 在去掉上下文词后无剩余词时的兜底范围，只允许匹配同样去上下文为空的条目（如 `马来西亚校区在哪`），不再让 `研究生`、`本地生`、`国际生`、`新生`、`学长` 等单词误命中专题回答。
+  - 在 `Brain.answer()` 对无实质主题词且无疑问词的纯上下文输入直接返回 `context_only` 未命中，跳过 Hub 与 RAG 检索，交由 `triage.screen_miss` 提示用户补充完整问题。
+
 ### Added / 新增
 - **The owner hears when an official page an answer cites changes (`wxbot/watch.py`).** Every 6 hours the bot reads Monash Hub's new `/api/v1/official-changes` and sends the pages a taught answer links or a Monash Hub FAQ cites, with the answers that use them and the sentences added and removed. It only reports; nothing is changed. Needs the Monash Hub pull request that adds the endpoint. /
   **回答引用的官网页面改了会提醒作者（`wxbot/watch.py`）。** 机器人每 6 小时读一次 Monash Hub 新加的 `/api/v1/official-changes`，把被机器人回答链接、或被 Monash Hub FAQ 引用的改动页面发给作者，附上用到它的回答和新增、删掉的句子。只提醒，不会改回答。需要 Monash Hub 加这个接口的那个 PR

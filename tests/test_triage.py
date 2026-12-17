@@ -216,3 +216,34 @@ def test_followup_fragment_detection_and_handling(b, monkeypatch):
     out_ctx = say(b, "u2@im.wechat", "就是交学费的那里吗？")
     assert "Online Payment" in out_ctx[0].text
     assert seen_queries[-1] == "学费一般怎么交 就是交学费的那里吗？"
+
+
+def test_bare_context_only_message_skips_hub_and_rag_and_asks_for_details(tmp_path, monkeypatch):
+    async def fail_hub(*a, **kw):
+        raise AssertionError("Hub must not be called for bare context-only queries")
+
+    class _NoRag:
+        def __init__(self):
+            self.soon = []
+
+        def search_soon(self, q):
+            self.soon.append(q)
+            return None
+
+        async def answer(self, *a, **kw):
+            raise AssertionError("RAG must not be called")
+
+    monkeypatch.setattr(hub, "ask", fail_hub)
+    monkeypatch.setattr(hub, "key_dates", fail_hub)
+    kb = KB(tmp_path / "kb.sqlite")
+    mpu_id = kb.add_qa("MPU是什么", "General Studies 研究生不用修")
+    kb.add_phrase(mpu_id, "研究生要修MPU吗")
+    kb.add_qa("马来西亚校区在哪", "马来西亚校区在双威城")
+    rag = _NoRag()
+    brain = Brain(kb, http=None, admins={ADMIN}, rag=rag)
+
+    out = say(brain, USER, "研究生")
+    assert "说完整" in out[0].text and not brain.kb.open_pending() and rag.soon == []
+
+    campus_out = say(brain, USER, "马来西亚校区")
+    assert "双威城" in campus_out[0].text

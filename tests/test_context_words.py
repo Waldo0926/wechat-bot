@@ -71,3 +71,48 @@ def test_malaysian_student_is_a_kind_of_student_except_before_what_a_student_has
     assert contexts("马来西亚学生签证") == {("campus", "my")}
     assert contexts("马来语怎么考") == set()
     assert without_context("Monash马来西亚怎么选课").strip() == "怎么选课"
+
+
+def test_bare_context_words_do_not_match_topic_pairs(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    where_id = kb.add_qa("马来西亚校区在哪", "在双威城")
+    kb.add_phrase(where_id, "学校在哪里")
+    mpu_id = kb.add_qa("MPU是什么", "通识课")
+    kb.add_phrase(mpu_id, "研究生要修MPU吗")
+    kb.add_phrase(mpu_id, "研究生要修通识课吗")
+    kb.add_qa("本地生MPU", "本地生要修的MPU")
+    kb.add_qa("国际生有没有保险", "有团体险")
+    kb.add_qa("留学生能打工吗", "每周20小时")
+    kb.add_qa("新生要做什么", "按顺序报到")
+    kb.add_qa("国际大一是什么", "衔接课程")
+    kb.add_qa("学长有群吗", "加 MonashGuide")
+    kb.add_qa("转到澳洲校区", "去澳洲")
+    kb.add_qa("怎么打印", "在图书馆打印")
+    kb.add_qa("怎么选课", "在 WES 选课")
+    kb.add_qa("什么时候要到马来西亚", "迎新周前")
+
+    for bare in ("研究生", "我是研究生", "硕士", "博士", "本科生", "本地生", "国际生",
+                 "留学生", "新生", "大一", "学长", "澳洲校区"):
+        assert kb.match_qa(bare) == [], bare
+
+    assert kb.match_qa("马来西亚")[0].id == where_id
+    assert all(m.phrase != "什么时候要到马来西亚" for m in kb.match_qa("马来西亚"))
+
+    assert kb.match_qa("研究生要修MPU吗")[0].id == mpu_id
+    for q, expected_id in (("研究生要修MPU吗", mpu_id), ("研究生要修通识课吗", mpu_id), ("硕士要修通识课吗", mpu_id)):
+        found = kb.match_qa(q)
+        assert found and found[0].id == expected_id and found[0].score >= config.QA_STRONG and clear_lead(found, config.QA_MARGIN), (q, found)
+
+    for q, bad_phrase in (("研究生怎么打印", "研究生要修MPU吗"),
+                          ("研究生怎么选课", "研究生要修MPU吗"),
+                          ("1.5年研究生需要更新ikad吗", "研究生要修MPU吗")):
+        found = kb.match_qa(q)
+        assert all(m.phrase != bad_phrase for m in found), (q, found)
+
+    where_hits = kb.match_qa("马来西亚校区在哪里")
+    assert where_hits and where_hits[0].id == where_id and where_hits[0].score >= config.QA_STRONG
+    assert kb.match_qa("马来西亚校区")[0].id == where_id
+
+    assert contexts("研究生院") == set()
+    assert without_context("研究生院").strip() == "研究生院"
+    assert contexts("mastercard能交学费吗") == set()
