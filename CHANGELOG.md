@@ -5,6 +5,19 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## 2026-12-17
 
+### Added / 新增
+- **收录 puts the post on Monash Hub too (`wxbot/hubpost.py`, docs/OPERATIONS.md §5d).** With `WXBOT_GITHUB_TOKEN`
+  set, the article link the owner sends opens a monash-hub pull request that adds the post to
+  `frontend/data/mamo-posts.json` with its cover, and merges it once CI passes. An optional topic word after the link
+  (`收录 <链接> 签证`) sets the filter chip. The article is also indexed for the RAG answer at once instead of at the next
+  6-hour sync. The 公众号 server listens for `MASSSENDJOBFINISH` / `PUBLISHJOBFINISH` and does the same on its own if
+  WeChat sends article links with them. `mamo-sync` reads `mamo-posts.json` when it is there (the Hub's post list moved
+  out of `mamo.ts`), and `wechat-bot-mamo.service` copies it. /
+  **收录同时把推文加到 Monash Hub。** 设置 `WXBOT_GITHUB_TOKEN` 后，作者发来的文章链接会在 monash-hub 开 PR，把推文和封面加进
+  `frontend/data/mamo-posts.json`，CI 通过后自动合并。链接后面可以加分类（`收录 <链接> 签证`）。文章也会马上进 RAG 索引，不用等 6 小时的同步。
+  公众号服务器接收 `MASSSENDJOBFINISH` / `PUBLISHJOBFINISH`，如果微信推送时带了文章链接，就自动做同样的事。`mamo-sync` 优先读
+  `mamo-posts.json`（Hub 的推文列表从 `mamo.ts` 移出来了），`wechat-bot-mamo.service` 也会复制它
+
 ### Fixed / 修复
 - **Stop bare context words such as `研究生` from matching topic Q&As (`wxbot/kb.py`, `wxbot/brain.py`).**
   - Added degree-level context patterns (`研究生`, `硕士`, `博士`, `本科`, and English equivalents, excluding `研究生院` and `mastercard`) to `_CONTEXT`, `_STRICT`, and `_MISSED` so degree words do not hijack unrelated queries like `研究生怎么选课` or `1.5年研究生需要更新ikad吗` to the MPU Q&A.

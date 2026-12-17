@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import re
 import time
@@ -61,20 +62,29 @@ async def fetch_article(session: aiohttp.ClientSession, url: str) -> dict[str, A
         if "环境异常" in page or "verify" in page.lower():
             raise RuntimeError("微信要求验证，暂时抓不到这篇，过一会儿再试")
         raise RuntimeError("没从页面里找到正文，确认一下是公众号文章链接")
+    art["page"] = page          # hubpost reads the cover and account name from it
     return art
 
 
 async def add_by_url(session: aiohttp.ClientSession, kb: KB, url: str) -> tuple[int, str]:
+    art_id, art = await add_article(session, kb, url)
+    return art_id, art["title"]
+
+
+async def add_article(session: aiohttp.ClientSession, kb: KB, url: str) -> tuple[int, dict[str, Any]]:
+    """Fetch and store one article; returns its id and what was read (title, digest, page...)."""
     url = canonical_url(url)
     art = await fetch_article(session, url)
     art_id = kb.upsert_article(url, art["title"], art["digest"], art["content"], art["published_at"])
-    return art_id, art["title"]
+    art["url"] = url
+    return art_id, art
 
 
 # -- Monash Hub's source files, when the Hub is on another machine (issue #2) -------------------------
 # On the VPS wechat-bot-mamo.service copies them out of /opt/monash-hub/repo. Anywhere else they come from
 # the Hub's public repository: three small text files, read on the same 6-hour schedule.
 HUB_FILES = {
+    "frontend/data/mamo-posts.json": "mamo-posts.json",
     "frontend/data/mamo.ts": "mamo.ts",
     "frontend/i18n/index.ts": "hub-i18n/index.ts",
     "frontend/i18n/handbook-terms.ts": "hub-i18n/handbook-terms.ts",
@@ -89,10 +99,12 @@ async def fetch_hub_files(session: aiohttp.ClientSession, base_url: str, data_di
     for src, dest_name in HUB_FILES.items():
         dest = data_dir / dest_name
         async with session.get(f"{base_url.rstrip('/')}/{src}", timeout=aiohttp.ClientTimeout(total=30)) as resp:
+            if resp.status == 404 and dest_name == POSTS_JSON:
+                continue            # a Hub from before the post list moved out of mamo.ts
             if resp.status != 200:
                 raise RuntimeError(f"{src}: HTTP {resp.status}")
             text = await resp.text()
-        marker = "MAMO_POSTS" if dest_name == "mamo.ts" else "const zh"
+        marker = {"mamo.ts": "MAMO_POSTS", POSTS_JSON: '"url"'}.get(dest_name, "const zh")
         if marker not in text:
             raise RuntimeError(f"{src}: not the file expected ({marker} missing)")
         if dest.exists() and dest.read_text(encoding="utf-8") == text:
@@ -109,6 +121,7 @@ async def fetch_hub_files(session: aiohttp.ClientSession, base_url: str, data_di
 # frontend/data/mamo.ts in the monash-hub repo lists every post (url, date, title, summary); the
 # VPS checkout is updated on each deploy. We parse it rather than scrape the rendered site.
 
+POSTS_JSON = "mamo-posts.json"
 _FIELD = re.compile(r"(\w+):\s*((?:'(?:[^'\\]|\\.)*'\s*\+?\s*)+)")
 _QUOTED = re.compile(r"'((?:[^'\\]|\\.)*)'")
 
@@ -126,10 +139,19 @@ def parse_mamo_ts(source: str) -> list[dict[str, str]]:
     return posts
 
 
-async def sync_from_hub(session: aiohttp.ClientSession, kb: KB, ts_path: str) -> tuple[int, int]:
-    """Add posts listed in Monash Hub's mamo.ts. Returns (new or changed, total listed)."""
+def read_posts(ts_path: str) -> list[dict[str, str]]:
+    """The Hub's post list: mamo-posts.json next to mamo.ts (since 2026-12-17), else the list inside mamo.ts."""
+    json_path = Path(ts_path).with_name(POSTS_JSON)
+    if json_path.is_file():
+        posts = json.loads(json_path.read_text(encoding="utf-8"))
+        return [{k: str(v) for k, v in p.items() if isinstance(v, str)} for p in posts if p.get("title")]
     with open(ts_path, encoding="utf-8") as f:
-        posts = parse_mamo_ts(f.read())
+        return parse_mamo_ts(f.read())
+
+
+async def sync_from_hub(session: aiohttp.ClientSession, kb: KB, ts_path: str) -> tuple[int, int]:
+    """Add posts listed in Monash Hub's post list. Returns (new or changed, total listed)."""
+    posts = read_posts(ts_path)
     changed = 0
     for post in posts:
         url = canonical_url(post.get("url") or "")

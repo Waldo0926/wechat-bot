@@ -2,21 +2,26 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 
-from . import admin_nlp, chunks, config, crosscheck, hub, mamo, teach, triage, websearch
+from . import admin_nlp, chunks, config, crosscheck, hub, hubpost, mamo, teach, triage, websearch
 from .kb import KB, Match, clear_lead, contexts, denies, person_key, squeeze, tokens, without_context
 from .retrieve import Retriever
+from .tasks import spawn
 
 if TYPE_CHECKING:
     from .rag import Rag
+
+log = logging.getLogger(__name__)
 
 # Monash Hub lists every 马莫百科 post by topic (选课, 签证, 交换...), which also works outside the 公众号.
 MAMO_ARCHIVE = f"📚 马莫百科往期文章（按主题分类）：{config.HUB_SITE}/mamo"
@@ -367,7 +372,8 @@ ADMIN_HELP = """管理命令（只有你能用）：
 直接发一句话            —— 不用命令：「问题？答案」「标题：内容」或者一句完整的陈述，我会自己记成问答；
                         和已有的问答是同一件事时，回一个数字选择替换、补充还是另存；回「撤销」收回刚记的
 记 一句话               —— 强制把这句记下来（句子里有“什么”“怎么”被当成提问时用）
-收录 公众号文章链接      —— 把马莫百科文章加进知识库（直接发链接也行）
+收录 文章链接 [分类]     —— 马莫百科文章加进知识库，并自动上 Monash Hub、国内站和小程序
+                        （直接发链接也行；分类可写 政策 新生 签证 交换 系统，不写就自动判断）
 删文 编号              —— 移除一篇文章
 关注语 [新内容]         —— 查看 / 设置公众号的关注自动回复
 统计                  —— 知识库和使用情况
@@ -569,6 +575,9 @@ class Brain:
         self._choice: dict[str, dict] = {}
         self._undo = _UndoLog(kb)
         self._who = ""
+        # Sends to someone outside the current reply (bot.py sets it to its forward()); used by work that
+        # finishes later, such as putting a 收录'd post on Monash Hub.
+        self.notify: Callable[[list[Out]], Awaitable[bool]] | None = None
 
     # -- answering ------------------------------------------------------------------------------
     @staticmethod
@@ -592,6 +601,53 @@ class Brain:
         chunks.sync_qa_row(self.kb, qa_id, self._embedder())
         if check_merges and config.AUTO_KB:
             websearch.propose_merges(self.kb, qa_id)
+
+    async def _tell_owner(self, text: str) -> None:
+        if self.notify is not None:
+            await self.notify([Out(t, text) for t in self.note_targets()])
+
+    async def published(self, urls: list[str]) -> None:
+        """The 公众号 told us a post went out (mp.PUBLISH_EVENTS): do what 收录 would, and tell the owner."""
+        for url in urls:
+            canonical = mamo.canonical_url(url)
+            if self.kb.db.execute("SELECT 1 FROM article WHERE url=?", (canonical,)).fetchone():
+                continue
+            try:
+                art_id, art = await mamo.add_article(self.http, self.kb, url)
+            except Exception as exc:
+                log.warning("published post %s not read: %s", url, exc)
+                await self._tell_owner(f"公众号刚发了新文章，但我没读到（{str(exc)[:60]}），发链接给我收录一下：{url}")
+                continue
+            if chunks.built(self.kb):
+                await chunks.build(self.kb, None, self._embedder(), sources=("article",))
+            await self._tell_owner(f"📰 看到新推文，已自动收录 #{art_id}：{art['title']}")
+            if config.GITHUB_TOKEN:
+                await self._to_hub(art, None)
+
+    async def _to_hub(self, art: dict[str, Any], topic: str | None) -> None:
+        """Open (and, once CI passes, merge) the monash-hub pull request that lists this post."""
+        try:
+            got = await hubpost.publish(self.http, art["url"], art, art.get("page", ""), topic)
+        except Exception as exc:
+            log.warning("hubpost failed for %s: %s", art.get("url"), exc)
+            await self._tell_owner(f"加到 Monash Hub 没成功：{str(exc)[:120]}")
+            return
+        if got["status"] == "exists":
+            await self._tell_owner("这篇 Monash Hub 上已经有了，不用再加")
+            return
+        if got["status"] == "other_account":
+            await self._tell_owner(f"这篇是「{got['account']}」的文章，只收进了知识库，没有加到 Monash Hub")
+            return
+        post = got["post"]
+        label = hubpost.TOPIC_LABEL.get(post["topic"], post["topic"])
+        cover = "带封面" if post.get("cover") else "没取到封面，会显示成纯色卡片"
+        text = f"已提交到 Monash Hub：{post['date']}，分类「{label}」，{cover}\n{got['url']}"
+        if config.HUB_AUTOMERGE:
+            text += "\n检查通过后自动合并上线，分类不对的话合并前在 PR 里改一下 topic"
+            spawn(hubpost.merge_when_green(self.http, got["number"], got["sha"], self._tell_owner))
+        else:
+            text += "\n合并后上线"
+        await self._tell_owner(text)
 
     def _fmt_qa(self, m: Match, *, unsure: bool) -> str:
         row = self.kb.get_qa(m.id)
@@ -2039,11 +2095,19 @@ class Brain:
             url_m = mamo.ARTICLE_URL.search(rest)
             if not url_m:
                 return "格式：收录 https://mp.weixin.qq.com/s/..."
+            topic = hubpost.topic_from_words(rest[url_m.end():])
             try:
-                art_id, title = await mamo.add_by_url(self.http, kb, url_m.group(0))
+                art_id, art = await mamo.add_article(self.http, kb, url_m.group(0))
             except Exception as exc:
                 return f"收录失败：{exc}"
-            return f"✅ 已收录文章 #{art_id}：{title}"
+            if chunks.built(kb):
+                # The 6-hour sync would index it too; doing it now lets the RAG answer quote it today.
+                spawn(chunks.build(kb, None, self._embedder(), sources=("article",)))
+            reply = f"✅ 已收录文章 #{art_id}：{art['title']}"
+            if config.GITHUB_TOKEN:
+                spawn(self._to_hub(art, topic))
+                reply += "\n正在加到 Monash Hub，好了会告诉你"
+            return reply
 
         if cmd == "关注语":
             if not rest:

@@ -13,6 +13,7 @@ import asyncio
 import hashlib
 import hmac
 import logging
+import re
 import time
 import xml.etree.ElementTree as ET
 from typing import Awaitable, Callable
@@ -114,6 +115,9 @@ def welcome_then(welcome: str, answer: str, limit: int = MAX_REPLY_BYTES) -> str
     return answer + "\n\n" + MORE
 
 
+PUBLISH_EVENTS = {"MASSSENDJOBFINISH", "PUBLISHJOBFINISH"}
+PUBLISHED_URL = re.compile(r"https?://mp\.weixin\.qq\.com/s[?/][^\s<\]]+")
+
 class MPServer:
     def __init__(self, brain: Brain, kb: KB, forward: Callable[[list[Out]], Awaitable[bool | None]]):
         self.brain = brain
@@ -198,8 +202,9 @@ class MPServer:
             return web.Response(status=403, text="forbidden")
         if request.method == "GET":                      # URL verification in the 公众号 backend
             return web.Response(text=q.get("echostr", ""))
+        raw = await request.text()
         try:
-            root = ET.fromstring(await request.text())
+            root = ET.fromstring(raw)
         except ET.ParseError:
             return web.Response(status=400, text="bad xml")
         f = {child.tag: (child.text or "") for child in root}
@@ -212,6 +217,15 @@ class MPServer:
             if not self.brain.is_admin(user) and self.kb.user_mode(user) == "muted":
                 return ""
             if mtype == "event":
+                if f.get("Event") in PUBLISH_EVENTS:
+                    # WeChat may tell the server URL when a 群发 or 发布 finishes, with the article links. Not
+                    # documented for posts sent from the 公众号 backend, so this is a bonus: the owner's
+                    # 收录 stays the way that always works. Logged so the next post shows what arrives.
+                    urls = sorted(set(PUBLISHED_URL.findall(raw)))
+                    log.info("mp: %s with %d article link(s)", f.get("Event"), len(urls))
+                    if urls:
+                        spawn(self.brain.published(urls))
+                    return ""
                 if f.get("Event") == "subscribe":
                     self.kb.touch_contact(user, None)
                     allow_forward = self.brain.is_admin(user) or self.kb.user_mode(user) != "no_forward"

@@ -52,6 +52,15 @@ WEB_TIMEOUT = float(os.environ.get("WXBOT_WEB_TIMEOUT", "12"))
 MP_APPID = os.environ.get("WXBOT_MP_APPID", "")
 MP_SECRET = os.environ.get("WXBOT_MP_SECRET", "")
 
+# 收录 <article link> also puts the post on Monash Hub (wxbot/hubpost.py): a fine-grained GitHub token for the
+# monash-hub repository with Contents and Pull requests read/write. Unset: the article only goes into the
+# bot's own knowledge base, as before. WXBOT_HUB_AUTOMERGE=0 leaves the pull request for the owner to merge.
+GITHUB_TOKEN = os.environ.get("WXBOT_GITHUB_TOKEN", "")
+HUB_REPO = os.environ.get("WXBOT_HUB_REPO", "Waldo0926/monash-hub")
+HUB_AUTOMERGE = os.environ.get("WXBOT_HUB_AUTOMERGE", "1") != "0"
+GIT_AUTHOR_NAME = os.environ.get("WXBOT_GIT_AUTHOR_NAME", "")
+GIT_AUTHOR_EMAIL = os.environ.get("WXBOT_GIT_AUTHOR_EMAIL", "")
+
 # Match thresholds (0..1): overlap scores from kb._Index.search.
 QA_STRONG = float(os.environ.get("WXBOT_QA_STRONG", "0.6"))
 QA_WEAK = float(os.environ.get("WXBOT_QA_WEAK", "0.42"))

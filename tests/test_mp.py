@@ -241,3 +241,22 @@ def test_late_retries_queue_the_same_answer_only_once(env):
 def brain_mod_out(to, text):
     from wxbot.brain import Out
     return Out(to, text)
+
+
+def test_a_finished_mass_send_hands_its_article_links_to_the_brain(env):
+    _, brain, server, _ = env
+    got = []
+
+    async def published(urls):
+        got.append(urls)
+    brain.published = published
+    xml = msg("sys", event="MASSSENDJOBFINISH").replace(
+        "</xml>", "<ArticleUrlResult><ResultList><item><ArticleIdx>1</ArticleIdx><ArticleUrl><![CDATA["
+                  "https://mp.weixin.qq.com/s/NewPost]]></ArticleUrl></item></ResultList></ArticleUrlResult></xml>")
+
+    async def go(c):
+        r = await c.post("/mp", params=sign(), data=xml)
+        await asyncio.sleep(0.05)
+        return await r.text()
+    assert run(server, go) == "success"
+    assert got == [["https://mp.weixin.qq.com/s/NewPost"]]

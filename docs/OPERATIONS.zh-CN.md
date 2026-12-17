@@ -12,7 +12,7 @@
 | 数据 | `/opt/wechat-bot/data/`（属主 `wxbot`，权限 700）：`kb.sqlite`、`account.json`（iLink 令牌，权限 600）、`mamo.ts`、`hub-i18n/` |
 | 密钥 | `/opt/wechat-bot/.env`（root，权限 600；`WXBOT_MP_TOKEN`） |
 | 服务 | `wechat-bot.service`：一个进程，同时跑 `127.0.0.1:8102` 上的 `/mp` 服务**和** iLink 长轮询 |
-| 同步任务 | `wechat-bot-mamo.timer`（每 6 小时）→ `wechat-bot-mamo.service`：把 Monash Hub 的 `frontend/data/mamo.ts` 和 `frontend/i18n/{index,handbook-terms}.ts` 复制到 `data/`（用 root 身份，因为 `wxbot` 读不了 `/opt/monash-hub`），并收录新的马莫百科文章 |
+| 同步任务 | `wechat-bot-mamo.timer`（每 6 小时）→ `wechat-bot-mamo.service`：把 Monash Hub 的 `frontend/data/mamo.ts`、`mamo-posts.json` 和 `frontend/i18n/{index,handbook-terms}.ts` 复制到 `data/`（用 root 身份，因为 `wxbot` 读不了 `/opt/monash-hub`），并收录新的马莫百科文章 |
 | 备份 | `wechat-bot-backup.timer`（03:30）→ `wechat-bot-backup.service`：`python -m wxbot backup`，把 `kb.sqlite` 备份到 `data/backups/`，保留最新 14 份（见第 8 节） |
 | nginx | 站点 `wxbot`（`/etc/nginx/sites-available/wxbot`，源文件 `deploy/nginx-wxbot.conf`）：转发 `/mp`、`/health` 和 `/web/ask`（§5c），其余一律 404 |
 | 证书 | Let's Encrypt，certbot webroot `/var/www/html`，由现有 certbot 定时器续期 |
@@ -117,6 +117,19 @@ Monash Hub 每个页面右下角的“提问”面板通过 `POST /web/ask`（`w
 Monash Hub 的 API 跑在 Docker 容器里，访问不到这台机器的 `127.0.0.1:8102`，所以和公众号一样经过 nginx 访问。能进来的只有带密钥的请求：密钥不对返回 401，`WXBOT_WEB_SECRET` 为空时这个接口根本不存在。以后搬家（§9）这套配置也不用改。
 
 不做的事：网页上答不上来的问题**不会**转给作者。网页访客关掉页面后就联系不上了，所以面板会请他们到公众号发同样的问题，走正常的待答流程。网页访客在日志里记为 `web:<哈希>`（浏览器 ID 的哈希，不存原值），和其他记录一样按 §8 定期清理。每个访客每分钟最多 8 个问题，和公众号用户一样。
+
+## 5d. 马莫百科新推文上 Monash Hub（`wxbot/hubpost.py`）
+
+推文列表是 monash-hub 仓库里的 `frontend/data/mamo-posts.json`，网站、国内站和小程序都读它，`mamo-sync` 也把它复制过来。没有办法自动列出公众号发过的文章（个人订阅号 2025 年 7 月起没有了“已发布列表”接口，文章链接也搜不到），所以作者把链接发一次：
+
+1. 作者把链接发给机器人，直接发，或者 `收录 <链接> [分类]`（分类：政策、新生、签证、交换、系统；不写就按标题判断）
+2. 机器人收进知识库，马上建 RAG 索引（以前要等 6 小时一次的同步）
+3. 设置了 `WXBOT_GITHUB_TOKEN` 时，从文章页读封面和日期，做成 720x306 的封面，通过 GitHub API 提交到 `mamo/post-…` 分支并开 PR
+4. PR 上的检查全部通过后自动合并（squash），Hub 照常自动部署，然后告诉作者。检查没过、或者 40 分钟还没跑完，就把链接发给作者自己处理。`WXBOT_HUB_AUTOMERGE=0` 时一律留给作者合并
+
+Token：GitHub → Settings → Developer settings → Fine-grained tokens，仓库只选 `monash-hub`，权限 Contents 和 Pull requests 设成 Read and write。写进 `.env` 的 `WXBOT_GITHUB_TOKEN=`，然后重启 `wechat-bot`。别的公众号的文章只进知识库，不会加到 Hub
+
+公众号服务器也会接收 `MASSSENDJOBFINISH` 和 `PUBLISHJOBFINISH`。如果微信在发文后推送这类事件并带上文章链接，机器人会自己做一遍收录并告诉作者。从公众号后台发的文章会不会推送，官方文档没写；下次发文后用 `journalctl -u wechat-bot | grep JOBFINISH` 看有没有收到
 
 ## 6. 日常管理
 
