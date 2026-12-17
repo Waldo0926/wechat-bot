@@ -133,13 +133,15 @@ def test_a_plain_edit_command_can_be_undone(b):
 
 # -- owner-only topics ----------------------------------------------------------------------------------------
 @pytest.mark.parametrize("q", ["GWP是什么", "gwp 怎么申请", "MPU3999 要怎么修", "MPU 3999是必修吗",
-                               "level 3 的课最多能修几门", "level1的unit有上限吗", "最多能选几门 level 3 的课"])
+                               "level 3 的课最多能修几门", "level1的unit有上限吗", "最多能选几门 level 3 的课",
+                               "你好 我想咨询一下交换一对一服务～", "请问承接合作需求嘛"])
 def test_owner_only_topics(q):
     assert forward_topic(q)
 
 
 @pytest.mark.parametrize("q", ["Monash Connect 在 Building 3 Level 1 吗", "图书馆 level 1 打印机在哪",
-                               "level 2 的课最多几门", "FIT3155 是 level 3 吗", "MPU3143 怎么修"])
+                               "level 2 的课最多几门", "FIT3155 是 level 3 吗", "MPU3143 怎么修",
+                               "怎么申请交换", "如何选课"])
 def test_not_owner_only_topics(q):
     assert forward_topic(q) is None
 

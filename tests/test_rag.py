@@ -1021,3 +1021,27 @@ def test_rag_prompts_include_out_of_scope_abstention_guidance():
     for prompt in (rag.SYSTEM, rag.SYSTEM_IDS):
         assert "以下情况资料里没有答案，必须直接回答「这个我不确定」" in prompt
         assert "查个人实时进度" in prompt
+
+
+def test_curated_suppression_normalizes_uncalibrated_raw_logits():
+    qa = hit(1, "qa", None, "病假证明", "问：病假证明\n答：在马来西亚看病要找当地注册医生开证明。")
+    qa.rerank = -2.0
+    qa.rerank_prob = False
+    good_guide = hit(2, "hub_guide", "https://www.monash.edu.my/health", "医疗证明",
+                     "医疗证明\n可使用 Monash Health Professional Report 表格。")
+    good_guide.rerank = 4.0
+    good_guide.rerank_prob = False
+    text, why = ground("[1] 在马来西亚看病要找当地注册医生开证明\n[2] 可使用 Monash Health Professional Report 表格",
+                       [qa, good_guide])
+    assert why == "ok" and "Health Professional Report" in text
+
+    qa_strong = hit(3, "qa", None, "病假证明", "问：病假证明\n答：在马来西亚看病要找当地注册医生开证明。")
+    qa_strong.rerank = 3.0
+    qa_strong.rerank_prob = False
+    noisy_guide = hit(4, "hub_guide", "https://www.monash.edu.my/other", "其他说明",
+                      "其他说明\n校园咖啡厅周一至周五开放。")
+    noisy_guide.rerank = -1.0
+    noisy_guide.rerank_prob = False
+    text_n, why_n = ground("[1] 在马来西亚看病要找当地注册医生开证明\n[2] 校园咖啡厅周一至周五开放",
+                           [qa_strong, noisy_guide])
+    assert why_n == "ok cut 1" and "咖啡厅" not in text_n

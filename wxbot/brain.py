@@ -158,7 +158,7 @@ _GENERIC_CN_TOPIC = frozenset({
     "低于", "高于", "超过", "不到", "不够", "学生", "同学", "学校", "大学", "专业", "课程", "学位", "项目",
     "系统", "官网", "页面", "网站", "链接", "入口", "联系", "咨询", "服务", "老师", "这边", "你们", "我们",
     "他们", "自己", "别人", "马莫", "地址", "具体地址", "时间表", "看到", "才能", "到底", "不要", "不会",
-    "几门", "前要", "玩要", "啥时候", "条件", "材料",
+    "几门", "前要", "啥时候", "条件", "材料",
 })
 
 
@@ -246,6 +246,8 @@ FORWARD_TOPICS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("Level 1 / Level 3", re.compile(
         r"level\s*[13](?!\d).{0,12}(课|门|unit|学分|credit|上限|最多|几|限制|cap|要求|规定)"
         r"|(课|门|unit|学分|credit|上限|最多|几门|限制).{0,12}level\s*[13](?!\d)", re.I | re.S)),
+    ("Consulting / collaboration", re.compile(
+        r"一对一.{0,6}(咨询|服务|辅导|规划)|付费咨询|(?:承接|商务|推广|商业).{0,4}合作|合作需求", re.I)),
 )
 FORWARD_DETAIL = "forward_topic:"
 
@@ -676,30 +678,34 @@ class Brain:
 
         # Layer 2: query rewrite -> local RAG re-search -> Tavily monash.edu.my + monash.edu (verbatim quotes only).
         if self.http is not None and (config.SEARXNG_URL or config.TAVILY_KEY or config.QUERY_REWRITE):
-            web_got = await websearch.official_fallback(self.http, self.kb, self.rag, question,
-                                                        timeout=config.LLM_TIMEOUT)
-            if web_got is not None:
-                if allow_auto:
-                    websearch.record_auto_learn(self.kb, question, web_got, self._embedder())
-                quoted, sep, sources = web_got.text.partition("\n\n参考：\n")
-                if sep:
-                    room = config.REPLY_BYTES - len((quoted + sep).encode())
-                    out_text = quoted + sep + self._with_hub(sources, question, room=room)
-                else:
-                    out_text = self._with_hub(web_got.text, question)
-                return out_text, web_got.route, web_got.detail
+            l2_timeout = config.LLM_TIMEOUT if budget_s is None else min(config.LLM_TIMEOUT, budget_s - (time.monotonic() - start))
+            if l2_timeout >= 1.0:
+                web_got = await websearch.official_fallback(self.http, self.kb, self.rag, question,
+                                                            timeout=l2_timeout)
+                if web_got is not None:
+                    if allow_auto:
+                        websearch.record_auto_learn(self.kb, question, web_got, self._embedder())
+                    quoted, sep, sources = web_got.text.partition("\n\n参考：\n")
+                    if sep:
+                        room = config.REPLY_BYTES - len((quoted + sep).encode())
+                        out_text = quoted + sep + self._with_hub(sources, question, room=room)
+                    else:
+                        out_text = self._with_hub(web_got.text, question)
+                    return out_text, web_got.route, web_got.detail
 
         # Layer 3: low-risk everyday life / general AI fallback (clearly labelled, no auto-forward).
         if self.http is not None and config.AI_LIFE:
-            life_got = await websearch.life_fallback(self.http, question, timeout=config.LLM_TIMEOUT,
-                                                     context=context)
-            if life_got is not None:
-                if allow_auto:
-                    websearch.record_auto_learn(self.kb, question, life_got, self._embedder())
-                tail = ask_owner_tail()
-                body = self._with_hub(life_got.text, question, sep="\n\n",
-                                      room=config.REPLY_BYTES - len(tail.encode()))
-                return body + tail, life_got.route, life_got.detail
+            l3_timeout = config.LLM_TIMEOUT if budget_s is None else min(config.LLM_TIMEOUT, budget_s - (time.monotonic() - start))
+            if l3_timeout >= 0.8:
+                life_got = await websearch.life_fallback(self.http, question, timeout=l3_timeout,
+                                                         context=context)
+                if life_got is not None:
+                    if allow_auto:
+                        websearch.record_auto_learn(self.kb, question, life_got, self._embedder())
+                    tail = ask_owner_tail()
+                    body = self._with_hub(life_got.text, question, sep="\n\n",
+                                          room=config.REPLY_BYTES - len(tail.encode()))
+                    return body + tail, life_got.route, life_got.detail
 
         return None, "miss", detail
 
@@ -908,7 +914,18 @@ class Brain:
         now = time.time()
         self.last_question[user_id] = (now, text)
         earlier = "\n".join(self.kb.said_between(user_id, now - config.PENDING_QUIET_S, now))
-        reply, route, detail = await self.answer(text, MP_BUDGET_S if user_id.startswith("mp:") else None,
+        query = text
+        if screen and triage.is_followup_fragment(text):
+            if allow_forward and not _in_group(user_id) and self.kb.recent_pending(user_id, config.PENDING_MERGE_S):
+                self.kb.log(user_id, text, "miss", "followup_pending")
+                return self._escalate(user_id, explicit=False)
+            prev_line = earlier.splitlines()[-1].strip() if earlier else ""
+            if prev_line and len(prev_line) <= 80:
+                query = f"{prev_line} {text}"
+            else:
+                self.last_question.pop(user_id, None)
+                return self._screened(user_id, text, "vague", allow_forward=allow_forward)
+        reply, route, detail = await self.answer(query, MP_BUDGET_S if user_id.startswith("mp:") else None,
                                                  context=earlier)
         owner_topic = detail.startswith(FORWARD_DETAIL)
         kind = triage.screen_miss(text) if screen and not reply and not owner_topic else None

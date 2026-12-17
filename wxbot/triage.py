@@ -228,3 +228,21 @@ def screen_miss(text: str) -> str | None:
     if not asks and not on_topic(text, weak=True):
         return "statement"
     return None
+
+
+_FOLLOWUP_LEAD = re.compile(
+    r"^(?:然后|就是|但是|不过|可是|还是|好像|似乎|对了|okay|ok|而且|另外|所以|因为|不是|也就是说|那就是|那我|那他|那她|那现在|那如果|他要|她要|它要|他们说|她说|他说)",
+    re.I,
+)
+_FOLLOWUP_DEICTIC = re.compile(r"哪一个|哪个|那里|这里|那儿|这儿|那个|这个")
+
+
+def is_followup_fragment(text: str) -> bool:
+    """Short continuation or deictic fragment that relies on an earlier message
+    (e.g. '然后现在他要我交学费', '就是交学费的那里吗？', '好像没开始选', '选哪个咨询', 'okay 哪一个')."""
+    plain = _plain(text)
+    if not plain or len(plain) > 14 or has_code(plain):
+        return False
+    if _FOLLOWUP_LEAD.match(plain):
+        return True
+    return len(plain) <= 8 and bool(_FOLLOWUP_DEICTIC.search(plain)) and len(content(text)) <= 5

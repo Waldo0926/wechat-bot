@@ -3,6 +3,28 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-17
+
+### Fixed / 修复
+- **Enforce remaining reply budget on Layer 2/3 fallbacks, normalize reranker logits, and fix `_GENERIC_CN_TOPIC` typo (`wxbot/brain.py`, `wxbot/rag.py`, `wxbot/retrieve.py`).**
+  - `Brain.answer()` now caps `websearch.official_fallback` (`>= 1.0s` left) and `websearch.life_fallback` (`>= 0.8s` left) against remaining `budget_s` instead of always passing `config.LLM_TIMEOUT`.
+  - Added `Hit.rerank_prob` in `wxbot/retrieve.py` and `_rerank_prob()` sigmoid normalization in `wxbot/rag.py` so `curated_wins` suppression stays calibrated when falling back from a remote sigmoid reranker to local `OnnxReranker` raw logits.
+  - Removed the `"玩要"` typo in `brain._GENERIC_CN_TOPIC`. /
+  **为 Layer 2/3 兜底链路补齐剩余预算上限、统一本地重排分数尺度并修正 `_GENERIC_CN_TOPIC` 笔误（`wxbot/brain.py`、`wxbot/rag.py`、`wxbot/retrieve.py`）。**
+  - `Brain.answer()` 现在会按剩余 `budget_s` 收紧 `websearch.official_fallback`（剩余不足 1.0 秒跳过）与 `websearch.life_fallback`（剩余不足 0.8 秒跳过）的超时，不再固定传入 `config.LLM_TIMEOUT`。
+  - 在 `wxbot/retrieve.py` 新增 `Hit.rerank_prob` 标记并在 `wxbot/rag.py` 用 `_rerank_prob()` 对非概率原始 logits 做 sigmoid 归一化，保证从远程重排降级到本地 `OnnxReranker` 时 `curated_wins` 阈值判断依然准确。
+  - 删除 `brain._GENERIC_CN_TOPIC` 中的 `"玩要"` 笔误。
+
+### Changed / 变更
+- **Short follow-up fragment handling, consulting/collaboration forwarding, and default synonyms (`wxbot/triage.py`, `wxbot/brain.py`, `wxbot/retrieve.py`).**
+  - Added `triage.is_followup_fragment()` and `Brain.handle()` wiring so short context-dependent follow-ups merge into an open pending note, prepend the user's recent question when available, or stop as `vague` instead of firing isolated RAG guesses.
+  - Added consulting and collaboration patterns (`一对一咨询/服务`、`付费咨询`、`承接合作/合作需求`) to `brain.FORWARD_TOPICS` so they route straight to the owner.
+  - Expanded `retrieve.DEFAULT_SYNONYMS` with `语言班/语言版`, `互斥/prohibition`, `封面页/cover page/cover sheet`, `登录/登陆`, and `选课规划/course plan/plan units`. /
+  **短追问上下文接续、咨询合作类提问直转作者与默认同义词补充（`wxbot/triage.py`、`wxbot/brain.py`、`wxbot/retrieve.py`）。**
+  - 新增 `triage.is_followup_fragment()` 并在 `Brain.handle()` 接入：依赖前文的短追问优先合并到未结案的待答记录、有近期对话时拼接前一句再检索，否则按 `vague` 提示补充完整，避免孤立进 RAG 误答。
+  - 在 `brain.FORWARD_TOPICS` 增加一对一咨询、付费咨询与合作需求规则，命中后直接转人工。
+  - 在 `retrieve.DEFAULT_SYNONYMS` 补充 `语言班/语言版`、`互斥/prohibition`、`封面页/cover page/cover sheet`、`登录/登陆` 与 `选课规划/course plan/plan units`。
+
 ## 2026-12-16
 
 ### Added / 新增

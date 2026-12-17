@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import math
 import re
 import time
 from dataclasses import dataclass, field
@@ -636,6 +637,16 @@ def _merge(found: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return out
 
 
+def _rerank_prob(h: Hit) -> float | None:
+    """Normalize rerank score into [0, 1] so curated suppression works for both sigmoid and raw-logit models."""
+    if h.rerank is None:
+        return None
+    s = h.rerank
+    if h.rerank_prob and 0.0 <= s <= 1.0:
+        return s
+    return 1.0 / (1.0 + math.exp(-max(-50.0, min(50.0, s))))
+
+
 def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[int, str]], str]:
     """[(passage number, sentence)] for the quotes found word for word in the passage they name, each as the
     whole sentence it is in, and "ok" ("ok cut N" when N quotes were left out), or ([], why) when nothing can
@@ -665,8 +676,8 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
     curated = [(n, q) for n, q in found if hits[n - 1].source in CURATED]
     other = [(n, q) for n, q in found if (n, q) not in curated]
     if curated and other:
-        c_scores = [hits[n - 1].rerank for n, _ in curated if hits[n - 1].rerank is not None]
-        o_scores = [hits[n - 1].rerank for n, _ in other if hits[n - 1].rerank is not None]
+        c_scores = [p for n, _ in curated if (p := _rerank_prob(hits[n - 1])) is not None]
+        o_scores = [p for n, _ in other if (p := _rerank_prob(hits[n - 1])) is not None]
         curated_wins = (not c_scores or not o_scores) or (max(o_scores) < 0.50 or max(c_scores) > max(o_scores) + 0.35)
         if curated_wins:
             # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia

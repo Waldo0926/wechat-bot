@@ -180,3 +180,39 @@ def test_proxy_attendance_is_held_while_policy_questions_pass():
     assert triage.screen_miss("能不能帮我代签一下Attendance") == "cheat"
     assert triage.screen_miss("Attendance code 漏填了怎么补") is None
     assert triage.screen_miss("找人代写算不算学术不端") is None
+
+
+def test_followup_fragment_detection_and_handling(b, monkeypatch):
+    for frag in ("然后现在他要我交学费", "就是交学费的那里吗？", "好像没开始选", "选哪个咨询", "okay 哪一个"):
+        assert triage.is_followup_fragment(frag), frag
+    for standalone in REAL + ["FIT2102 有期末考试吗", "那边天气怎么样要带什么衣服", "这课好烂怎么退"]:
+        assert not triage.is_followup_fragment(standalone), standalone
+
+    # 1. Bare follow-up with no prior context and no open pending is screened as vague.
+    out_bare = say(b, "u1@im.wechat", "就是交学费的那里吗？")
+    assert "说完整" in out_bare[0].text and not b.kb.open_pending()
+
+    # 2. Follow-up while a pending note is open merges into it without calling hub/rag.
+    say(b, "u3@im.wechat", "一个月生活费大概多少")
+    assert len(b.kb.open_pending()) == 1
+
+    async def fail_answer(*a, **kw):
+        raise AssertionError("Brain.answer must not fire when merging into an open pending note")
+
+    monkeypatch.setattr(b, "answer", fail_answer)
+    say(b, "u3@im.wechat", "然后现在他要我交学费")
+    pending = b.kb.open_pending()
+    assert len(pending) == 1 and "然后现在他要我交学费" in pending[0]["question"]
+
+    # 3. Follow-up right after a recent question appends context into Brain.answer.
+    seen_queries = []
+
+    async def fake_answer(question, budget_s=None, *, allow_auto=True, context=""):
+        seen_queries.append(question)
+        return ("学费在 WES 的 Online Payment 缴费。", "qa", "test")
+
+    monkeypatch.setattr(b, "answer", fake_answer)
+    say(b, "u2@im.wechat", "学费一般怎么交")
+    out_ctx = say(b, "u2@im.wechat", "就是交学费的那里吗？")
+    assert "Online Payment" in out_ctx[0].text
+    assert seen_queries[-1] == "学费一般怎么交 就是交学费的那里吗？"

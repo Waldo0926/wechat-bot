@@ -45,6 +45,11 @@ DEFAULT_SYNONYMS: tuple[list[str], ...] = (
     # Not OSHC: that is Australia's student cover, and a Malaysia question about 医保 must not pull it in.
     ["医疗保险", "医保", "medical insurance"],
     ["旅行补助", "旅行补助金", "travel grant"],
+    ["语言班", "语言版"],
+    ["互斥", "互斥课", "prohibition"],
+    ["封面页", "cover page", "cover sheet"],
+    ["登录", "登陆"],
+    ["选课规划", "选课计划", "排课规划", "course plan", "plan units"],
 )
 
 
@@ -60,6 +65,7 @@ class Hit:
     lex: float | None = None    # IDF coverage of the question, when in the lexical list
     cos: float | None = None    # cosine, when in the vector list
     rerank: float | None = None # the cross-encoder's score, when reranking is on
+    rerank_prob: bool = True    # True for calibrated [0, 1] probabilities, False for raw logits
     next_text: str | None = None # the next chunk (part + 1) of the same document, when known; "" at the end
 
 
@@ -190,12 +196,14 @@ class Retriever:
                 log.warning("search: reranker failed, keeping fused order: %s", exc)
                 scores = None
             if scores is not None:        # None: a remote reranker that failed, with no local one behind it
-                for h, s in zip(pool, scores):
-                    h.rerank = float(s)
-                ranked = sorted(pool, key=lambda h: -h.rerank) + rest
                 # Remote cross-encoders (e.g. bge-reranker-v2-m3 on :11436) return calibrated [0, 1] sigmoid
                 # probabilities; raw-logit local models can return values outside [0, 1].
-                if uses_remote and isinstance(scores, list) and all(0.0 <= float(s) <= 1.0 for s in scores):
+                is_prob = uses_remote and isinstance(scores, list) and all(0.0 <= float(s) <= 1.0 for s in scores)
+                for h, s in zip(pool, scores):
+                    h.rerank = float(s)
+                    h.rerank_prob = is_prob
+                ranked = sorted(pool, key=lambda h: -h.rerank) + rest
+                if is_prob:
                     top_score = ranked[0].rerank if ranked and ranked[0].rerank is not None else 0.0
                     if config.RERANK_MIN > 0 and top_score < config.RERANK_MIN:
                         return []
