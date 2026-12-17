@@ -260,6 +260,12 @@ of a pair and `回滚 <编号> [序号]` puts one back (the newest 20 are kept i
 hint, and near-duplicate phrasings/answers warn to use `改`. Nightly `crosscheck` findings with single-sentence
 disagreements also queue `update_qa` proposals (`采纳 P编号`) once in the 22:00 digest.
 
+**When an official page an answer cites changes.** Every 6 hours `wxbot/watch.py` reads Monash Hub's
+`/api/v1/official-changes` (needs Monash Hub after 2026-12-17) and sends the owner, in ClawBot, each changed page that one of
+the bot's answers links (its `url` or a link in the text) or a Monash Hub FAQ cites: the page, which answers use it, and up
+to 3 sentences added and 3 removed. It changes no answer. Monash Hub reads these pages every day. The cursor is the `kv`
+row `official_watch_since`; the first run only sets it.
+
 ## 7. Troubleshooting
 
 | Symptom | Likely cause / fix |

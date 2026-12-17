@@ -166,6 +166,10 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 
 这个命令只比较不修改，会列出答案和文件不一样的问答（以及是不是线上改过的），还有只在线上教过、哪个文件里都没有的问答，后者用 `export-qa` 导出来写进文件再提 PR。确认文件那边是对的，再用 `--replace --force` 导入。被覆盖的答案不会丢：`历史 <编号>` 看这组问答的旧版本，`回滚 <编号> [序号]` 换回去（`qa_revision` 表里每组留最新的 20 个）。通过 `教` 新增时也会先做确定性冲突检查（`KB.check_qa_conflict()`）：完全一致的答案会直接拦截并提示改用 `也问`，高度相似的条目会提醒改用 `改`；夜间 `crosscheck` 检出单句与官网不一致时，还会在 22:00 汇总里生成一次待确认的 `update_qa` 建议（用 `采纳 P编号` 即可留存旧版并更新）。
 
+**回答引用的官网页面改了怎么办。** `wxbot/watch.py` 每 6 小时读一次 Monash Hub 的 `/api/v1/official-changes`（要 2026-12-17 之后的 Monash Hub），
+把改过、而且被机器人回答（`url` 或正文里的链接）或 Monash Hub FAQ 引用的页面发到 ClawBot：哪个页面、哪些回答用了它、新增和删掉的句子各最多 3 句。
+它不会改任何回答。Monash Hub 对这些页面每天读一次。游标存在 `kv` 的 `official_watch_since`，第一次运行只记下时间
+
 ## 7. 故障排查
 
 | 现象 | 可能原因 / 处理 |
