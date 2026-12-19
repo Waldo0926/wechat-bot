@@ -50,4 +50,4 @@
   restart) do. `qa/*.json` and the live bot are both taught, so `import-qa --replace` keeps a pair changed in chat since
   an import last matched it (`qa.synced_at`) unless `--force`, and `qa-diff` shows both sides.
 - **Deployment & rollback**: pushes to `main` deploy via `.github/workflows/deploy.yml` → `deploy/receive.sh` with automatic rollback if the service fails to come up. See [`docs/OPERATIONS.md`](OPERATIONS.md).
-- **Backups & privacy**: `kb.sqlite` is backed up nightly on-host (`wechat-bot-backup.timer`) and pulled off-site daily; stored user identifiers and question logs follow the retention and `删除我的数据` deletion policy.
+- **Backups & privacy**: `kb.sqlite` is backed up nightly on-host (`wechat-bot-backup.timer`) and pulled off-site daily; stored user identifiers and question logs follow the retention and `删除我的数据` deletion policy. The optional research archive (`research_log`, on only with `WXBOT_RESEARCH_SALT`) keeps questions under an HMAC of the user id for longer; `kb_event` and `kb_proposal.decided_*` record the owner's knowledge base decisions.

@@ -58,6 +58,8 @@ See [.env.example](../.env.example). Secrets (the token, `data/account.json`) ne
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | article match thresholds |
 | `WXBOT_OUTBOX_DAYS` | `30` | queued 公众号 replies older than this are not shown; delivered ones are deleted after it |
 | `WXBOT_LOG_DAYS` | `90` | students' questions, closed 待答 questions and undelivered replies are deleted after this |
+| `WXBOT_RESEARCH_SALT` | empty | set it (a long random string, kept only in `.env`) to also keep each logged question in `research_log` with the user id replaced by an HMAC of it; empty = no archive |
+| `WXBOT_RESEARCH_DAYS` | `730` | `research_log` rows are deleted after this |
 | `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | a 待答 note waits until the asker has been quiet this long; a miss this soon after their last one joins the same open question |
 | `WXBOT_SCREEN` | `1` | messages that are not a question for anyone (small talk, noise, swearing, adverts, "怎么办" on its own) get a short reply and no 待答 note; `0` forwards everything as before |
 | `WXBOT_PENDING_DAILY` | `5` | how many questions one person can have forwarded to the owner in 24 hours; `0` = no limit |

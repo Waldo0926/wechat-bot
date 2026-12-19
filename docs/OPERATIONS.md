@@ -323,6 +323,12 @@ row `official_watch_since`; the first run only sets it.
   than `WXBOT_OUTBOX_DAYS` (30). `python -m wxbot purge` does the same at once. Taught Q&A, open 待答 questions and
   contacts are kept. The database runs with `secure_delete`, so deleted text is overwritten in the file; the nightly
   backups still hold it until they rotate out (14 days).
+- **Research archive (optional).** With `WXBOT_RESEARCH_SALT` set in `.env`, every logged question is also written to
+  `research_log` with the user id replaced by an HMAC of it (the same person in a group and in a private chat gets one
+  id), and kept for `WXBOT_RESEARCH_DAYS` (730) instead of 90. The salt never goes into `kb.sqlite`, so a copy of the
+  database or a backup cannot link a row to a person on its own; keep the salt out of git and out of the backups.
+  `删除我的数据` removes these rows too. Changing the salt starts new ids, so set it once. Turning it on keeps students'
+  question text longer than the 90 days users were told about, so update the privacy note they see before enabling it.
 - **Deleting one person.** A user sends `删除我的数据` and everything stored under their id goes (questions, 待答,
   queued replies, contact row); the request itself is not logged. When someone asks the owner instead, `删数据 <待答编号>`
   does it for the person who asked that question. Q&A taught from their question stay.
@@ -542,6 +548,12 @@ and the points, then `python -m wxbot real-import real-candidates.csv` writes `d
 (rows left blank are skipped, an answerable row with no link is reported). Score it with
 `eval --mode rag --judge --questions data/eval/questions-real.jsonl`, and label the judge on that run with
 `label-export` as above. Keep both files out of git: they are what real people typed.
+
+**How the knowledge base changed.** `$W research-export` writes `data/research/<date>/`: `questions.jsonl` (the
+research archive above), `qa.jsonl` (each pair's origin `owner` / `auto_web` / `auto_ai`, created and updated time, hits,
+answer length), `revisions.jsonl`, `proposals.jsonl` (with `decided_at` and `decided_via`: `single`, `bulk` for
+`采纳/驳回 全部`, or `auto` when the bot closed it) and `events.jsonl` (the digit the owner picked when asked, how long he
+took, and every `撤销`). Answer text is left out. Proposals closed before 2026-12-20 have no decision time.
 
 **Two models side by side and controlled ablations.** Run `eval` under different names (or `--ablate lexical-only`, `no-rerank`, `no-rules`, `no-abstain-guard`, `pick-ids`), then `$W eval-diff "rag a" "rag b"` (includes exact two-sided McNemar p-values) or `$W eval-ablate "base" "ablation1" "ablation2"` for a summary table with selective accuracy, false-answer risk, and Australian-term leakage checks.
 

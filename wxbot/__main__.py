@@ -192,6 +192,12 @@ def _study(args: argparse.Namespace) -> None:
         n, found = study.export_real(KB(config.DB_FILE), Path(args.out), args.n, args.seed, skip)
         print(f"{n} of {found} distinct real questions: {args.out}\nfill in the 能答吗 column (1 or 0), the links "
               f"and the points, then: real-import {args.out}")
+    elif args.cmd == "research-export":
+        out = Path(args.out or config.DATA / "research" / time.strftime("%Y%m%d"))
+        counts = study.export_research(KB(config.DB_FILE), out)
+        print(f"{out}: " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+        if not config.RESEARCH_SALT:
+            print("WXBOT_RESEARCH_SALT is not set, so questions.jsonl only has what was archived while it was")
     elif args.cmd == "real-import":
         written, blank, problems = study.import_real(Path(args.file), Path(args.out))
         print(f"{written} questions written to {args.out}, {blank} rows left blank")
@@ -348,6 +354,8 @@ def main() -> None:
     re_.add_argument("--n", type=int, default=150)
     re_.add_argument("--seed", type=int, default=20261215)
     re_.add_argument("--out", default=str(config.DATA / "eval" / "real-candidates.csv"))
+    rx = sub.add_parser("research-export", help="write the research log and knowledge base history as JSON lines")
+    rx.add_argument("--out", help="folder (default data/research/<today>)")
     ri = sub.add_parser("real-import", help="turn the labelled sheet into an eval question file")
     ri.add_argument("file")
     ri.add_argument("--out", default=str(config.DATA / "eval" / "questions-real.jsonl"))
@@ -420,7 +428,7 @@ def main() -> None:
     elif args.cmd == "search":
         _search(args.question, args.limit)
     elif args.cmd in ("label-export", "label-import", "misses-export", "misses-summary", "eval-diff",
-                      "real-export", "real-import", "blind-export", "blind-import", "judge-audit", "eval-ablate"):
+                      "real-export", "real-import", "research-export", "blind-export", "blind-import", "judge-audit", "eval-ablate"):
         _study(args)
     elif args.cmd == "eval-judge":
         from . import evaluate

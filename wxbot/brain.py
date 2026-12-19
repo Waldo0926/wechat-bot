@@ -1429,6 +1429,8 @@ class Brain:
         if not choice or time.time() - choice["at"] > CHOICE_TTL_S or not digits.isdigit():
             return None
         n, note, kb = int(digits), choice.get("note"), self.kb
+        kb.note_event("owner_choice", choice.get("id") or choice.get("related_id"), kind=choice["kind"], pick=n,
+                      waited_s=round(time.time() - choice["at"], 1))
         if choice["kind"] == "admin_delete_qa":
             if n != 1:
                 return "好，已取消"
@@ -1549,6 +1551,11 @@ class Brain:
         last = self._undo.pop(user_id, None)
         if not last:
             return "没有可以撤销的（只能撤销刚才自动记下或者改过的那一条）"
+        if last[0] == "recreate":
+            target = last[4] if len(last) > 4 else None
+        else:
+            target = None if last[0] == "revision" else last[1]
+        self.kb.note_event("undo", target, what=last[0])
         if last[0] == "delete":
             ok = self.kb.delete_qa(last[1])
             if ok:
@@ -1769,7 +1776,7 @@ class Brain:
                 continue
             taken = self.kb.phrase_conflicts(p["qa_id"], p["phrase"], self.kb.answered_by_others(p["qa_id"]))
             if taken:
-                self.kb.close_proposal(p["id"], "rejected")
+                self.kb.close_proposal(p["id"], "rejected", via="auto")
                 out.append(f"P{p['id']} 给 #{p['qa_id']} 加「{p['phrase'][:20]}」：{_conflict_note(taken, show=2)}")
         return out
 
@@ -1815,35 +1822,35 @@ class Brain:
         body = "\n".join(self._fmt_proposal(p) for p in props)
         return f"待确认的优化建议（{len(props)} 条）：\n{body}\n\n回复「建议 P编号」看完整内容，「采纳 P编号」「采纳 全部」生效，或「驳回 P编号」忽略。"
 
-    def _apply_one_proposal(self, p) -> str | None:
+    def _apply_one_proposal(self, p, via: str = "single") -> str | None:
         kb = self.kb
         kind, qa_id = p["kind"], p["qa_id"]
         row = kb.get_qa(qa_id)
         if not row:
-            kb.close_proposal(p["id"], "rejected")
+            kb.close_proposal(p["id"], "rejected", via="auto")
             return f"P{p['id']} 目标问答 #{qa_id} 已不存在，已跳过"
         if kind == "add_phrase":
             # Checked again: pairs taught since the proposal was made may now be the ones it takes from.
             taken = kb.phrase_conflicts(qa_id, p["phrase"], kb.answered_by_others(qa_id)) if p["phrase"] else []
             if taken:
-                kb.close_proposal(p["id"], "rejected")
+                kb.close_proposal(p["id"], "rejected", via="auto")
                 return f"P{p['id']} 没有采纳：{_conflict_note(taken)}"
             if p["phrase"] and p["phrase"] not in kb.phrases(qa_id):
                 kb.add_phrase(qa_id, p["phrase"])
                 self._sync_qa(qa_id)
-            kb.close_proposal(p["id"], "approved")
+            kb.close_proposal(p["id"], "approved", via=via)
             return f"✅ P{p['id']} 已给 #{qa_id} 新增问法「{p['phrase']}」"
         if kind == "update_qa":
             self._undo[self._who] = ("restore", qa_id, row["answer"], row["url"])
             kb.update_qa(qa_id, p["answer"], p["url"])
             self._sync_qa(qa_id)
-            kb.close_proposal(p["id"], "approved")
+            kb.close_proposal(p["id"], "approved", via=via)
             return f"✅ P{p['id']} 已更新 #{qa_id}（不对可回「撤销」）"
         if kind == "merge_qa":
             other_id = p["other_qa_id"]
             other = kb.get_qa(other_id) if other_id else None
             if not other:
-                kb.close_proposal(p["id"], "rejected")
+                kb.close_proposal(p["id"], "rejected", via="auto")
                 return f"P{p['id']} 旧问答 #{other_id} 已不存在，已跳过"
             old_phrases = kb.phrases(other_id)
             have = {squeeze(x) for x in kb.phrases(qa_id)}
@@ -1855,7 +1862,7 @@ class Brain:
             self._sync_qa(qa_id)
             self._sync_qa(other_id)
             self._undo[self._who] = ("recreate", old_phrases, other["answer"], other["url"], other_id)
-            kb.close_proposal(p["id"], "approved")
+            kb.close_proposal(p["id"], "approved", via=via)
             return f"✅ P{p['id']} 已把 #{other_id} 的问法合并到 #{qa_id} 并删掉旧条目（不对可回「撤销」）"
         return None
 
@@ -1870,9 +1877,9 @@ class Brain:
                 return "没有待确认的优化建议 👍"
             if not approve:
                 for p in props:
-                    self.kb.close_proposal(p["id"], "rejected")
+                    self.kb.close_proposal(p["id"], "rejected", via="bulk")
                 return f"已驳回全部 {len(props)} 条优化建议"
-            results = [self._apply_one_proposal(p) for p in props]
+            results = [self._apply_one_proposal(p, via="bulk") for p in props]
             return "\n".join(r for r in results if r)
         ids = [int(n) for n in re.findall(r"[Pp#]?(\d+)", rest)]
         if not ids:

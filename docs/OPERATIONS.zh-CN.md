@@ -205,6 +205,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 - **单独导出教过的问答：** `python -m wxbot export-qa > qa.json` 导出所有问答（问法、答案、链接），不含任何用户信息；`python -m wxbot import-qa qa.json` 导入到另一个数据库（已有的问答只补上缺的问法）。适合审阅，或者迁移服务器。
 - 超过 `WXBOT_OUTBOX_DAYS`（30）天还没送出的公众号回复不再显示，`统计` 里会显示条数。
 - **数据保留**（[issue #10](https://github.com/Waldo0926/wechat-bot/issues/10)）。机器人每天删一次：`log` 里超过 `WXBOT_LOG_DAYS`（90）天的提问、已处理的待答和没送出的回复，以及送出超过 `WXBOT_OUTBOX_DAYS`（30）天的回复。`python -m wxbot purge` 可以立刻删一次。教过的问答、还没处理的待答和联系人不删。数据库开了 `secure_delete`，删掉的内容在文件里会被覆盖；每晚的备份里还有，等 14 天后轮换掉。
+- **研究存档（可选）。** 在 `.env` 里设置 `WXBOT_RESEARCH_SALT` 后，每条提问还会写进 `research_log`，用户 ID 换成它的 HMAC（同一个人在群里和私聊里是同一个 ID），保留 `WXBOT_RESEARCH_DAYS`（730）天，不是 90 天。盐值不进 `kb.sqlite`，所以只拿到数据库或备份没法把记录对回到人；盐值不要进 git，也不要放进备份。「删除我的数据」会一起删掉这些记录。换盐值会换一套 ID，所以只设一次。打开后提问文字保存时间超过之前告诉用户的 90 天，打开前先改好用户能看到的隐私说明。
 - **删除某个人的数据。** 用户发「删除我的数据」，他的提问、待答、待发回复和联系人记录全部删除，这条请求本身也不记录。如果是找作者要求删除，用 `删数据 <待答编号>` 删掉提这个问题的人的数据。用他的问题教出来的问答保留。
 - VPS 大约付费到 2027 年 2 月，迁移计划见第 9 节。
 
@@ -297,6 +298,8 @@ W='systemd-run --quiet --pipe --wait --uid=wxbot --gid=wxbot -p WorkingDirectory
 **机器人答不上的问题。** `$W misses-export --days 90` 写出 `data/study/misses.csv`：最近 90 天转给作者的、被拦下的、只猜了一个“你问的是不是…”的、走了 AI 生活回答的问题，同一个问题合成一行，带出现次数和自动猜的原因。在“人工归类”一列改正自动猜错的，再运行 `python -m wxbot misses-summary misses.csv`，就会按“结果 × 原因”统计。
 
 **真实提问测试集。** 大题库是模型按机器人自己的资料出的题，而且写拒答规则的时候看过里面那批不可回答题，分数会偏高。`$W real-export` 从日志里抽 150 道真人发过的不同问题（当时答上和没答上的各一半，固定随机种子，再跑一次得到同一张表），写到 `data/eval/real-candidates.csv`。会排除作者的管理员对话和作者自己的微信（`WXBOT_OWNER_WXID`）、命令、闲聊、打招呼、被拦下的消息、重复的问题、已经原样教过的问法，以及 `eval/questions.jsonl` 里已有的题；电话、邮箱和学号换成 `[号码]`。拷到笔记本，填“能答吗”（1 或 0），能答的再填至少一个参考链接和参考要点，然后 `python -m wxbot real-import real-candidates.csv` 写出 `data/eval/questions-real.jsonl`（空着的行跳过，能答却没填链接的会列出来）。用 `eval --mode rag --judge --questions data/eval/questions-real.jsonl` 打分，再用上面的 `label-export` 给这次运行的裁判做人工标注。这两个文件都不要提交，里面是真人打的字。
+
+**知识库是怎么变的。** `$W research-export` 写出 `data/research/<日期>/`：`questions.jsonl`（上面的研究存档）、`qa.jsonl`（每条问答的来源 `owner` / `auto_web` / `auto_ai`、创建和更新时间、命中次数、答案长度）、`revisions.jsonl`、`proposals.jsonl`（带 `decided_at` 和 `decided_via`：`single` 是单条处理，`bulk` 是「采纳/驳回 全部」，`auto` 是机器人自己关掉的）和 `events.jsonl`（机器人让作者选数字时选了几、隔了多久，以及每次「撤销」）。不导出答案原文。2026-12-20 之前关掉的建议没有处理时间。
 
 **两个模型对比与消融实验。** 用不同的名字跑两次评测（或者用 `--ablate lexical-only` / `no-rerank` / `no-rules` / `no-abstain-guard` / `pick-ids`），然后 `$W eval-diff "rag a" "rag b"`（含精确双侧 McNemar p 值）或 `$W eval-ablate "基线" "消融1" "消融2"` 输出含选择性准确率、误答风险和澳洲术语泄漏率的消融汇总表。
 

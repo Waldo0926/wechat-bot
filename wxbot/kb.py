@@ -7,6 +7,7 @@ every answer can be traced back to the row it came from.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import math
 import re
@@ -124,6 +125,29 @@ CREATE TABLE IF NOT EXISTS qa_revision (
     at REAL NOT NULL              -- when this version was replaced
 );
 CREATE INDEX IF NOT EXISTS revision_by_qa ON qa_revision(qa_id, id);
+-- What the owner decided, and when, for the knowledge base changes the bot asked him about: the digit he
+-- picked after "回 1/2/3/0", and every 撤销. qa_revision has the before and after of an edit; this has the
+-- choice behind it and how long he took. No user id: these are the owner's own actions.
+CREATE TABLE IF NOT EXISTS kb_event (
+    id INTEGER PRIMARY KEY,
+    at REAL NOT NULL,
+    action TEXT NOT NULL,         -- owner_choice | undo
+    qa_id INTEGER,
+    detail TEXT NOT NULL DEFAULT '{}'   -- JSON
+);
+CREATE INDEX IF NOT EXISTS event_by_time ON kb_event(at);
+-- The question log kept for research when WXBOT_RESEARCH_SALT is set (config.RESEARCH_SALT): the same rows
+-- as log, with the user id replaced by an HMAC of it, kept for RESEARCH_DAYS instead of LOG_DAYS.
+CREATE TABLE IF NOT EXISTS research_log (
+    id INTEGER PRIMARY KEY,
+    at REAL NOT NULL,
+    person TEXT NOT NULL,
+    question TEXT NOT NULL,
+    route TEXT NOT NULL,
+    detail TEXT
+);
+CREATE INDEX IF NOT EXISTS research_by_time ON research_log(at);
+CREATE INDEX IF NOT EXISTS research_by_person ON research_log(person);
 -- take_outbox runs on every 公众号 message, open_pending on every miss; the log only grows.
 CREATE INDEX IF NOT EXISTS outbox_by_user ON outbox(user_id, delivered_at);
 CREATE INDEX IF NOT EXISTS pending_by_status ON pending(status);
@@ -338,6 +362,16 @@ def person_key(user_id: str) -> str:
     return user_id
 
 
+def research_id(user_id: str) -> str:
+    """The research archive's name for a person, or "" when the archive is off. An HMAC rather than a plain
+    hash: openids are not secret, so a plain hash could be reversed by hashing every openid we have."""
+    salt = config.RESEARCH_SALT
+    if not salt:
+        return ""
+    digest = hmac.new(salt.encode(), person_key(user_id).encode(), hashlib.sha256).hexdigest()
+    return digest[:16]
+
+
 # "A不A" and "有没有" ask a question; they deny nothing.
 _YES_NO = re.compile(r"(.)不\1|有没有|没关系|没问题|没事|不好意思|不知道|不清楚|不确定|不太(懂|清楚|明白)")
 _NEG = re.compile(r"没有|没|不用|不能|不可以|不需要|不要|不想|不会|不够|不到|不了|不及格|无法|未|别")
@@ -483,6 +517,12 @@ class KB:
             self.db.execute("ALTER TABLE qa ADD COLUMN synced_at REAL")
         if "review_after" not in qa_cols:
             self.db.execute("ALTER TABLE qa ADD COLUMN review_after REAL")
+        # Proposals closed before these columns existed keep NULL: when and how they were decided is unknown.
+        prop_cols = {r["name"] for r in self.db.execute("PRAGMA table_info(kb_proposal)")}
+        if "decided_at" not in prop_cols:
+            self.db.execute("ALTER TABLE kb_proposal ADD COLUMN decided_at REAL")
+        if "decided_via" not in prop_cols:
+            self.db.execute("ALTER TABLE kb_proposal ADD COLUMN decided_via TEXT")
 
     # -- indexes ---------------------------------------------------------------------------
     def _current_data_version(self) -> int:
@@ -713,8 +753,16 @@ class KB:
     def get_proposal(self, pid: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM kb_proposal WHERE id=?", (pid,)).fetchone()
 
-    def close_proposal(self, pid: int, status: str) -> None:
-        self.db.execute("UPDATE kb_proposal SET status=? WHERE id=?", (status, pid))
+    def close_proposal(self, pid: int, status: str, via: str = "single") -> None:
+        """via says who decided: single (the owner named this P), bulk (采纳/驳回 全部) or auto (the bot closed it,
+        e.g. the target pair is gone or the phrasing would take another pair's questions)."""
+        assert via in {"single", "bulk", "auto"}
+        self.db.execute("UPDATE kb_proposal SET status=?, decided_at=?, decided_via=? WHERE id=?",
+                        (status, time.time(), via, pid))
+
+    def note_event(self, action: str, qa_id: int | None = None, **detail: Any) -> None:
+        self.db.execute("INSERT INTO kb_event(at, action, qa_id, detail) VALUES (?,?,?,?)",
+                        (time.time(), action, qa_id, json.dumps(detail, ensure_ascii=False, default=str)))
 
     def add_phrase(self, qa_id: int, text: str) -> bool:
         with self._lock:
@@ -1155,8 +1203,13 @@ class KB:
                         (key, value))
 
     def log(self, user_id: str, question: str, route: str, detail: str = "") -> None:
+        now = time.time()
         self.db.execute("INSERT INTO log(at, user_id, question, route, detail) VALUES (?,?,?,?,?)",
-                        (time.time(), user_id, question, route, detail))
+                        (now, user_id, question, route, detail))
+        person = research_id(user_id)
+        if person:
+            self.db.execute("INSERT INTO research_log(at, person, question, route, detail) VALUES (?,?,?,?,?)",
+                            (now, person, question, route, detail))
 
     # -- retention (issue #10) ---------------------------------------------------------------------------
     def purge(self, keep_days: float, delivered_days: float, now: float | None = None) -> dict[str, int]:
@@ -1170,13 +1223,19 @@ class KB:
             "outbox": self.db.execute("DELETE FROM outbox WHERE (delivered_at IS NOT NULL AND delivered_at<?) "
                                       "OR created_at<?", (sent, old)).rowcount,
             "pending": self.db.execute("DELETE FROM pending WHERE status!='open' AND created_at<?", (old,)).rowcount,
+            "research": self.db.execute("DELETE FROM research_log WHERE at<?",
+                                        (now - config.RESEARCH_DAYS * 86400,)).rowcount,
         }
 
     def forget_user(self, user_id: str) -> int:
         """Everything stored about one person: their questions, replies waiting for them, their
         待答 questions and the contact row. Q&A taught from their question stay (they are the owner's)."""
-        return sum(self.db.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,)).rowcount
-                   for table in ("log", "outbox", "pending", "contact"))
+        n = sum(self.db.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,)).rowcount
+                for table in ("log", "outbox", "pending", "contact"))
+        person = research_id(user_id)
+        if person:
+            n += self.db.execute("DELETE FROM research_log WHERE person=?", (person,)).rowcount
+        return n
 
     # -- what went unanswered (issue #8) ----------------------------------------------------------------
     def misses(self, days: float, limit: int = 10) -> list[tuple[str, int]]:
