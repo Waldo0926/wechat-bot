@@ -9,7 +9,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
 ![LLM: optional, quote-only](https://img.shields.io/badge/LLM-optional%2C%20quote--only-lightgrey)
-[![Docs](https://img.shields.io/badge/docs-docs.secureview.tech-1e5eff)](https://docs.secureview.tech/wechat-bot/)
+[![Docs](https://img.shields.io/badge/docs-docs.sxwen.com-1e5eff)](https://docs.sxwen.com/wechat-bot/)
 
 [中文](README.zh-CN.md) · English
 
@@ -24,7 +24,7 @@ A WeChat question-answering bot for the **马莫百科** (MUMGuide) official acc
 3. The reply arrives within seconds with an official source link and Monash Hub link.
 4. If nothing matched, the bot forwards the question and delivers the owner's reply on your next message (unverified subscription accounts cannot push proactively).
 
-Student guide: [docs.secureview.tech/wechat-bot](https://docs.secureview.tech/wechat-bot/).
+Student guide: [docs.sxwen.com/wechat-bot](https://docs.sxwen.com/wechat-bot/).
 
 ## How it answers
 

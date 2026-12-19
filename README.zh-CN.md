@@ -9,7 +9,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-WAL-003B57?logo=sqlite&logoColor=white)
 ![WeChat](https://img.shields.io/badge/WeChat-%E5%85%AC%E4%BC%97%E5%8F%B7%20%2B%20iLink-07C160?logo=wechat&logoColor=white)
 ![大模型：可选，只摘原文](https://img.shields.io/badge/%E5%A4%A7%E6%A8%A1%E5%9E%8B-%E5%8F%AF%E9%80%89%EF%BC%8C%E5%8F%AA%E6%91%98%E5%8E%9F%E6%96%87-lightgrey)
-[![文档](https://img.shields.io/badge/%E6%96%87%E6%A1%A3-docs.secureview.tech-1e5eff)](https://docs.secureview.tech/zh-cn/wechat-bot/)
+[![文档](https://img.shields.io/badge/%E6%96%87%E6%A1%A3-docs.sxwen.com-1e5eff)](https://docs.sxwen.com/zh-cn/wechat-bot/)
 
 **中文** · [English](README.md)
 
@@ -24,7 +24,7 @@
 3. 几秒内返回带官网链接与 Monash Hub 链接的回答。
 4. 若未匹配到，问题会转给作者；受个人订阅号限制，作者回复会在你下次发消息时带出。
 
-给同学看的使用说明：[docs.secureview.tech/zh-cn/wechat-bot](https://docs.secureview.tech/zh-cn/wechat-bot/)。
+给同学看的使用说明：[docs.sxwen.com/zh-cn/wechat-bot](https://docs.sxwen.com/zh-cn/wechat-bot/)。
 
 ## 它怎么回答
 

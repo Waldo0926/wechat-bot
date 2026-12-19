@@ -9,8 +9,8 @@
    "马莫工具怎么选",
    "这些工具收费吗"
   ],
-  "answer": "全部开源免费（不含广告或追踪），工具介绍与选型对照在：https://docs.secureview.tech/zh-cn/choose/\n· Monash Hub（https://monashhub.secureview.tech）：查课程考核与先修、筛选无考试选修课、排课规划、算WAM/GPA、查马莫学费与校历，手机电脑浏览器直接打开。\n· Study Kit（https://docs.secureview.tech/zh-cn/study-kit/）：让电脑上的AI（Claude、ChatGPT、Codex、Cursor等）直接读你自己的Moodle、Ed和可选考勤/OnTrack。\n· Ed Web（https://monashed.secureview.tech/app/）：免安装网页版，快搜Ed论坛帖、一键打包下载整门课课件。\n· 签到助手（Chrome扩展）：从Gmail、Ed、Moodle里自动汇总本周签到码，确认后才提交。\n· 本号（马莫百科 / @MonashGuide）：微信直接中文提问。",
-  "url": "https://docs.secureview.tech/zh-cn/choose/"
+  "answer": "全部开源免费（不含广告或追踪），工具介绍与选型对照在：https://docs.sxwen.com/zh-cn/choose/\n· Monash Hub（https://monashhub.secureview.tech）：查课程考核与先修、筛选无考试选修课、排课规划、算WAM/GPA、查马莫学费与校历，手机电脑浏览器直接打开。\n· Study Kit（https://docs.sxwen.com/zh-cn/study-kit/）：让电脑上的AI（Claude、ChatGPT、Codex、Cursor等）直接读你自己的Moodle、Ed和可选考勤/OnTrack。\n· Ed Web（https://monashed.secureview.tech/app/）：免安装网页版，快搜Ed论坛帖、一键打包下载整门课课件。\n· 签到助手（Chrome扩展）：从Gmail、Ed、Moodle里自动汇总本周签到码，确认后才提交。\n· 本号（马莫百科 / @MonashGuide）：微信直接中文提问。",
+  "url": "https://docs.sxwen.com/zh-cn/choose/"
  },
  {
   "phrases": [
@@ -22,8 +22,8 @@
    "monash setup怎么用",
    "Study Kit支持什么系统"
   ],
-  "answer": "Monash Study Kit让电脑上的AI（Claude、ChatGPT、Codex、Cursor等）直接读你自己的Moodle和Ed（只读不自动交作业，登录凭据留在本地），支持macOS、Windows和Linux。\n\n一条命令安装（内置uv与Python，不用自己先装Python）：\nmacOS / Linux终端运行：\ncurl -LsSf https://docs.secureview.tech/study-kit/install.sh | sh\n\nWindows PowerShell运行：\npowershell -ExecutionPolicy ByPass -c \"irm https://docs.secureview.tech/study-kit/install.ps1 | iex\"\n\n装完会自动运行 monash setup 引导登录Moodle并粘贴Ed令牌；也可以把 https://docs.secureview.tech/agents/study-kit.md 发给Claude Code、Codex或Cursor让AI帮你装。",
-  "url": "https://docs.secureview.tech/zh-cn/study-kit/install/"
+  "answer": "Monash Study Kit让电脑上的AI（Claude、ChatGPT、Codex、Cursor等）直接读你自己的Moodle和Ed（只读不自动交作业，登录凭据留在本地），支持macOS、Windows和Linux。\n\n一条命令安装（内置uv与Python，不用自己先装Python）：\nmacOS / Linux终端运行：\ncurl -LsSf https://docs.sxwen.com/study-kit/install.sh | sh\n\nWindows PowerShell运行：\npowershell -ExecutionPolicy ByPass -c \"irm https://docs.sxwen.com/study-kit/install.ps1 | iex\"\n\n装完会自动运行 monash setup 引导登录Moodle并粘贴Ed令牌；也可以把 https://docs.sxwen.com/agents/study-kit.md 发给Claude Code、Codex或Cursor让AI帮你装。",
+  "url": "https://docs.sxwen.com/zh-cn/study-kit/install/"
  },
  {
   "phrases": [
@@ -35,7 +35,7 @@
    "Codex怎么接Study Kit"
   ],
   "answer": "在ChatGPT里有两条路线：\n1. ChatGPT桌面版里的Codex：在电脑装好Study Kit后运行 monash connect codex，完全退出再重开ChatGPT，新对话输入 /mcp 即可启用，不用开远程模式。\n2. ChatGPT网页/手机/桌面聊天，或手机Claude App：需按远程模式文档配置HTTPS地址与OAuth（ChatGPT聊天端需开通支持开发者模式的会员，跑Study Kit的电脑或服务器需保持开机）。\n完整配置或AI代搭步骤见下方文档。",
-  "url": "https://docs.secureview.tech/zh-cn/study-kit/chatgpt/"
+  "url": "https://docs.sxwen.com/zh-cn/study-kit/chatgpt/"
  },
  {
   "phrases": [
@@ -47,7 +47,7 @@
    "Study Kit连不上"
   ],
   "answer": "先在终端运行诊断命令：\nmonash doctor\n（深度核对Moodle与Ed状态可用 monash doctor --deep，输出不包含令牌、cookie和邮箱）。\n\n常见情况处理：\n· 提示 monash: command not found：关闭重开一个新终端窗口，或运行 uv tool update-shell。\n· AI软件里看不到monash：先完全退出软件（Mac按Command+Q，Windows在右下角托盘右键退出）再重开；Claude可重跑 monash setup claude，其他软件运行 monash connect。\n· 登录窗打不开：装一个Chrome或Edge浏览器后重试。\n· 更新到最新版：uv tool upgrade monash-study-kit。",
-  "url": "https://docs.secureview.tech/zh-cn/study-kit/troubleshooting/"
+  "url": "https://docs.sxwen.com/zh-cn/study-kit/troubleshooting/"
  },
  {
   "phrases": [
@@ -59,7 +59,7 @@
    "签到扩展怎么用"
   ],
   "answer": "Monash Attendance Helper是电脑Chrome扩展（当前版本1.3.52，无服务器无追踪），自动从Gmail、Ed、Moodle和截图OCR里找本周Attendance Code，集中列在一页让你核对后逐节勾选提交（不是全自动代签工具）。\n\n使用步骤：\n1. 在Chrome应用商店搜索 Monash Attendance Helper 添加（装不了商店版可在下方文档下载zip开开发者模式加载）。\n2. 在同一个Chrome里登录Monash Attendance、Gmail、Moodle和Ed。\n3. 打开扩展Settings填好本学期Week 1周一并点 Save, then test now。\n\n已经在用Study Kit的同学，也可直接在AI里说帮我接上学校邮箱和考勤，不必额外装扩展。",
-  "url": "https://docs.secureview.tech/zh-cn/attendance/"
+  "url": "https://docs.sxwen.com/zh-cn/attendance/"
  },
  {
   "phrases": [
@@ -71,7 +71,7 @@
    "怎么快速搜Ed帖子"
   ],
   "answer": "Ed Web（https://monashed.secureview.tech/app/）是纯浏览器标签页运行的开源工具，不用安装，帖子和令牌不会上传第三方服务器：\n· 按新内容、待解答、老师已答、公告筛选帖子，并为每帖提取一句话概括（不用AI）。\n· 点「一键下载资料」即可按Ed周次编号打包整门课PDF、网页链接和附件成zip。\n· 填入Ed设置页生成的API令牌，或在Ed页面控制台运行 copy(localStorage.authToken) 粘贴即可使用。\n如果已在电脑使用Study Kit，也可以直接跑 monash ed export 或在AI里让它打包。",
-  "url": "https://docs.secureview.tech/zh-cn/ed-web/"
+  "url": "https://docs.sxwen.com/zh-cn/ed-web/"
  },
  {
   "phrases": [
@@ -83,6 +83,6 @@
    "马莫百科微信小程序"
   ],
   "answer": "「马莫百科」微信小程序目前仍在备案上线流程中。现阶段手机上推荐直接把 Monash Hub（https://monashhub.secureview.tech）添加到主屏幕，点图标就像App一样打开，且看过的课程和指南没网也能看：\n· iPhone / iPad：用Safari打开网址 → 点分享按钮 → 添加到主屏幕。\n· 安卓：用手机浏览器打开 → 点菜单 → 添加到主屏幕（或安装应用）。\n· 从微信点进去的：先点右上角 ··· 选「在浏览器打开」或「在Safari中打开」再添加（微信内无法直接放桌面）。",
-  "url": "https://docs.secureview.tech/zh-cn/monash-hub/app/"
+  "url": "https://docs.sxwen.com/zh-cn/monash-hub/app/"
  }
 ]
