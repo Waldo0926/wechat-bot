@@ -74,7 +74,7 @@
    "作业要求在哪看",
    "期末考试成绩在哪看"
   ],
-  "answer": "Moodle 入口：https://learning.monash.edu/my/\n课件、作业提交都在这里。点课程首页上方的 Grades 能看到每项评估的分数，期末全部出分后最终成绩也在这里看。\nIT、工程等学院的课程讨论很多在 Ed：https://edstem.org/au/dashboard（登录选 Australia，用学生邮箱登录；有的课要先从 Moodle 上的论坛入口进去才能加进 Ed）。\nGPA 和 WAM 的算法推文里有例子，也可以用 Monash Hub 的 WAM 计算器。\n想在Claude或ChatGPT里直接问这周要交什么、讲义哪页讲了某个知识点，可以用免费开源工具 Study Kit：https://docs.secureview.tech/zh-cn/study-kit/",
+  "answer": "Moodle 入口：https://learning.monash.edu/my/\n课件、作业提交都在这里。点课程首页上方的 Grades 能看到每项评估的分数，期末全部出分后最终成绩也在这里看。\nIT、工程等学院的课程讨论很多在 Ed：https://edstem.org/au/dashboard（登录选 Australia，用学生邮箱登录；有的课要先从 Moodle 上的论坛入口进去才能加进 Ed）。\nGPA 和 WAM 的算法推文里有例子，也可以用 Monash Hub 的 WAM 计算器。\n想在Claude或ChatGPT里直接问这周要交什么、讲义哪页讲了某个知识点，可以用免费开源工具 Study Kit：https://docs.sxwen.com/zh-cn/study-kit/",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {
@@ -100,7 +100,7 @@
    "出勤率",
    "怎么签到"
   ],
-  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在上课后 7 天内填完。\n马莫的国际生出勤率要到 80% 才能续签 Student Pass，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。\n平时想省去翻邮件找签到码，可在电脑Chrome装开源扩展「签到助手」（从Gmail、Ed、Moodle和截图里汇总签到码，由你核对勾选后才提交）：https://docs.secureview.tech/zh-cn/attendance/",
+  "answer": "出勤系统：https://attendance.monash.edu.my\n上完课点 Enter attendance code，选时间和课程，输入老师给的 Attendance Code 提交，最晚在上课后 7 天内填完。\n马莫的国际生出勤率要到 80% 才能续签 Student Pass，而且看的是整个学习期间。\n漏填了：线上问 MoVA（https://www.monash.edu.my/student-services/connect?chatbot=open）或线下去 Monash Connect，写清楚课程名、上课时间和那节课的 Attendance Code，请老师帮忙补上。\n平时想省去翻邮件找签到码，可在电脑Chrome装开源扩展「签到助手」（从Gmail、Ed、Moodle和截图里汇总签到码，由你核对勾选后才提交）：https://docs.sxwen.com/zh-cn/attendance/",
   "url": "https://mp.weixin.qq.com/s/_E4j7ldLXni5RJLtgp_uwg"
  },
  {

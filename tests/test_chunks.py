@@ -526,7 +526,7 @@ def test_tools_docs_indexes_public_mdx_and_skips_private(kb, monkeypatch, tmp_pa
         "<Tabs>\n"
         '<TabItem label="macOS" icon="apple">\n'
         "```bash\n"
-        "curl -LsSf https://docs.secureview.tech/study-kit/install.sh | sh\n"
+        "curl -LsSf https://docs.sxwen.com/study-kit/install.sh | sh\n"
         "```\n"
         "</TabItem>\n"
         "</Tabs>\n"
@@ -538,15 +538,15 @@ def test_tools_docs_indexes_public_mdx_and_skips_private(kb, monkeypatch, tmp_pa
     )
 
     monkeypatch.setattr(config, "TOOLS_DOCS_DIR", docs_dir)
-    monkeypatch.setattr(config, "TOOLS_DOCS_URL", "https://docs.secureview.tech/zh-cn")
+    monkeypatch.setattr(config, "TOOLS_DOCS_URL", "https://docs.sxwen.com/zh-cn")
     docs = chunks.tools_docs()
     assert len(docs) == 1
     d = docs[0]
     assert d.source == "tools_docs" and d.ref_id == "study-kit/install"
-    assert d.url == "https://docs.secureview.tech/zh-cn/study-kit/install/"
+    assert d.url == "https://docs.sxwen.com/zh-cn/study-kit/install/"
     assert "import " not in d.text and "<Tabs>" not in d.text and "```" not in d.text
     assert "macOS：" in d.text
-    assert "curl -LsSf https://docs.secureview.tech/study-kit/install.sh | sh" in d.text
+    assert "curl -LsSf https://docs.sxwen.com/study-kit/install.sh | sh" in d.text
     assert "Ed Web | 打开（https://monashed.secureview.tech/app/）；免安装" in d.text
     assert "Private" not in d.text
 
