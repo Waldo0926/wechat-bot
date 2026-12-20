@@ -190,6 +190,7 @@ def test_followup_fragment_detection_and_handling(b, monkeypatch):
         "选哪个咨询",
         "okay 哪一个",
         "然后这个是把所有照片内容放在一个文件里交上去吗",
+        "然后这个是不是把所有照片和截图内容放在同一个文件里面上传呢",
     ):
         assert triage.is_followup_fragment(frag), frag
     for standalone in REAL + [

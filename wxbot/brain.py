@@ -214,7 +214,15 @@ def _qa_misses_topic(kb: KB, question: str, qa_id: int, score: float) -> bool:
     return False
 
 
+# Topics whose specific schedules are not in the main semester key_dates card; suppress the card on RAG unsure.
+UNCOVERED_KEY_DATES = ("语言班", "meb", "开学典礼")
+
+
 def _card_level(question: str, card) -> str:
+    if card.answer_type == "key_dates" and beyond_card(question, card):
+        if any(w in question.lower() for w in UNCOVERED_KEY_DATES):
+            return "guess"
+        return "check"
     return "check" if beyond_card(question, card) else "sure"
 
 

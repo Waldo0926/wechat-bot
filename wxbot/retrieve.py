@@ -50,18 +50,9 @@ DEFAULT_SYNONYMS: tuple[list[str], ...] = (
     ["封面页", "cover page", "cover sheet"],
     ["登录", "登陆"],
     ["选课规划", "选课计划", "排课规划", "course plan", "plan units"],
-    ["寒假", "暑假", "长假", "放假", "圣诞假", "圣诞假期", "校历", "重要日期", "principal dates", "university closure", "大学关闭"],
-    ["学生证明", "在读证明", "student letter", "international student letter", "学生信函"],
-    ["短信验证", "验证码", "okta", "ok ta", "mfa", "双重验证", "多因素认证"],
-    ["转专业", "换专业", "internal course transfer", "course transfer", "转学位课程"],
-    ["失物招领", "丢了东西", "丢东西", "lost and found", "lost property"],
-    ["退费", "退款", "多付", "多交", "refund"],
-    ["课件", "讲义", "ppt", "slides"],
-    ["背书", "贴签", "签注", "endorsement"],
-    ["打印机", "打印", "复印", "扫描", "printing"],
-    ["接机", "机场接机", "airport pick-up", "airport pickup"],
-    ["线上咨询", "线上支持", "在线咨询", "mova", "monash connect"],
 )
+# Note: 11 broad synonym buckets tried in PR #161 diluted IDF overlap on real questions
+# (real-gemma4-26b-v2: Retrieval@5 dropped 54% -> 46%, +2/-7), so they were reverted.
 
 
 @dataclass

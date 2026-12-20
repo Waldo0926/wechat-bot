@@ -432,10 +432,12 @@ def _list_block(h: Hit, at: int) -> str | None:
         if not _LIST_ITEM.match(line):
             break
         items.append(line.strip())
+    if not items or len(items) > MAX_ITEMS:
+        return None
     # A list that runs to the end of a chunk may go on in the next one. A taught answer is one chunk.
     cut_off = len(items) == len(lines) - 1 and h.source != "qa" and _list_continues(head, items, h)
     block = "\n".join([head] + items)
-    if not items or cut_off or len(items) > MAX_ITEMS or len(block) > MAX_BLOCK:
+    if cut_off or len(block) > MAX_BLOCK:
         return None
     return block
 

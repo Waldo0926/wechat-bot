@@ -546,12 +546,31 @@ def test_shoulu_without_a_token_only_fills_the_knowledge_base(b, monkeypatch):
     assert outs[0].text == "✅ 已收录文章 #3：T"
 
 
-def test_real_eval_beyond_key_dates_and_followup_no_context(b):
+def test_real_eval_beyond_key_dates_and_followup_no_context(b, monkeypatch):
     from wxbot import brain as brain_mod
 
     kd = hub.HubAnswer("strong", "马来西亚校区接下来的日期", "key_dates")
     for q in ("10周语言班什么时候开学典礼", "寒假从2月几号到几号", "26年圣诞假期是几月几号", "十月入学什么时候放假"):
         assert brain_mod.beyond_card(q, kd), q
+
+    assert brain_mod._card_level("10周语言班什么时候开学典礼", kd) == "guess"
+    assert brain_mod._card_level("寒假从2月几号到几号", kd) == "check"
+
+    async def meb_dates(_http, _q):
+        return kd
+
+    class _UnsureRag:
+        def search_soon(self, q):
+            return None
+
+        async def answer(self, q, timeout, pending=None):
+            from wxbot.rag import Result
+            return Result(None, "unsure", unsure=True)
+
+    monkeypatch.setattr(hub, "key_dates", meb_dates)
+    b.rag = _UnsureRag()
+    r_meb, rt_meb, d_meb = asyncio.run(b.answer("10周语言班什么时候开学典礼"))
+    assert r_meb is None and rt_meb == "miss" and "unsure" in d_meb
 
     reply, route, detail = asyncio.run(b.answer("这个要上几个月？"))
     assert reply is None and route == "miss" and detail == "followup_no_context"

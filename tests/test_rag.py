@@ -1046,3 +1046,10 @@ def test_curated_suppression_normalizes_uncalibrated_raw_logits():
     text_n, why_n = ground("[1] 在马来西亚看病要找当地注册医生开证明\n[2] 校园咖啡厅周一至周五开放",
                            [qa_strong, noisy_guide])
     assert why_n == "ok cut 1" and "咖啡厅" not in text_n
+
+
+def test_list_block_handles_trailing_colon_without_items():
+    h = hit(1, "hub_guide", "https://www.monash.edu.my/x", "标题", "以下是所需材料：")
+    h.next_text = "下一页内容"
+    assert rag._list_block(h, 0) is None
+    assert rag.ground("[1] 以下是所需材料：", [h]) == (None, "fragment")
