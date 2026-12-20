@@ -43,7 +43,7 @@ def test_purge_keeps_recent_rows_open_questions_and_taught_answers(b):
     kb.close_pending(old_done, "answered", kb.add_qa("老的答了", "答案"))
     kb.close_pending(new_done, "ignored")
 
-    assert kb.purge(90, 30, now) == {"log": 1, "outbox": 2, "pending": 1}
+    assert kb.purge(90, 30, now) == {"log": 1, "outbox": 2, "pending": 1, "research": 0}
     assert [r["question"] for r in kb.db.execute("SELECT question FROM log")] == ["新问题"]
     assert {r["text"] for r in kb.db.execute("SELECT text FROM outbox")} == {"刚送出", "没送出但还在期限内"}
     assert {r["id"] for r in kb.db.execute("SELECT id FROM pending")} == {old_open, new_done}

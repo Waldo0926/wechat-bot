@@ -77,6 +77,12 @@ OUTBOX_DATED_DAYS = 3
 # Students' questions are kept this long (issue #10): enough for 未命中 and the weekly digest, which look back
 # a week, and for spotting what keeps coming up over a semester. Delivered replies go after OUTBOX_DAYS.
 LOG_DAYS = float(os.environ.get("WXBOT_LOG_DAYS", "90"))
+# Research archive (off unless a salt is set). The log above is gone after LOG_DAYS, too soon to see how the
+# knowledge base changes over a year, so each logged question is also kept in research_log with the user id
+# replaced by an HMAC of it. The salt stays in the environment, never in kb.sqlite, so a copy of the database
+# alone cannot link a row back to a person. 「删除我的数据」 removes these rows too.
+RESEARCH_SALT = os.environ.get("WXBOT_RESEARCH_SALT", "")
+RESEARCH_DAYS = float(os.environ.get("WXBOT_RESEARCH_DAYS", "730"))
 # People often send one question as several short messages. Questions the bot cannot answer are sent to
 # Waldo once nothing has been added for PENDING_QUIET_S seconds, all in one note; a miss within
 # PENDING_MERGE_S of the last one, while it is still open, is added to the same question.

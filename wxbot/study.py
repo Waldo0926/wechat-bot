@@ -22,6 +22,12 @@ write a file for a person to read or fill in; none of them changes the knowledge
    (answered and not answered, half each), drops the owner's own tests, commands, small talk, duplicates and
    phrasings that were taught word for word, and writes a sheet for the owner to label by hand. The labelled
    file stays in data/ (git-ignored): it is what real people typed.
+
+5. How the knowledge base changed (`research-export`). The bot adds and edits answers by itself and the owner
+   approves, rejects or undoes; whether that loop stays right over a year is the question. This writes, as
+   JSON lines, the research question log (user ids already replaced by an HMAC, see config.RESEARCH_SALT),
+   every Q&A's origin and age (no answer text), its revisions, the suggestions with when and how each was
+   decided, and the owner's picks and undos. Like real-export, the output belongs in data/, never in git.
 """
 from __future__ import annotations
 
@@ -889,3 +895,32 @@ def judge_audit_markdown(
         f"- 非澳洲问题回复中未加标牌的澳洲术语泄漏：{leak['leaked']}/{leak['checked']}（{100 * leak['rate']:.1f}%）",
     ]
     return "\n".join(lines) + "\n"
+
+
+# What research-export writes, one file per query. Answer text stays out of qa and qa_revision: the size of the
+# change is enough to study it, and the files are easier to share with a supervisor that way.
+RESEARCH_QUERIES = {
+    "questions": "SELECT at, person, question, route, detail FROM research_log ORDER BY at",
+    "qa": "SELECT id, source, created_at, updated_at, hits, review_after, length(answer) AS answer_chars, "
+          "(SELECT COUNT(*) FROM qa_phrase WHERE qa_id=qa.id) AS phrases FROM qa ORDER BY id",
+    "revisions": "SELECT qa_id, action, source, at, length(answer) AS answer_chars FROM qa_revision ORDER BY at",
+    "proposals": "SELECT id, kind, qa_id, other_qa_id, reason, status, created_at, decided_at, decided_via "
+                 "FROM kb_proposal ORDER BY id",
+    "events": "SELECT at, action, qa_id, detail FROM kb_event ORDER BY at",
+}
+
+
+def export_research(kb: KB, out_dir: Path) -> dict[str, int]:
+    """Write one .jsonl file per RESEARCH_QUERIES entry into out_dir. Returns rows written per file."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    counts = {}
+    for name, sql in RESEARCH_QUERIES.items():
+        rows = kb.db.execute(sql).fetchall()
+        with (out_dir / f"{name}.jsonl").open("w", encoding="utf-8") as f:
+            for r in rows:
+                row = dict(r)
+                if name == "events":
+                    row["detail"] = json.loads(row["detail"] or "{}")
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        counts[name] = len(rows)
+    return counts

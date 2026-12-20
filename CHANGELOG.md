@@ -3,6 +3,20 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-20
+
+### Added / 新增
+- **Research archive and a record of the owner's knowledge base decisions (`wxbot/kb.py`, `wxbot/brain.py`,
+  `wxbot/study.py`).** With `WXBOT_RESEARCH_SALT` set, each logged question is also kept in `research_log` with the
+  user id replaced by an HMAC of it, for `WXBOT_RESEARCH_DAYS` (730) instead of 90; `删除我的数据` and `purge` cover it.
+  `kb_proposal` now records `decided_at` and `decided_via` (`single`, `bulk`, `auto`), and a new `kb_event` table records
+  the digit the owner picks when the bot asks and every `撤销`, with how long he took. `research-export` writes all of it
+  (no answer text) as JSON lines. Off by default; the privacy note users see must be updated before the salt is set. /
+  **研究存档和作者审核记录。** 设置 `WXBOT_RESEARCH_SALT` 后，每条提问还会存进 `research_log`，用户 ID 换成 HMAC，保留
+  `WXBOT_RESEARCH_DAYS`（730）天，不是 90 天；「删除我的数据」和 `purge` 都会处理它。`kb_proposal` 新增 `decided_at` 和
+  `decided_via`（`single`、`bulk`、`auto`），新表 `kb_event` 记录机器人让作者选数字时选了几、隔了多久，以及每次「撤销」。
+  `research-export` 把这些导出成 JSON lines（不含答案原文）。默认关闭；设置盐值之前要先改好用户能看到的隐私说明。
+
 ## 2026-12-17
 
 ### Added / 新增

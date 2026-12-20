@@ -58,6 +58,8 @@ python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync
 | `WXBOT_ARTICLE_MIN` / `WXBOT_ARTICLE_LEAD` | `0.5` / `0.7` | 文章匹配阈值 |
 | `WXBOT_OUTBOX_DAYS` | `30` | 超过这个天数的公众号待发回复不再显示；已送出的过了这个天数就删除 |
 | `WXBOT_LOG_DAYS` | `90` | 同学的提问、已处理的待答和没送出的回复，过了这个天数就删除 |
+| `WXBOT_RESEARCH_SALT` | 空 | 设置后（一串长随机字符，只放在 `.env`）每条提问还会存一份到 `research_log`，用户 ID 换成它的 HMAC；不设置就不存 |
+| `WXBOT_RESEARCH_DAYS` | `730` | `research_log` 过了这个天数就删除 |
 | `WXBOT_PENDING_QUIET_S` / `WXBOT_PENDING_MERGE_S` | `90` / `1800` | 提问人这么久没再发，才发待答通知；离上一句答不上来的这么近，就追加到同一条待答 |
 | `WXBOT_SCREEN` | `1` | 不算问题的消息（闲聊、乱码、骂人、广告、只有一句“怎么办”）只回一句短话，不发待答通知；设 `0` 恢复成全部转发 |
 | `WXBOT_PENDING_DAILY` | `5` | 同一个人 24 小时内最多转给作者几个问题；`0` 不限 |
