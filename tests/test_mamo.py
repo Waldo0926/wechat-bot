@@ -82,6 +82,7 @@ def test_canonical_url():
     assert canonical_url("https://mp.weixin.qq.com/s?__biz=X&amp;mid=1&amp;idx=1&amp;sn=Y&amp;chksm=Z#rd") == \
         "https://mp.weixin.qq.com/s?__biz=X&mid=1&idx=1&sn=Y"
     assert canonical_url("https://mp.weixin.qq.com/s/abc#wechat_redirect") == "https://mp.weixin.qq.com/s/abc"
+    assert canonical_url("http://mp.weixin.qq.com/s/abc") == "https://mp.weixin.qq.com/s/abc"
 
 
 def test_post_list_json_wins_over_mamo_ts(tmp_path):

@@ -113,7 +113,7 @@ def test_every_answer_fits_one_wechat_reply(monkeypatch):
     ("学校打印机怎么用", "图书馆一楼"), ("打印充值没到账", "CMM_Monash@cmm.canon.com.my"),
     ("打印机登录不了", "mumsspr.monash.edu.my"), ("network账号默认密码", "Welcome2026!"),
     ("电脑密码忘了", "Forgot your password?"), ("面对面咨询服务", "取号"), ("作业会发到哪里", "learning.monash.edu"),
-    ("问问学生mdac那个离开时间怎么填呀", "自行上网查找"), ("maybank开户", "International Student Letter"), ("银行卡怎么办", "International Student Letter"),
+    ("问问学生mdac那个离开时间怎么填呀", "自行上网查找"), ("老生入境要填MDAC吗", "只需填健康声明"), ("家长来马来西亚要填MDAC吗", "两部分都填"), ("maybank开户", "International Student Letter"), ("银行卡怎么办", "International Student Letter"),
     ("plenary在哪里", "Monash Study app"), ("马莫plenary在哪", "Monash Study app"), ("Handbook2027有啥变化", "monashhub.secureview.tech/units"),
     ("期末考试什么时候", "Assessment"), ("期末考试时间", "Assessment"), ("期末考试在哪考", "时间和地点"), ("考场在哪", "时间和地点"),
     ("签证过期了怎么办", "ISP 柜台"), ("签证过期了还能留在马来西亚吗", "ISP 柜台"), ("学生签证过期了", "ISP 柜台"),

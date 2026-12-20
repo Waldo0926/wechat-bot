@@ -3,6 +3,11 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-20 (MDAC Health Declaration & 2026 living costs)
+
+### Added / 新增
+- **Add MDAC Health Declaration Q&A (`qa/mamo-topics.json`), align parents living-cost Q&A with 2026 Sunway House rates (`qa/parents-topics.json`), and normalize `http://mp.weixin.qq.com/` to `https://` in `wxbot/mamo.py:canonical_url()`.** Covers the 2026-12-20 马莫百科 post on Malaysia's 1 January 2027 MDAC rollout on MyNIISe 2.0 / NIISe Portal (existing Student Pass holders complete the Health Declaration; new students on eVAL and visiting parents complete both parts; official channels are free). Normalizing `http://` to `https://` prevents duplicate `article` rows between `MASSSENDJOBFINISH` and `mamo-posts.json` and matches Monash Hub's `https://` check. / **新增 MDAC 健康声明问答（`qa/mamo-topics.json`），将家长生活费问答同步为双威城 2026 年实际行情（`qa/parents-topics.json`），并在 `wxbot/mamo.py:canonical_url()` 中将 `http://mp.weixin.qq.com/` 统一归一化为 `https://`。** 覆盖 2026-12-20 马莫百科推文（2027 年 1 月 1 日起马来西亚 MDAC 分阶段切换至 MyNIISe 2.0 与 NIISe Portal，老生补填健康声明，新生和家长两部分都填，官方渠道免费）。归一化链接可避免 `MASSSENDJOBFINISH` 与 `mamo-posts.json` 写入重复文章记录，并符合 Monash Hub 的 `https://` 校验要求。
+
 ## 2026-12-20 (revert broad synonyms & MEB key_dates)
 
 ### Changed / 变更
