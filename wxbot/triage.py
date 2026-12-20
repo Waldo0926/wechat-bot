@@ -247,6 +247,6 @@ def is_followup_fragment(text: str) -> bool:
         if _FOLLOWUP_LEAD.match(plain):
             return True
         return len(plain) <= 8 and bool(_FOLLOWUP_DEICTIC.search(plain)) and len(content(text)) <= 5
-    if len(plain) <= 28 and not on_topic(text):
+    if len(plain) <= 36 and not on_topic(text):
         return bool(_FOLLOWUP_LEAD.match(plain) and _FOLLOWUP_DEICTIC.search(plain))
     return False

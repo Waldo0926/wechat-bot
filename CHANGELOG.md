@@ -3,6 +3,11 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-20 (revert broad synonyms & MEB key_dates)
+
+### Changed / 变更
+- **Revert the 11 broad synonym groups added in PR #161 (`wxbot/retrieve.py`), suppress main-semester `key_dates` on MEB/language-course queries when RAG is unsure (`wxbot/brain.py`), and widen the off-topic continuation guard to 36 chars (`wxbot/triage.py`).** Post-merge evaluation on the 127 real questions (`real-gemma4-26b-v2` vs `real-gemma4-26b`) showed the large synonym buckets diluted IDF overlap and lowered Retrieval@5 from 54% (38/71) to 46% (33/71, `+2/-7`), while `followup_no_context` lifted abstention from 48% to 50%. / **撤回 PR #161 新增的 11 组宽泛同义词（`wxbot/retrieve.py`），在 RAG 不确定时拦下语言班/开学典礼误走的主学期 `key_dates` 卡片（`wxbot/brain.py`），并将无主题长追问碎片上限放宽至 36 字（`wxbot/triage.py`）。** PR #161 合并后复测 127 道真实提问（`real-gemma4-26b-v2` 对比 `real-gemma4-26b`）发现大词组摊薄了 IDF 权重，检索命中@5 从 54%（38/71）降到 46%（33/71，`+2/-7`），而 `followup_no_context` 让拒答率从 48% 升至 50%。
+
 ## 2026-12-20 (real-eval fixes)
 
 ### Changed / 变更
