@@ -544,3 +544,16 @@ def test_shoulu_without_a_token_only_fills_the_knowledge_base(b, monkeypatch):
     monkeypatch.setattr(config, "GITHUB_TOKEN", "")
     outs = asyncio.run(b.handle(ADMIN, "https://mp.weixin.qq.com/s/abc"))
     assert outs[0].text == "✅ 已收录文章 #3：T"
+
+
+def test_real_eval_beyond_key_dates_and_followup_no_context(b):
+    from wxbot import brain as brain_mod
+
+    kd = hub.HubAnswer("strong", "马来西亚校区接下来的日期", "key_dates")
+    for q in ("10周语言班什么时候开学典礼", "寒假从2月几号到几号", "26年圣诞假期是几月几号", "十月入学什么时候放假"):
+        assert brain_mod.beyond_card(q, kd), q
+
+    reply, route, detail = asyncio.run(b.answer("这个要上几个月？"))
+    assert reply is None and route == "miss" and detail == "followup_no_context"
+    reply_ctx, _, detail_ctx = asyncio.run(b.answer("这个要上几个月？", context="FIT2102是什么课"))
+    assert detail_ctx != "followup_no_context"

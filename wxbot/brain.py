@@ -143,7 +143,8 @@ BEYOND_OVERVIEW = ("什么时候", "啥时候", "几月", "几号", "多少", "�
 # Additional terms that the generic upcoming key_dates list does not answer.
 BEYOND_KEY_DATES = ("调整", "加课", "通识", "新生", "法学", "jd", "第一学期", "第二学期", "课表", "census",
                     "re-enrol", "重新注册", "续注册", "退课", "换课", "改选", "成绩", "挂科", "wes",
-                    "开放", "提前", "邮件", "会不会")
+                    "开放", "提前", "邮件", "会不会",
+                    "语言班", "meb", "开学典礼", "圣诞", "寒假", "暑假", "长假", "十月", "10月")
 _LATIN_TERM = re.compile(r"(?<![A-Za-z])[A-Za-z]{2,}(?![A-Za-z])")
 _CJK_WORD = re.compile(r"[\u4e00-\u9fff]{2,}")
 _GENERIC_LATIN = frozenset({
@@ -689,6 +690,8 @@ class Brain:
             return None, "miss", f"out_of_scope:{oos}"
         if _TRANSCRIPT_REQUEST.fullmatch(question.strip().rstrip("？?。！!").rstrip()):
             return self._with_hub(_TRANSCRIPT_REPLY, question), "official", "academic_transcript"
+        if not context and triage.is_followup_fragment(question):
+            return None, "miss", "followup_no_context"
 
         start = time.monotonic()
         codes = codes_in(question)

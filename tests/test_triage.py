@@ -183,9 +183,21 @@ def test_proxy_attendance_is_held_while_policy_questions_pass():
 
 
 def test_followup_fragment_detection_and_handling(b, monkeypatch):
-    for frag in ("然后现在他要我交学费", "就是交学费的那里吗？", "好像没开始选", "选哪个咨询", "okay 哪一个"):
+    for frag in (
+        "然后现在他要我交学费",
+        "就是交学费的那里吗？",
+        "好像没开始选",
+        "选哪个咨询",
+        "okay 哪一个",
+        "然后这个是把所有照片内容放在一个文件里交上去吗",
+    ):
         assert triage.is_followup_fragment(frag), frag
-    for standalone in REAL + ["FIT2102 有期末考试吗", "那边天气怎么样要带什么衣服", "这课好烂怎么退"]:
+    for standalone in REAL + [
+        "FIT2102 有期末考试吗",
+        "那边天气怎么样要带什么衣服",
+        "这课好烂怎么退",
+        "然后我在WES里选课提交后怎么确认",
+    ]:
         assert not triage.is_followup_fragment(standalone), standalone
 
     # 1. Bare follow-up with no prior context and no open pending is screened as vague.

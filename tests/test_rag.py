@@ -1021,6 +1021,7 @@ def test_rag_prompts_include_out_of_scope_abstention_guidance():
     for prompt in (rag.SYSTEM, rag.SYSTEM_IDS):
         assert "以下情况资料里没有答案，必须直接回答「这个我不确定」" in prompt
         assert "查个人实时进度" in prompt
+        assert "缺少上下文的追问" in prompt
 
 
 def test_curated_suppression_normalizes_uncalibrated_raw_logits():

@@ -595,3 +595,27 @@ def test_rerank_prob_flag_and_expanded_synonyms(kb, monkeypatch):
     remote = rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.5)
     remote_hits = Retriever(kb, None, remote).search("语言班", limit=3)
     assert len(remote_hits) >= 2 and all(h.rerank is not None and h.rerank_prob is True for h in remote_hits)
+
+
+def test_real_eval_bilingual_synonyms(kb):
+    chunks.Chunks(kb).sync("hub_guide", [
+        chunks.Doc("hub_guide", "dates", 0, "https://www.monash.edu.my/principal-dates",
+                   "Principal Dates", "Principal Dates\n查看每学期假期与大学关闭日期。"),
+        chunks.Doc("hub_guide", "letter", 0, "https://sors.monash.edu.my",
+                   "International Student Letter", "International Student Letter\n在 SORS 申请学生信函。"),
+        chunks.Doc("hub_guide", "mfa", 0, "https://www.monash.edu/esolutions/accounts-passwords/mfa-china",
+                   "MFA China", "MFA\n在中国设置多因素认证的说明。"),
+        chunks.Doc("hub_guide", "lost", 0, "https://www.monash.edu.my/security/home/lost-and-found",
+                   "失物招领", "失物招领\n前往校园安保部认领遗失物品。"),
+        chunks.Doc("hub_guide", "refund", 0, "https://www.monash.edu/students/admin/fees/refunds-remission-credit/apply-refund",
+                   "退款", "退款\n多付费用可申请退款。"),
+        chunks.Doc("hub_guide", "endorse", 0, "https://www.monash.edu.my/lets-begin/prepare-to-arrive/student-pass-endorsement",
+                   "Student Pass Endorsement", "背书流程\n提交护照办理签证背书。"),
+    ])
+    plain_r = Retriever(kb)
+    assert plain_r.search("圣诞假期什么时候")[0].ref_id == "dates"
+    assert plain_r.search("怎么开学生证明")[0].ref_id == "letter"
+    assert plain_r.search("ok ta 短信验证收不到")[0].ref_id == "mfa"
+    assert plain_r.search("在教室丢了东西怎么办")[0].ref_id == "lost"
+    assert plain_r.search("多交的费用怎么处理")[0].ref_id == "refund"
+    assert plain_r.search("签注需要多久")[0].ref_id == "endorse"
