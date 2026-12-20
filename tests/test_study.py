@@ -1,6 +1,8 @@
 """wxbot/study.py: hand labels for the judge, the failed questions, and two runs side by side."""
 import csv
 import json
+import time
+from collections import Counter
 
 from wxbot import study
 from wxbot.kb import KB
@@ -138,7 +140,7 @@ def test_the_real_sheet_takes_half_answered_half_missed_and_comes_back_as_eval_q
     assert study.export_real(kb, out, n=6, seed=1) == (6, 20)
     rows = list(csv.DictReader(out.open(encoding="utf-8-sig")))
     assert [r["id"] for r in rows] == ["r001", "r002", "r003", "r004", "r005", "r006"]
-    assert sum(r["现在的结果"] == "没答上" for r in rows) == 3
+    assert sum(r["当时的结果"].startswith("没答上") for r in rows) == 3
     assert study.export_real(kb, tmp_path / "again.csv", n=6, seed=1) == (6, 20)
     assert (tmp_path / "again.csv").read_text(encoding="utf-8-sig") == out.read_text(encoding="utf-8-sig")
     assert study.export_real(kb, tmp_path / "all.csv", n=50)[0] == 20             # asks for more than there are
@@ -147,14 +149,42 @@ def test_the_real_sheet_takes_half_answered_half_missed_and_comes_back_as_eval_q
     rows[0][cols[4]], rows[0][cols[5]], rows[0][cols[6]] = "1", "https://a.example/x 不是链接", "要点一；要点二"
     rows[1][cols[4]] = "0"
     rows[2][cols[4]] = "1"                                              # answerable but no link: reported
+    rows[3][cols[4]] = "X"                                              # not a question: left out, counted
     with out.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         w.writerows(rows)
     qs_file = tmp_path / "questions-real.jsonl"
-    written, blank, problems = study.import_real(out, qs_file)
-    assert (written, blank) == (2, 3) and problems == ["r003: 能答的题要填至少一个参考链接"]
+    written, blank, problems, not_q = study.import_real(out, qs_file)
+    assert (written, blank, not_q) == (2, 2, 1) and problems == ["r003: 能答的题要填至少一个参考链接"]
     qs = [json.loads(line) for line in qs_file.read_text(encoding="utf-8").splitlines()]
     assert qs[0] == {"id": "r001", "question": rows[0][cols[2]], "answerable": True,
                      "expected_urls": ["https://a.example/x"], "expected_points": ["要点一", "要点二"], "tags": ["real"]}
     assert qs[1]["answerable"] is False and qs[1]["expected_urls"] == []
+
+
+def test_real_questions_drop_small_talk_the_old_log_kept_as_misses_and_count_it(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    kb.log("mp:a", "宿舍可以养猫吗", "miss")
+    kb.log("mp:b", "很多人并不是都能尊重和珍惜 无偿的帮助", "miss")       # before the screen, a remark was a miss
+    kb.log("mp:b", "很多人并不是都能尊重和珍惜 无偿的帮助", "miss")
+    kb.log("mp:c", "代写作业找我加微信 abc123", "miss")
+    held = Counter()
+    found = [q for _, q, _ in study.real_candidates(kb, held=held)]
+    assert found == ["宿舍可以养猫吗"]
+    assert sum(held.values()) == 2                                      # each distinct message counted once
+
+
+def test_the_full_sheet_keeps_every_question_oldest_first_with_its_period(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    stamps = [time.mktime((2026, 10, 1, 9, 0, 0, 0, 0, -1)), time.mktime((2026, 11, 2, 9, 0, 0, 0, 0, -1)),
+              time.mktime((2026, 12, 5, 9, 0, 0, 0, 0, -1))]
+    for i, at in enumerate(stamps):
+        kb.db.execute("INSERT INTO log(at, user_id, question, route, detail) VALUES (?,?,?,?,?)",
+                      (at, f"mp:{i}", f"第{i}个关于签证续签的问题怎么办", "miss" if i == 0 else "rag", ""))
+    out = tmp_path / "all.csv"
+    assert study.export_real(kb, out, n=0) == (3, 3)
+    rows = list(csv.DictReader(out.open(encoding="utf-8-sig")))
+    assert [r["问题"][:2] for r in rows] == ["第0", "第1", "第2"]
+    assert [r["当时的结果"] for r in rows] == ["没答上，当时只有规则", "答了（rag），当时规则+RAG",
+                                         "答了（rag），当时规则+RAG+官网补查"]

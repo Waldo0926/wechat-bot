@@ -543,9 +543,14 @@ samples 150 distinct questions people really sent (half the bot answered at the 
 gives the same sheet again) into `data/eval/real-candidates.csv`. It leaves out the owner's admin chat and his own
 WeChat (`WXBOT_OWNER_WXID`), commands, small talk, greetings, what the screen held, duplicates, phrasings taught
 word for word and questions already in `eval/questions.jsonl`, and replaces phone numbers, emails and student ids
-with `[号码]`. Copy it to the laptop, fill in 能答吗 (1 or 0) and, for answerable rows, at least one reference link
-and the points, then `python -m wxbot real-import real-candidates.csv` writes `data/eval/questions-real.jsonl`
-(rows left blank are skipped, an answerable row with no link is reported). Score it with
+with `[号码]`. Today's screen (`triage.screen_miss`) is run over every candidate too, because before 2026-11-16 small
+talk was logged as a plain miss; it prints how many it left out, by kind. The 当时的结果 column says what the bot
+had then (rules only before 2026-10-24, RAG from then, the official site fallback from 2026-11-28): the eval runs
+today's bot, so an early miss is still a useful question. `--n 0` writes every real question, oldest first; run it
+before the 90 days of log run out. Copy it to the laptop, fill in 能答吗 (1, 0, or x for a row that is not a
+question) and, for answerable rows, at least one reference link and the points, then
+`python -m wxbot real-import real-candidates.csv` writes `data/eval/questions-real.jsonl` (rows left blank and x rows
+are skipped, an answerable row with no link is reported). Score it with
 `eval --mode rag --judge --questions data/eval/questions-real.jsonl`, and label the judge on that run with
 `label-export` as above. Keep both files out of git: they are what real people typed.
 

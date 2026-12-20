@@ -3,6 +3,16 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-20 (real-export)
+
+### Changed / 变更
+- **`real-export` leaves out small talk the old log kept as misses (`wxbot/study.py`).** Today's screen runs over
+  every candidate and the CLI prints what it dropped; the sheet's column is now 当时的结果 and says what the bot had
+  then (rules only, RAG, official site fallback); `--n 0` writes every real question; `real-import` accepts x for a
+  row that is not a question. / **`real-export` 去掉旧日志里按“没答上”记下的闲聊。** 每条候选用现在的过滤规则再筛一遍，
+  命令会打印筛掉了多少；表格一栏改名为“当时的结果”，并写明当时机器人有什么（只有规则、RAG、官网补查）；`--n 0` 写出全部
+  真实提问；`real-import` 接受 x 表示不是问题。
+
 ## 2026-12-20
 
 ### Added / 新增

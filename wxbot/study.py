@@ -305,7 +305,7 @@ def diff_runs(results: dict[str, dict], a: str, b: str) -> str:
 
 # -- 4. a test set from real questions -------------------------------------------------------------------
 
-REAL_COLS = ["id", "日期", "问题", "现在的结果", "能答吗（1 能答，0 应该转人工）", "参考链接（多个用空格隔开）",
+REAL_COLS = ["id", "日期", "问题", "当时的结果", "能答吗（1 能答，0 应该转人工，x 不是问题）", "参考链接（多个用空格隔开）",
              "参考要点（多条用；隔开）", "备注"]
 # Not questions: the owner's commands, small talk the bot answered itself, what the screen held back, joins.
 NOT_QUESTIONS = {"command", "chat", "screened", "join", "intro", "learned"}
@@ -323,8 +323,21 @@ def _is_owner(user_id: str) -> bool:
     return user_id.endswith("@im.wechat") or bool(config.OWNER_WXID and user_id == f"pc:{config.OWNER_WXID}")
 
 
-def real_candidates(kb: KB, skip_texts: list[str] = ()) -> list[tuple[float, str, str]]:
-    """Every distinct real question in the log, oldest first: (time, text, route of its first ask)."""
+# What the bot could do when a question was asked. Before RAG only the rules answered, so a miss from then says
+# little about the question; the sheet shows the period so a miss is read against what the bot had.
+PERIODS = [(time.mktime((2026, 10, 24, 0, 0, 0, 0, 0, -1)), "只有规则"),
+           (time.mktime((2026, 11, 28, 0, 0, 0, 0, 0, -1)), "规则+RAG"),
+           (float("inf"), "规则+RAG+官网补查")]
+
+
+def period(at: float) -> str:
+    return next(name for end, name in PERIODS if at < end)
+
+
+def real_candidates(kb: KB, skip_texts: list[str] = (), held: Counter | None = None) -> list[tuple[float, str, str]]:
+    """Every distinct real question in the log, oldest first: (time, text, route of its first ask).
+    Small talk, adverts and vague remarks are dropped with today's screen (triage.screen_miss): the screen came in
+    on 2026-11-16, so anything older was logged as a plain miss. `held` counts what was dropped, by kind."""
     from .brain import is_greeting, sign_off        # brain imports a lot; only needed here
 
     skip = {_norm(t) for (t,) in kb.db.execute("SELECT text FROM qa_phrase")}
@@ -339,15 +352,26 @@ def real_candidates(kb: KB, skip_texts: list[str] = ()) -> list[tuple[float, str
             continue
         if sign_off(q) or is_greeting(q):
             continue
+        kind = triage.screen_miss(q)
+        if kind:
+            seen[key] = (0.0, "", "held")          # remember it so a repeat is not counted twice
+            if held is not None:
+                held[kind] += 1
+            continue
         seen[key] = (r["at"], q, r["route"])
-    return list(seen.values())
+    return [c for c in seen.values() if c[2] != "held"]
 
 
 def export_real(kb: KB, out: Path, n: int = 150, seed: int = 20261215,
-                skip_texts: list[str] = ()) -> tuple[int, int]:
+                skip_texts: list[str] = (), held: Counter | None = None) -> tuple[int, int]:
     """A sheet of `n` real questions to label, half the bot answered and half it did not when they were asked
-    (so both kinds are there whatever the bot does now). Returns (rows written, distinct questions found)."""
-    found = real_candidates(kb, skip_texts)
+    (so both kinds are there whatever the bot does now); n=0 writes every one, oldest first, which is worth doing
+    before the log's 90 days run out. The eval runs today's bot on these questions, so what it did back then only
+    helps balance the sample. Returns (rows written, distinct questions found)."""
+    found = real_candidates(kb, skip_texts, held)
+    if n <= 0:
+        _write_real(out, found)
+        return len(found), len(found)
     rng = random.Random(seed)
     missed = [c for c in found if c[2] in NOT_ANSWERED]
     answered = [c for c in found if c[2] not in NOT_ANSWERED]
@@ -358,23 +382,31 @@ def export_real(kb: KB, out: Path, n: int = 150, seed: int = 20261215,
     take_missed = min(len(missed), n - take_answered)          # fill up from the other side if one runs short
     picked = missed[:take_missed] + answered[:take_answered]
     rng.shuffle(picked)
+    _write_real(out, picked)
+    return len(picked), len(found)
+
+
+def _write_real(out: Path, rows: list[tuple[float, str, str]]) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(REAL_COLS)
-        for i, (at, q, route) in enumerate(picked, 1):
-            result = "没答上" if route in NOT_ANSWERED else f"答了（{route}）"
-            w.writerow([f"r{i:03d}", time.strftime("%Y-%m-%d", time.localtime(at)), q, result, "", "", "", ""])
-    return len(picked), len(found)
+        for i, (at, q, route) in enumerate(rows, 1):
+            then = "没答上" if route in NOT_ANSWERED else f"答了（{route}）"
+            w.writerow([f"r{i:03d}", time.strftime("%Y-%m-%d", time.localtime(at)), q, f"{then}，当时{period(at)}",
+                        "", "", "", ""])
 
 
-def import_real(path: Path, out: Path) -> tuple[int, int, list[str]]:
-    """The labelled sheet as an eval question file. Returns (written, left blank, problems).
+def import_real(path: Path, out: Path) -> tuple[int, int, list[str], int]:
+    """The labelled sheet as an eval question file. Returns (written, left blank, problems, marked x).
     An answerable row needs at least one link, or retrieval and "link in reply" cannot be scored."""
-    written, blank, problems, lines = 0, 0, [], []
+    written, blank, problems, lines, not_questions = 0, 0, [], [], 0
     with path.open(encoding="utf-8-sig", newline="") as f:
         for row in csv.DictReader(f):
-            mark = (row.get(REAL_COLS[4]) or "").strip()
+            mark = (row.get(REAL_COLS[4]) or "").strip().lower()
+            if mark == "x":                   # not a question after all (small talk the screen missed): not in the eval
+                not_questions += 1
+                continue
             if mark not in ("0", "1"):
                 blank += 1
                 continue
@@ -390,7 +422,7 @@ def import_real(path: Path, out: Path) -> tuple[int, int, list[str]]:
             written += 1
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(lines), encoding="utf-8")
-    return written, blank, problems
+    return written, blank, problems, not_questions
 
 
 # -- 5. blind human evaluation, judge bias audit, selective risk & ablations ----------------------------

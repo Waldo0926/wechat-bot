@@ -10,6 +10,7 @@ import logging
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import aiohttp
@@ -189,9 +190,14 @@ def _study(args: argparse.Namespace) -> None:
         print(study.summarise_misses(Path(args.file)))
     elif args.cmd == "real-export":
         skip = [q["question"] for q in evaluate_questions()]
-        n, found = study.export_real(KB(config.DB_FILE), Path(args.out), args.n, args.seed, skip)
-        print(f"{n} of {found} distinct real questions: {args.out}\nfill in the 能答吗 column (1 or 0), the links "
-              f"and the points, then: real-import {args.out}")
+        held: Counter = Counter()
+        n, found = study.export_real(KB(config.DB_FILE), Path(args.out), args.n, args.seed, skip, held)
+        print(f"{n} of {found} distinct real questions: {args.out}")
+        if held:
+            print(f"left out as small talk or noise ({sum(held.values())}): "
+                  + ", ".join(f"{k} {v}" for k, v in held.most_common()))
+        print(f"fill in the 能答吗 column (1, 0, or x for not a question), the links and the points, "
+              f"then: real-import {args.out}")
     elif args.cmd == "research-export":
         out = Path(args.out or config.DATA / "research" / time.strftime("%Y%m%d"))
         counts = study.export_research(KB(config.DB_FILE), out)
@@ -199,8 +205,8 @@ def _study(args: argparse.Namespace) -> None:
         if not config.RESEARCH_SALT:
             print("WXBOT_RESEARCH_SALT is not set, so questions.jsonl only has what was archived while it was")
     elif args.cmd == "real-import":
-        written, blank, problems = study.import_real(Path(args.file), Path(args.out))
-        print(f"{written} questions written to {args.out}, {blank} rows left blank")
+        written, blank, problems, not_q = study.import_real(Path(args.file), Path(args.out))
+        print(f"{written} questions written to {args.out}, {blank} rows left blank, {not_q} marked x (not a question)")
         for p in problems:
             print("  " + p)
         print(f"then: eval --mode rag --judge --questions {args.out}")
@@ -351,7 +357,7 @@ def main() -> None:
     ms = sub.add_parser("misses-summary", help="count a misses CSV by symptom and cause")
     ms.add_argument("file")
     re_ = sub.add_parser("real-export", help="sample real questions from the log as a sheet to label by hand")
-    re_.add_argument("--n", type=int, default=150)
+    re_.add_argument("--n", type=int, default=150, help="rows to sample; 0 writes every real question, oldest first")
     re_.add_argument("--seed", type=int, default=20261215)
     re_.add_argument("--out", default=str(config.DATA / "eval" / "real-candidates.csv"))
     rx = sub.add_parser("research-export", help="write the research log and knowledge base history as JSON lines")
