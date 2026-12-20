@@ -29,6 +29,8 @@ ARTICLE_URL = re.compile(r"https?://mp\.weixin\.qq\.com/s[/?][^\s]+")
 
 def canonical_url(url: str) -> str:
     url = html.unescape(url.strip())
+    if url.startswith("http://mp.weixin.qq.com/"):
+        url = "https://" + url[len("http://"):]
     # Short links (/s/xxxx) are stable. Long links keep only the params that identify the article.
     m = re.match(r"(https?://mp\.weixin\.qq\.com/s)\?(.*)", url)
     if m:
