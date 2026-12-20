@@ -3,6 +3,11 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-20 (real-eval fixes)
+
+### Changed / 变更
+- **Expand retrieval synonyms, key-date card routing and context-missing follow-up abstention (`wxbot/retrieve.py`, `wxbot/brain.py`, `wxbot/triage.py`, `wxbot/rag.py`).** Based on the first 127-question real-user baseline (`real-gemma4-26b`, Retrieval@5 54%, judge correct 62%, abstain 48% / 55% non-group), added general Monash Malaysia bilingual synonym groups (calendar/holidays, student letters, Okta/MFA, course transfers, lost property, refunds, lecture slides, endorsement, printing, airport pickup, online support), extended `BEYOND_KEY_DATES` for MEB/holiday/October-intake questions, returned `followup_no_context` in `Brain.answer` for bare follow-up fragments without context, extended `is_followup_fragment` conservatively for longer off-topic lead+deictic continuations (15 to 28 chars), and reminded RAG prompts to abstain on context-missing follow-ups and personal/temporary/off-campus asks. Offline checks pass; live GPU re-evaluation on the real set waits until the shared GPU is free. / **根据首轮 127 道真实提问评测结果（`real-gemma4-26b`，检索命中@5 为 54%、裁判判对 62%、拒答 48%/非群聊 55%）补充通用检索同义词、校历卡片路由与缺上下文追问拒答。** 新增校历假期、学生证明、Okta/MFA、转专业、失物招领、退款、课件、背书、打印、接机与线上支持等中英同义词；扩展 `BEYOND_KEY_DATES` 覆盖语言班、开学典礼、圣诞/寒暑假与十月入学；在 `Brain.answer` 无上下文时直接对追问碎片返回 `followup_no_context`；保守放宽无主题长追问碎片判定（15 至 28 字）；并在 `SYSTEM` 与 `SYSTEM_IDS` 中补上缺上下文追问、个人个案与临时校园变动的拒答提醒。离线测试已通过，真实集 GPU 复测待共享显卡空闲后执行。
+
 ## 2026-12-20 (real-export)
 
 ### Changed / 变更

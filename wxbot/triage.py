@@ -241,8 +241,12 @@ def is_followup_fragment(text: str) -> bool:
     """Short continuation or deictic fragment that relies on an earlier message
     (e.g. '然后现在他要我交学费', '就是交学费的那里吗？', '好像没开始选', '选哪个咨询', 'okay 哪一个')."""
     plain = _plain(text)
-    if not plain or len(plain) > 14 or has_code(plain):
+    if not plain or has_code(plain):
         return False
-    if _FOLLOWUP_LEAD.match(plain):
-        return True
-    return len(plain) <= 8 and bool(_FOLLOWUP_DEICTIC.search(plain)) and len(content(text)) <= 5
+    if len(plain) <= 14:
+        if _FOLLOWUP_LEAD.match(plain):
+            return True
+        return len(plain) <= 8 and bool(_FOLLOWUP_DEICTIC.search(plain)) and len(content(text)) <= 5
+    if len(plain) <= 28 and not on_topic(text):
+        return bool(_FOLLOWUP_LEAD.match(plain) and _FOLLOWUP_DEICTIC.search(plain))
+    return False
