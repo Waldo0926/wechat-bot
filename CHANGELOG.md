@@ -3,6 +3,11 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## 2026-12-22 (log the curated cutoff in the eval)
+
+### Added / 新增
+- **Record every curated-or-other decision in the eval (`rag.curated_checks`, `Row.curated`).** When curated and other sources are both cited, the row now keeps the two top scores, the condition that decided (`low` is the 0.50 cutoff alone) and how many quotes were dropped. Scores only, no question text. Answers do not change. / **评测记录每次“人工问答与其他来源”的取舍（`rag.curated_checks`、`Row.curated`）。** 两类来源同时被引用时，记下两边最高分、由哪个条件决定（`low` 表示只由 0.50 决定）和删掉几句。只存分数，不存提问原文，回答不变。
+
 ## 2026-12-20 (MDAC Health Declaration & 2026 living costs)
 
 ### Added / 新增

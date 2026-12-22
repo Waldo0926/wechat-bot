@@ -1048,6 +1048,35 @@ def test_curated_suppression_normalizes_uncalibrated_raw_logits():
     assert why_n == "ok cut 1" and "咖啡厅" not in text_n
 
 
+def test_curated_checks_record_which_condition_decided():
+    reply = "[1] 在马来西亚看病要找当地注册医生开证明\n[2] 可使用 Monash Health Professional Report 表格"
+
+    def run(curated, other):
+        qa = hit(1, "qa", None, "病假证明", "问：病假证明\n答：在马来西亚看病要找当地注册医生开证明。")
+        guide = hit(2, "hub_guide", "https://www.monash.edu.my/health", "医疗证明",
+                    "医疗证明\n可使用 Monash Health Professional Report 表格。")
+        for h, s in ((qa, curated), (guide, other)):
+            h.rerank, h.rerank_prob = s, True
+        checks = []
+        token = rag.curated_checks.set(checks)
+        try:
+            ground(reply, [qa, guide])
+        finally:
+            rag.curated_checks.reset(token)
+        return checks
+
+    # Same order, scores squashed by a new reranker: only the 0.50 cutoff changes the outcome.
+    assert run(0.70, 0.80) == [{"curated": 0.7, "other": 0.8, "by": "none", "dropped": 0}]
+    assert run(0.15, 0.20) == [{"curated": 0.15, "other": 0.2, "by": "low", "dropped": 1}]
+    assert run(0.90, 0.20)[0]["by"] == "low+margin"
+    assert run(0.95, 0.55)[0]["by"] == "margin"
+    assert run(None, 0.20)[0]["by"] == "no_score"
+
+
+def test_curated_checks_off_by_default():
+    assert rag.curated_checks.get() is None
+
+
 def test_list_block_handles_trailing_colon_without_items():
     h = hit(1, "hub_guide", "https://www.monash.edu.my/x", "标题", "以下是所需材料：")
     h.next_text = "下一页内容"

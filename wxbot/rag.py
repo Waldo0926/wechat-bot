@@ -31,6 +31,7 @@ import logging
 import math
 import re
 import time
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 
 import aiohttp
@@ -43,6 +44,11 @@ from .retrieve import Hit, Retriever
 from .tasks import spawn
 
 log = logging.getLogger(__name__)
+
+# The eval sets this to a list before each question, and quotes() adds one entry to it whenever curated and other
+# sources are both cited: the scores compared, which condition decided and how many quotes were dropped for it.
+# None outside the eval. No question or passage text goes in.
+curated_checks: ContextVar[list[dict] | None] = ContextVar("curated_checks", default=None)
 
 SCHEMA = """
 -- Answers by question, so the same question does not call the model twice. Keyed by a hash of the
@@ -682,7 +688,11 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
     if curated and other:
         c_scores = [p for n, _ in curated if (p := _rerank_prob(hits[n - 1])) is not None]
         o_scores = [p for n, _ in other if (p := _rerank_prob(hits[n - 1])) is not None]
-        curated_wins = (not c_scores or not o_scores) or (max(o_scores) < 0.50 or max(c_scores) > max(o_scores) + 0.35)
+        no_score = not c_scores or not o_scores
+        low = not no_score and max(o_scores) < 0.50
+        margin = not no_score and max(c_scores) > max(o_scores) + 0.35
+        curated_wins = no_score or low or margin
+        before = len(found)
         if curated_wins:
             # The Hub's FAQ is often written from an Australian page ("休学会改变你的 CoE"): next to it, a Malaysia
             # page still says what holds here. A taught answer is the owner's own, and nothing is added to it.
@@ -699,6 +709,13 @@ def quotes(reply: str, hits: list[Hit], question: str = "") -> tuple[list[tuple[
             if len(keep) < len(found):
                 lean += [f"not curated: {q}" for n, q in found if (n, q) not in keep]
                 found = keep
+        checks = curated_checks.get()
+        if checks is not None:
+            # "low" alone is a decision only the 0.50 cutoff made; with "margin" the result is the same without it.
+            by = "no_score" if no_score else "low+margin" if low and margin else "low" if low else "margin" if margin else "none"
+            checks.append({"curated": round(max(c_scores), 4) if c_scores else None,
+                           "other": round(max(o_scores), 4) if o_scores else None,
+                           "by": by, "dropped": before - len(found)})
     # Malaysia first, then what holds on every campus, then Australia, which render() heads as such.
     order = ("my", "all", "au")
     found.sort(key=lambda f: order.index(campus(hits[f[0] - 1], f[1])))
