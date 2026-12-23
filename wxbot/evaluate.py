@@ -46,7 +46,7 @@ import aiohttp
 from . import config, embed, hub, llm, metamorphic, rerank
 from .brain import MP_BUDGET_S, Brain
 from .kb import KB
-from .rag import Rag
+from .rag import Rag, curated_checks
 from .retrieve import Retriever
 
 QUESTIONS = Path(__file__).resolve().parent.parent / "eval" / "questions.jsonl"
@@ -103,6 +103,7 @@ class Row:
     correct: int | None = None  # the judge's 0/1, None when not judged
     variant_of: str | None = None   # with --variants: the id of the question this one rewords
     mr: str | None = None           # and the relation used (metamorphic.py)
+    curated: list[dict] | None = None   # each curated-or-other decision made for this question (rag.curated_checks)
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -315,11 +316,17 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
                 reply, route, detail = await brain.answer(text, MP_BUDGET_S, allow_auto=False)
                 return reply, route, detail, time.monotonic() - start
 
-            reply, route, detail, seconds = await _retrying(ask, qid)
+            checks: list[dict] = []
+            token = curated_checks.set(checks)
+            try:
+                reply, route, detail, seconds = await _retrying(ask, qid)
+            finally:
+                curated_checks.reset(token)
             want = _keys(q["expected_urls"])
             row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
                       bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
-                      rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr)
+                      rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr,
+                      curated=list(checks) or None)
             if with_judge and q["answerable"] and not mr:
                 row.correct = (await _retrying(lambda: judge(http, q, reply), f"judge {qid}")) if reply else 0
             rows.append(row)

@@ -165,6 +165,26 @@ def test_eval_never_saves_into_the_knowledge_base(kb, tmp_path, monkeypatch):
     assert saved == []
 
 
+def test_eval_rows_keep_their_own_curated_checks(kb, tmp_path, monkeypatch):
+    """The answer runs in a task of its own, and each row gets only the entries of its own question."""
+    n = 0
+
+    async def fake_answer(self, question, budget_s=None, *, allow_auto=True, context=""):
+        nonlocal n
+        n += 1
+        this = n
+
+        async def inner():
+            if this <= 2:
+                evaluate.curated_checks.get().append({"by": "low", "dropped": this})
+        await asyncio.create_task(inner())
+        return None, "miss", ""
+    monkeypatch.setattr(evaluate.Brain, "answer", fake_answer)
+    asyncio.run(evaluate.main("rule", False, None, False, tmp_path / "EVAL.md"))
+    rows = json.loads((tmp_path / "eval" / "results.json").read_text(encoding="utf-8"))["rule"]["rows"]
+    assert [r["curated"] for r in rows[:3]] == [[{"by": "low", "dropped": 1}], [{"by": "low", "dropped": 2}], None]
+
+
 def test_eval_leaves_the_web_layers_out_unless_asked(kb, tmp_path, monkeypatch):
     monkeypatch.setattr(config, "TAVILY_KEY", "tvly-x")
     monkeypatch.setattr(config, "AI_LIFE", True)

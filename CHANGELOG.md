@@ -9,6 +9,11 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - Read the teaching period when Chinese follows it without a space ("27S2什么时候退课"), and answer "27S1 什么时候考完" with the exam dates. / 「27S2什么时候退课」这类中间不加空格的问法也能认出学期，「27S1 什么时候考完」直接回考试日期。
 - CI accepts one Pillow advisory (GHSA-rr9w-vmjp-9cg9) until 13.1.0 is out, and fails if the affected ImageMath module is ever used. / CI 暂时接受一条 Pillow 公告，等 13.1.0 发布后移除。代码一旦用到受影响的 ImageMath，CI 会失败。
 
+## 2026-12-22 (log the curated cutoff in the eval)
+
+### Added / 新增
+- **Record every curated-or-other decision in the eval (`rag.curated_checks`, `Row.curated`).** When curated and other sources are both cited, the row now keeps the two top scores, the condition that decided (`low` is the 0.50 cutoff alone) and how many quotes were dropped. Scores only, no question text. Answers do not change. / **评测记录每次“人工问答与其他来源”的取舍（`rag.curated_checks`、`Row.curated`）。** 两类来源同时被引用时，记下两边最高分、由哪个条件决定（`low` 表示只由 0.50 决定）和删掉几句。只存分数，不存提问原文，回答不变。
+
 ## 2026-12-20 (MDAC Health Declaration & 2026 living costs)
 
 ### Added / 新增
