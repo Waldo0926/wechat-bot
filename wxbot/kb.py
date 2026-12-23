@@ -1298,16 +1298,17 @@ class KB:
                   kept: list[tuple[int, str]] | None = None) -> tuple[int, int, int]:
         """Add exported pairs. One whose first phrasing and answer are already here is not added again,
         but phrasings it is missing are added to it, so a file can grow new phrasings for pairs that are
-        live. With replace, a pair here with the same first phrasing but another answer gets the file's
+        live. With replace, a pair here with the same first phrasing but another answer or link gets the file's
         answer and link (it keeps its number and hits) instead of a second copy. Importing the same file
         twice changes nothing. Returns (pairs added, phrasings added, answers replaced).
 
         The live bot is also taught by chat, so a file can be behind it. replace leaves alone a pair that
         changed on the bot since an import last found it the same as a file (edited_since_import) and adds
         (id, first phrasing) to `kept`, unless force. A replaced answer is kept in qa_revision either way."""
-        known, by_first = {}, {}
-        for r in self.db.execute("SELECT id, answer FROM qa ORDER BY id").fetchall():
+        known, by_first, urls = {}, {}, {}
+        for r in self.db.execute("SELECT id, answer, url FROM qa ORDER BY id").fetchall():
             first = (self.phrases(r["id"])[:1] or [""])[0]
+            urls[r["id"]] = r["url"]
             known.setdefault(first + "\0" + r["answer"], r["id"])
             by_first.setdefault(first, r["id"])
         added = new_phrases = replaced = 0
@@ -1316,8 +1317,10 @@ class KB:
             if not phrases or not item.get("answer"):
                 continue
             key = phrases[0] + "\0" + item["answer"]
-            if key not in known and replace and phrases[0] in by_first:
-                live_id = by_first[phrases[0]]
+            live_id = known.get(key, by_first.get(phrases[0]))
+            # The same answer with a moved link counts too, or the pair stays in qa-diff for good.
+            if replace and live_id is not None and (
+                    key not in known or (item.get("url") and item["url"] != urls.get(live_id))):
                 if not force and self.edited_since_import(live_id):
                     if kept is not None:
                         kept.append((live_id, phrases[0]))

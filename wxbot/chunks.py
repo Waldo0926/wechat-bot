@@ -550,6 +550,13 @@ async def build(kb: KB, http: aiohttp.ClientSession | None, embedder: Embedder |
     return report
 
 
+def index_model(kb: KB) -> str | None:
+    """The model that made most of the vectors, None when there are none."""
+    row = Chunks(kb).db.execute("SELECT model FROM chunk WHERE vec IS NOT NULL GROUP BY model "
+                                "ORDER BY COUNT(*) DESC LIMIT 1").fetchone()
+    return row["model"] if row else None
+
+
 def built(kb: KB) -> bool:
     """Whether someone has run `index` here; until then the other commands leave the index alone."""
     return Chunks(kb).count() > 0

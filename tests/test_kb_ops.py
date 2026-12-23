@@ -131,6 +131,17 @@ def test_import_adds_new_phrasings_to_a_pair_already_there(tmp_path):
     assert kb.count("qa") == 1 and kb.phrases(1) == ["图书馆几点关门", "图书馆开到几点"]
 
 
+def test_import_replace_updates_a_link_that_moved(tmp_path):
+    kb = KB(tmp_path / "kb.sqlite")
+    old, new = ([{"phrases": ["Ed Web是什么"], "answer": "网页工具", "url": u}] for u in ("https://a.example", "https://b.example"))
+    kb.import_qa(old)
+    assert kb.import_qa(new) == (0, 0, 0) and kb.get_qa(1)["url"] == "https://a.example"
+    assert kb.import_qa(new, replace=True) == (0, 0, 1) and kb.get_qa(1)["url"] == "https://b.example"
+    assert kb.import_qa(new, replace=True) == (0, 0, 0) and not kb.diff_qa(new)["differs"]
+    kb.import_qa([{"phrases": ["Ed Web是什么"], "answer": "网页工具"}], replace=True)
+    assert kb.get_qa(1)["url"] == "https://b.example"          # a file without a link does not remove one
+
+
 def test_import_replace_updates_the_answer_in_place(tmp_path):
     kb = KB(tmp_path / "kb.sqlite")
     kb.import_qa([{"phrases": ["图书馆几点关门"], "answer": "晚上十点"}])

@@ -141,10 +141,12 @@ Token：GitHub → Settings → Developer settings → Fine-grained tokens，仓
 
 在服务器上（比如作者对话还没重新登录时）。要在 `/opt/wechat-bot` 目录里运行：`wxbot` 没有装进 venv，只有在这个目录下 Python 才找得到它，否则会报 "No module named wxbot"。
 
+以 root 运行。`deploy/cli.sh` 会用 `wxbot` 身份执行命令，并加载服务的 `.env`。不加载的话会用默认的向量模型，2026-12-24 就有一次导入因此开始覆盖线上索引。
+
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot teach "问题" "答案" --url https://...
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot ask "FIT2102学什么"
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+sh /opt/wechat-bot/deploy/cli.sh teach "问题" "答案" --url https://...
+sh /opt/wechat-bot/deploy/cli.sh ask "FIT2102学什么"
+sh /opt/wechat-bot/deploy/cli.sh mamo-add https://mp.weixin.qq.com/s/...
 ```
 
 运行中的服务能发现其他进程对数据库的修改（SQLite `PRAGMA data_version`），不用重启。
@@ -152,8 +154,8 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 `qa/mamo-topics.json` 是根据马莫百科推文写的问答（选课、缴费、Moodle、交作业、报到、Allocate、交换、入台证、续签、出勤、毕业、常用网站），以及根据马莫官网写的问答（通识课 MPU、交通、校园地图、M-Pass 学生卡、hurdle、补考）。`deploy/push.sh` 之后它就在 VPS 上了，导入一次（文件加了新问答后再导一次）：
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/parents-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/mamo-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/parents-topics.json
 ```
 
 `qa/parents-topics.json` 是家长和申请人常问的 23 组问答（高考等入学分数、没有高考成绩怎么办、MUFY、Diploma、雅思、奖学金、转澳洲校区、
@@ -166,7 +168,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 机器人不说哪门课好过；答案里写明“没列出”只是 Handbook 没写，算不算自由选修要看学位要求。导入方法一样：
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/hub-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/hub-topics.json
 ```
 
 再导一次会跳过已有的问答，但文件里给它们新加的问法会补进去。推文更新后，在 ClawBot 里用 `改 <编号>` 改答案；如果改的是文件里的答案，导入时加 `--replace`，第一个问法相同的那组会换成新答案，编号不变。不加的话改过的会多导入一份。从文件里删掉的问法不会自动下线，用 `不问 <编号> <问法>` 去掉。
@@ -174,7 +176,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 线上和文件两边都会教，哪边新都有可能。某组问答在上次导入和文件一致之后又在微信里教过或改过，`--replace` 会保留线上的版本，并在输出里列成 `kept`。导入前先看一下：
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot qa-diff /opt/wechat-bot/qa/*.json
+sh /opt/wechat-bot/deploy/cli.sh qa-diff /opt/wechat-bot/qa/*.json
 ```
 
 这个命令只比较不修改，会列出答案和文件不一样的问答（以及是不是线上改过的），还有只在线上教过、哪个文件里都没有的问答，后者用 `export-qa` 导出来写进文件再提 PR。确认文件那边是对的，再用 `--replace --force` 导入。被覆盖的答案不会丢：`历史 <编号>` 看这组问答的旧版本，`回滚 <编号> [序号]` 换回去（`qa_revision` 表里每组留最新的 20 个）。通过 `教` 新增时也会先做确定性冲突检查（`KB.check_qa_conflict()`）：完全一致的答案会直接拦截并提示改用 `也问`，高度相似的条目会提醒改用 `改`；夜间 `crosscheck` 检出单句与官网不一致时，还会在 22:00 汇总里生成一次待确认的 `update_qa` 建议（用 `采纳 P编号` 即可留存旧版并更新）。
@@ -247,7 +249,7 @@ Monash Hub 也搬到同一台机器的话，`WXBOT_HUB_API` 保持本机地址�
 1. 在 `/opt/wechat-bot/.env` 里加一行 `WXBOT_RAG=0`。只要有 `WXBOT_RAG` 这一行，`deploy/install.sh` 就会装 `requirements-rag.txt`（onnxruntime、tokenizers 和 numpy，只用 CPU，不装 PyTorch），所以再用 `./deploy/push.sh` 部署一次。
 2. 建一次索引（第一次会把向量模型下载到 `data/models/`，大约 90 MB，并从 Hub 取所有中文指南页，要几分钟）：
    ```bash
-   cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot index
+   sh /opt/wechat-bot/deploy/cli.sh index
    ```
 3. 看一个问题能找到什么：`... -m wxbot search "学生签证怎么续签"` 打印前 5 条，带词语分数（`lex`）、余弦相似度（`cos`）和融合后的分数。
 

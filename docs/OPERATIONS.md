@@ -229,13 +229,14 @@ codes void it, and a restart does too. `管理员` lists everyone with a number 
 added this way; the QR scanner and `WXBOT_OWNER_WXID` are fixed. Admins on the 公众号 can use every command but get no
 待答 notes or alerts, because a personal 订阅号 cannot push to them; alerts only go to ClawBot (and MonashGuide as fallback).
 
-From the server (e.g. before the owner chat is logged in again). Run them from `/opt/wechat-bot`: `wxbot` is not
-installed into the venv, so Python only finds it in that folder ("No module named wxbot" otherwise).
+From the server, as root (e.g. before the owner chat is logged in again). `deploy/cli.sh` runs a command as `wxbot` with
+the service's `.env`. Without that file a command falls back to the default vector model, and an import run that way on
+2026-12-24 began to overwrite the index of the live bot.
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot teach "问题" "答案" --url https://...
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot ask "FIT2102学什么"
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot mamo-add https://mp.weixin.qq.com/s/...
+sh /opt/wechat-bot/deploy/cli.sh teach "问题" "答案" --url https://...
+sh /opt/wechat-bot/deploy/cli.sh ask "FIT2102学什么"
+sh /opt/wechat-bot/deploy/cli.sh mamo-add https://mp.weixin.qq.com/s/...
 ```
 
 The running service notices changes made by other processes (SQLite `PRAGMA data_version`), no restart needed.
@@ -245,8 +246,8 @@ The running service notices changes made by other processes (SQLite `PRAGMA data
 M-Pass, hurdles and supplementary assessment). After `deploy/push.sh` it is on the VPS; import it (again after it gains pairs):
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/mamo-topics.json
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/parents-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/mamo-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/parents-topics.json
 ```
 
 `qa/parents-topics.json` holds 23 answers for what parents and applicants ask (高考 and other entry scores, 没有高考成绩, MUFY,
@@ -262,7 +263,7 @@ and rankings change every year: when the parents page is updated, update this fi
 "not listed" is what the Handbook says and that the degree decides what counts as a free elective. Import it the same way:
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot import-qa /opt/wechat-bot/qa/hub-topics.json
+sh /opt/wechat-bot/deploy/cli.sh import-qa /opt/wechat-bot/qa/hub-topics.json
 ```
 
 Importing again skips pairs already there, but adds any new phrasings the file has for them. When a post changes, edit the answer with `改 <编号>` in ClawBot. If you
@@ -274,7 +275,7 @@ The bot and the files are both taught, so either can be ahead. `--replace` leave
 changed in chat since an import last found it the same as a file, and prints it as `kept`. Check first with:
 
 ```bash
-cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot qa-diff /opt/wechat-bot/qa/*.json
+sh /opt/wechat-bot/deploy/cli.sh qa-diff /opt/wechat-bot/qa/*.json
 ```
 
 It changes nothing. It lists pairs that answer differently from the files (and whether they changed on the bot), and
@@ -391,7 +392,7 @@ behaves exactly as before.
 2. Build it once (the first run downloads the vector model, about 90 MB, into `data/models/`, and fetches every Chinese
    guide page from the Hub; a few minutes):
    ```bash
-   cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot index
+   sh /opt/wechat-bot/deploy/cli.sh index
    ```
 3. Check what a question finds: `... -m wxbot search "学生签证怎么续签"` prints the top 5 with the word score (`lex`),
    the cosine (`cos`) and the fused score.

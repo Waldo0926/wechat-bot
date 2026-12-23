@@ -426,7 +426,16 @@ def main() -> None:
             for qa_id, first in kept:
                 print(f"  #{qa_id} {first}")
         if chunks.built(kb):
-            print(f"index: {asyncio.run(chunks.build(kb, None, embed.load(), sources=('qa',)))['qa']}")
+            used = chunks.index_model(kb)
+            embedder = None
+            if used and used != config.EMBED_MODEL:
+                # Run without the service's .env, this would make every vector again with the default model and
+                # leave the live bot, which asks with the other one, on word matches (2026-12-24).
+                print(f"index: made with {used}, but this command has {config.EMBED_MODEL or 'off'}; vectors left "
+                      "for the next mamo-sync. Use deploy/cli.sh, which loads .env.")
+            else:
+                embedder = embed.load()
+            print(f"index: {asyncio.run(chunks.build(kb, None, embedder, sources=('qa',)))['qa']}")
     elif args.cmd == "qa-diff":
         _qa_diff(args.files)
     elif args.cmd == "index":
