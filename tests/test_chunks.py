@@ -453,6 +453,25 @@ def test_import_qa_updates_a_built_index(kb, monkeypatch, tmp_path, capsys):
     assert chunks.Chunks(kb).count("qa") == 4
 
 
+def test_import_qa_keeps_vectors_of_another_model(kb, monkeypatch, tmp_path, capsys):
+    """Run without the service's .env, an import began to redo the live bge-m3 index with bge-small (2026-12-24)."""
+    monkeypatch.setattr(config, "DB_FILE", tmp_path / "kb.sqlite")
+    run_build(kb, monkeypatch)
+    kb.db.execute("UPDATE chunk SET vec=x'00', model='BAAI/bge-m3'")
+    monkeypatch.setattr(config, "EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
+
+    def no_load(name=None):
+        raise AssertionError("the model must not be loaded")
+    monkeypatch.setattr(embed, "load", no_load)
+    f = tmp_path / "qa.json"
+    f.write_text('[{"phrases": ["自习室在哪"], "answer": "图书馆二楼"}]', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["wxbot", "import-qa", str(f)])
+    cli.main()
+    assert "deploy/cli.sh" in capsys.readouterr().out
+    rows = kb.db.execute("SELECT model, COUNT(*) FROM chunk GROUP BY model").fetchall()
+    assert {r[0] for r in rows} == {"BAAI/bge-m3", None} and [r[1] for r in rows if r[0] is None] == [1]
+
+
 def test_onnx_embedder_pools_cls_adds_the_bge_query_instruction_and_normalises(monkeypatch, tmp_path):
     """onnxruntime, tokenizers and huggingface_hub replaced by stand-ins: the wiring, not the model."""
     import types
