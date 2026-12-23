@@ -1028,6 +1028,7 @@ DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
      ("me_apply_close", "me_visa_close", "me_start")),
     (("开学", "开课", "迎新", "新生报到", "orientation", "o-week", "oweek"),
      ("orientation", "teaching_start")),
+    (("考完什么时候放假", "考完多久放假", "期末假", "学期结束", "学期什么时候结束"), ("exams",)),
     (("期中假", "期中休", "mid-semester", "mid semester", "mid break"),
      ("mid_break",)),
     (("补考", "延考", "延期考", "重考", "deferred", "supplementary"),
@@ -1156,9 +1157,33 @@ def date_kinds(question: str) -> tuple[str, ...] | None:
             or ("holiday" in kinds and any(w in low for w in HOLIDAY_LIST)))
     if not asks or any(w in low for w in DATE_NOT):
         return None
+    if "holiday" in kinds and not named and (
+        any(k in kinds for k in ("mid_break", "exams"))
+        or ("这学期" in low and not any(w in low for w in ("公共假", "公假", "哪些", "哪几天")))
+    ):
+        kinds.remove("holiday")
     if named and "holiday" not in kinds:
         kinds.append("holiday")
     return tuple(kinds) or None
+
+
+_DATE_PERIODS = (
+    (re.compile(r"(?:s1(?:-01)?\b|第一学期|第1学期|semester\s*(?:one|1)\b)", re.I), "S1-01"),
+    (re.compile(r"(?:s2(?:-01)?\b|第二学期|第2学期|semester\s*(?:two|2)\b)", re.I), "S2-01"),
+    (re.compile(r"oct(?:-my-01|(?:ober)?\s+intake)|十月入学|10月入学", re.I), "OCT-MY-01"),
+)
+_DATE_YEAR = re.compile(r"(?<![0-9])(?:20([0-9]{2})(?![0-9])|([0-9]{2})(?=s[12]\b))", re.I)
+
+
+def date_scope(question: str) -> tuple[str | None, int | None]:
+    period = next((code for pattern, code in _DATE_PERIODS if pattern.search(question)), None)
+    match = _DATE_YEAR.search(question)
+    return period, (2000 + int(match[1] or match[2])) if match else None
+
+
+def _academic_year(item: dict[str, Any]) -> int:
+    year, month, _ = (int(part) for part in item["date"].split("-"))
+    return year - 1 if item.get("period") == "OCT-MY-01" and month <= 6 else year
 
 
 def holiday_label(name: str) -> str:
@@ -1175,10 +1200,15 @@ def _md(iso: str, this_year: int) -> str:
     return f"{y}年{m}月{d}日" if y != this_year else f"{m}月{d}日"
 
 
-def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tuple[str, ...] = ()
+def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tuple[str, ...] = (),
+                     *, period: str | None = None, year: int | None = None
                      ) -> HubAnswer | None:
     """holidays: when the question names some, only those holidays are listed, not the next six of any name."""
     items = [i for i in data.get("items") or [] if i.get("kind") in kinds and i.get("kind") in KEY_DATE_ZH]
+    if period:
+        items = [i for i in items if i.get("period") == period]
+    if year is not None:
+        items = [i for i in items if _academic_year(i) == year]
     if holidays:
         items = [i for i in items if i["kind"] != "holiday"
                  or any(h in (i.get("name") or "").lower() for h in holidays)]
@@ -1187,7 +1217,10 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
     campus = "澳洲" if data.get("campus") == "australia" else "马来西亚"
     today = data.get("today") or items[0]["date"]
     this_year = int(today[:4])
-    lines = [f"{campus}校区接下来的日期："]
+    scope = " ".join(part for part in (
+        f"{year} 年" if year else "", PERIOD_ZH.get(period or "", "")
+    ) if part)
+    lines = [f"{campus}校区{scope or '接下来'}的日期："]
     for i in items[:KEY_DATES_SHOWN]:
         when = _md(i["date"], this_year)
         if i.get("end"):
@@ -1231,4 +1264,7 @@ async def key_dates(session: aiohttp.ClientSession, question: str, budget_s: flo
                                params={"campus": campus, "limit": 180 if holidays else 120, "locale": "zh"})
     if not data:
         return HubError(f"/key-dates {status}") if _down(status) else None
-    return format_key_dates(data, kinds, holidays)
+    period, year = date_scope(question)
+    # Public holidays carry no teaching period. Without a date window the bot
+    # cannot confidently attach them to a semester.
+    return format_key_dates(data, kinds, holidays, period=period, year=year)

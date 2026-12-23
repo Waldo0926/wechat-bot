@@ -803,3 +803,27 @@ def test_a_named_holiday_asks_for_more_dates(monkeypatch):
     assert "圣诞节 Christmas Day" in got.text
     asyncio.run(hub.key_dates(None, "什么时候放假"))
     assert asked == [180, 120]
+
+
+def test_scoped_withdrawal_uses_the_requested_teaching_period(monkeypatch):
+    dates = {"campus": "malaysia", "today": "2026-12-24", "items": [
+        {"kind": "withdraw", "period": "S1-01", "date": "2027-05-11", "source": "calendar"},
+        {"kind": "withdraw", "period": "S2-01", "date": "2027-10-04", "source": "calendar"},
+        {"kind": "teaching_end", "period": "OCT-MY-01", "date": "2028-01-21", "source": "calendar"},
+    ]}
+
+    async def call(*args, **kwargs):
+        return 200, dates
+
+    monkeypatch.setattr(hub, "_call", call)
+    reply = asyncio.run(hub.key_dates(None, "27S2 什么时候退课截止"))
+    assert "10月4日" in reply.text and "5月11日" not in reply.text
+    october = asyncio.run(hub.key_dates(None, "2027 October intake 退课截止"))
+    assert "2028年1月21日" in october.text
+
+
+def test_semester_break_question_does_not_default_to_public_holidays():
+    assert hub.date_kinds("这学期什么时候放假") is None
+    assert hub.date_kinds("这学期期中假什么时候") == ("mid_break",)
+    assert hub.date_kinds("这学期考完什么时候放假") == ("exams",)
+    assert hub.date_kinds("这学期有哪些公共假期") == ("holiday",)

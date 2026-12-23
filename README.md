@@ -52,6 +52,8 @@ Owner ◄──► "WeChat ClawBot" chat (Tencent iLink long-poll, admin console
 | iLink "ClawBot" (Tencent official bot API) | owner only | private to the scanned account; serves as admin console and alert channel |
 | MonashGuide personal account via jwping/wxbot (`wxbot/pcwx.py`) | group chats, private chats | replies when @-ed in groups; unofficial small account (ban risk accepted); forwards 待答 notes with `WXBOT_OWNER_WXID` and serves as ClawBot alert backup |
 
+Calendar questions can specify a year and teaching period. The bot distinguishes mid-semester breaks, public holidays and the end of the exam period.
+
 ## Why quote-only, and not a usual RAG bot
 
 Most chat bots such as [CowAgent](https://github.com/zhayujie/CowAgent) let a model generate replies over retrieved context. Even with citations attached, an audit of four generative search engines ([Liu, Zhang and Liang, Findings of EMNLP 2023](https://aclanthology.org/2023.findings-emnlp.467/)) found only 51.5% of generated sentences fully supported. For visas, enrolment, or graduation, an invented step is worse than no answer.

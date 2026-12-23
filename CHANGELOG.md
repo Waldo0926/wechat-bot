@@ -3,6 +3,10 @@
 All notable changes, newest first. Entries are bilingual: English / 中文.
 There are no version numbers yet; the bot is deployed from `main` with `deploy/push.sh`.
 
+## Unreleased
+
+- Scope calendar replies to the requested year and teaching period, explain the three withdrawal cutoffs, and group calendar notifications around dated events and cited answers. / 校历回复支持指定年份及教学期，说明三个退课节点，提醒区分日期事件与引用校历的问答。
+
 ## 2026-12-20 (MDAC Health Declaration & 2026 living costs)
 
 ### Added / 新增
