@@ -5,6 +5,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
+- Names of other universities, "level 3" and dates are also recognised when Chinese is written right next to them, as in "nottingham大学" and "选level 3". / 外校名字、「level 3」和日期前后紧跟中文时也能认出来，例如「nottingham大学」「选level 3」。
 - `import-qa` no longer makes the whole index again when it runs with another vector model than the index was built with, and `deploy/cli.sh` runs server commands with the service's `.env`. / `import-qa` 用的向量模型与索引不同时不再重算整个索引。新增 `deploy/cli.sh`，在服务器上运行命令时加载服务的 `.env`。
 - `import-qa --replace` also updates pairs where only the link changed. / `import-qa --replace` 也会更新只改了链接的问答。
 - Scope calendar replies to the requested year and teaching period, explain the three withdrawal cutoffs, and group calendar notifications around dated events and cited answers. / 校历回复支持指定年份及教学期，说明三个退课节点，提醒区分日期事件与引用校历的问答。

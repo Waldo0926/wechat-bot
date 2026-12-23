@@ -35,8 +35,8 @@ _URL = re.compile(r"https?://[^\s，。；）)」】]+")
 
 
 _WRITTEN_DATE = re.compile(
-    r"\b20[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}\b|[0-9]{1,2}\s*月\s*[0-9]{1,2}"
-    r"|\b[0-9]{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b",
+    r"(?<![0-9])20[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}(?![0-9])|[0-9]{1,2}\s*月\s*[0-9]{1,2}"
+    r"|(?<![0-9])[0-9]{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*",
     re.IGNORECASE,
 )
 
