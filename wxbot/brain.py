@@ -785,8 +785,11 @@ class Brain:
         that may not answer the question (beyond_card), sent only when the RAG answer has nothing; "guess" for
         a weak taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
         hub.guides.refresh_soon(self.http)
-        holiday = "holiday" in (hub.date_kinds(question) or ())
-        if holiday:
+        date_kinds = hub.date_kinds(question) or ()
+        date_first = "holiday" in date_kinds or (
+            bool(date_kinds) and any(hub.date_scope(question))
+        )
+        if date_first:
             # "什么时候放假" / "圣诞节放假吗" match taught answers that only name the Principal Dates page. The
             # owner's call (2026-10-28): holiday questions get the days themselves and the Hub's /dates table,
             # so the Hub goes first here; without a holiday the Hub has, the taught answer still comes next.
@@ -817,7 +820,7 @@ class Brain:
 
         # "WES 什么时候开" / "Allocate 什么时候截止": the dates Monash Hub reads from the official date
         # pages, before the FAQ search, which would answer with a page to read instead of the date.
-        dates = None if holiday else await hub.key_dates(self.http, question)
+        dates = None if date_first else await hub.key_dates(self.http, question)
         if isinstance(dates, hub.HubAnswer):
             return self._with_hub(dates.text, question), "hub", dates.answer_type, _card_level(question, dates)
 

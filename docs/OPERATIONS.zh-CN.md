@@ -182,6 +182,7 @@ cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -
 **回答引用的官网页面改了怎么办。** `wxbot/watch.py` 每 6 小时读一次 Monash Hub 的 `/api/v1/official-changes`（要 2026-12-17 之后的 Monash Hub），
 把改过、而且被机器人回答（`url` 或正文里的链接）或 Monash Hub FAQ 引用的页面发到 ClawBot：哪个页面、哪些回答用了它、新增和删掉的句子各最多 3 句。
 它不会改任何回答。Monash Hub 对这些页面每天读一次。游标存在 `kv` 的 `official_watch_since`，第一次运行只记下时间
+马来西亚校历通知优先显示 Hub 提供的日期事件，并标记正文含日期的引用问答。发布时按上文核对线上 Hub API，再导入更新后的假期及退课问答。
 
 ## 7. 故障排查
 

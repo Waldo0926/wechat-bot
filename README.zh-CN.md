@@ -52,6 +52,8 @@
 | iLink「ClawBot」（腾讯官方接口） | 仅作者 | 绑定扫码账号，无法拉群，用作管理后台和告警通道 |
 | MonashGuide 个人号（`wxbot/pcwx.py`） | 群聊、私聊 | 群内被 @ 时回复（非官方小号，封号风险已知晓）；配置 `WXBOT_OWNER_WXID` 后转发待答并作告警备路 |
 
+校历问题可以指定年份和教学期。机器人分别处理期中假、公共假期及期末考核结束日期。
+
 ## 为什么只许摘原句，不做普通的 RAG 机器人
 
 多数聊天机器人（如 [CowAgent](https://github.com/zhayujie/CowAgent)）让模型自由生成回复。一项针对生成式搜索的人工审计（[EMNLP 2023 Findings](https://aclanthology.org/2023.findings-emnlp.467/)）发现，即便附带引用，也只有 51.5% 的句子完全受原文支持。对签证、选课与毕业问题，多编一步比不答更危险。

@@ -291,6 +291,8 @@ the bot's answers links (its `url` or a link in the text) or a Monash Hub FAQ ci
 to 3 sentences added and 3 removed. It changes no answer. Monash Hub reads these pages every day. The cursor is the `kv`
 row `official_watch_since`; the first run only sets it.
 
+For the Malaysia calendar, the alert uses dated milestones from the Hub when available and marks cited answers that carry dates. Verify the live Hub API and use the Q&A import above to publish the revised holiday and withdrawal replies.
+
 ## 7. Troubleshooting
 
 | Symptom | Likely cause / fix |
