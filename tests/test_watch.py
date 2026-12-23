@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 
-from wxbot import watch
+from wxbot import hub, watch
 from wxbot.kb import KB
 
 GRAD = "https://www.monash.edu/students/admin/graduations/conferral"
@@ -86,3 +86,17 @@ def test_the_cursor_stays_when_the_hub_does_not_answer(tmp_path, monkeypatch):
     monkeypatch.setattr(watch.hub, "_call", down)
     assert asyncio.run(watch.check_once(kb, None)) == ""
     assert kb.kv_get(watch.CURSOR) == "2026-12-17T00:00:00+00:00"
+
+
+def test_calendar_alert_uses_dated_events_and_labels_references():
+    url = "https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia"
+    change = {
+        "slug": "malaysia-principal-dates-for-monash-university-malay",
+        "url": url, "added": ["Day | Date | Description"],
+        "calendar": {"added": ["2027-10-04 · Last day to withdraw"], "more_added": 2},
+    }
+    msg = watch.describe([change], {hub._url_key(url): [(42, "放假"), (43, "退课")]}, {43})
+    assert "引用校历：「放假」(#42)" in msg
+    assert "正文含日期，待核对：「退课」(#43)" in msg
+    assert "2027-10-04" in msg and "Day | Date" not in msg
+    assert "还有 2 条日期" in msg

@@ -36,4 +36,12 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit
       # Known vulnerabilities in what the VPS installs, including the optional RAG extras.
-      - run: pip-audit -r requirements.txt -r requirements-rag.txt
+      # GHSA-rr9w-vmjp-9cg9 (rated low by Pillow): ImageMath can crash on a crafted image. Every release up to
+      # 13.0.0 has it and the fix is due in 13.1.0. The bot opens, crops and saves images and never calls ImageMath;
+      # the grep keeps that true. Drop both once 13.1.0 is installed.
+      - run: |
+          if grep -rn ImageMath wxbot; then
+            echo "::error::ImageMath is used, so GHSA-rr9w-vmjp-9cg9 can no longer be ignored."
+            exit 1
+          fi
+          pip-audit -r requirements.txt -r requirements-rag.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9

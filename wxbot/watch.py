@@ -34,6 +34,13 @@ MAX_PAGES = 5
 _URL = re.compile(r"https?://[^\s，。；）)」】]+")
 
 
+_WRITTEN_DATE = re.compile(
+    r"\b20[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}\b|[0-9]{1,2}\s*月\s*[0-9]{1,2}"
+    r"|\b[0-9]{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b",
+    re.IGNORECASE,
+)
+
+
 def answer_urls(kb: KB) -> dict[str, list[tuple[int, str]]]:
     """Official page (hub._url_key) -> the bot's answers that link it: (qa id, first phrasing)."""
     rows = kb.db.execute(
@@ -58,7 +65,10 @@ def _clip(line: str) -> str:
     return line if len(line) <= LINE_CHARS else line[: LINE_CHARS - 1] + "…"
 
 
-def describe(changes: list[dict[str, Any]], answers: dict[str, list[tuple[int, str]]]) -> str:
+def describe(
+    changes: list[dict[str, Any]], answers: dict[str, list[tuple[int, str]]],
+    dated_ids: set[int] | None = None,
+) -> str:
     """One message for the owner, or "" when no changed page is cited by an answer."""
     parts: list[str] = []
     skipped: list[str] = []
@@ -71,16 +81,29 @@ def describe(changes: list[dict[str, Any]], answers: dict[str, list[tuple[int, s
             skipped.append(change.get("title") or change.get("url") or "")
             continue
         lines = [f"📄 {change.get('title') or ''}", change.get("url") or ""]
+        is_calendar = change.get("slug") == "malaysia-principal-dates-for-monash-university-malay"
         if mine:
-            lines.append("机器人回答：" + "、".join(f"「{q}」(#{i})" for i, q in mine[:3]))
+            if is_calendar and dated_ids is not None:
+                for contains_date, label in ((True, "正文含日期，待核对"), (False, "引用校历")):
+                    refs = [f"「{q}」(#{i})" for i, q in mine if (i in dated_ids) == contains_date]
+                    if refs:
+                        lines.append(f"{label}：" + "、".join(refs[:3]))
+            else:
+                lines.append("机器人回答：" + "、".join(f"「{q}」(#{i})" for i, q in mine[:3]))
         if faqs:
             lines.append("Monash Hub FAQ：" + "、".join(f"「{f.get('question', '')}」" for f in faqs[:3]))
+        calendar = change.get("calendar") if is_calendar else None
+        if is_calendar and not calendar:
+            lines.append("校历表已更新，请打开原文核对退课、期中假和考试日期。")
+            parts.append("\n".join(lines))
+            continue
+        diff = calendar or change
         for sign, key, more in (("+", "added", "more_added"), ("−", "removed", "more_removed")):
-            got = change.get(key) or []
+            got = diff.get(key) or []
             lines += [f"{sign} {_clip(s)}" for s in got[:LINES_PER_PAGE]]
-            extra = len(got) - LINES_PER_PAGE + (change.get(more) or 0)
+            extra = max(0, len(got) - LINES_PER_PAGE) + (diff.get(more) or 0)
             if extra > 0:
-                lines.append(f"{sign} …还有 {extra} 句")
+                lines.append(f"{sign} …还有 {extra} " + ("条日期" if calendar else "句"))
         parts.append("\n".join(lines))
     if not parts:
         return ""
@@ -104,7 +127,11 @@ async def check_once(kb: KB, session: Any, now: datetime | None = None) -> str:
     status, body = await hub._call(session, "GET", "/official-changes", 20.0, params={"since": since})
     if status != 200 or not isinstance(body, dict):
         return ""
-    text = describe(body.get("changes") or [], answer_urls(kb))
+    dated_ids = {
+        row["id"] for row in kb.db.execute("SELECT id, answer FROM qa")
+        if _WRITTEN_DATE.search(_URL.sub("", row["answer"] or ""))
+    }
+    text = describe(body.get("changes") or [], answer_urls(kb), dated_ids)
     kb.kv_set(CURSOR, body.get("until") or now.isoformat())
     return text
 
