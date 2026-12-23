@@ -796,7 +796,7 @@
    "principal dates在哪看",
    "什么时候开学"
   ],
-  "answer": "要查哪一种假？告诉我年份和教学期（例如 2027 S1），再说明是期中假、公共假期，还是期末考试结束。期末考完哪天能离校，要看你自己的最后一门考试。Principal Dates 校历按教学期列出期中假、复习周及考试日期，也会标出学校在哪些公共假期关门（University closed）。",
+  "answer": "开学、期中假（mid-semester break）、复习周（swot vac）、期末考试、出成绩的日期，都在马莫官网的 Principal Dates 校历里，按教学期分开列\n学校因为公共假期关门的日子也在这一页，写作 University closed\n\n也可以直接问我，写清楚年份、教学期和哪种假：\n· 27S1 期中假什么时候\n· 27S1 什么时候考完\n· 2027 年有哪些公共假期\n\n考完哪天能离校，看你自己最后一门考试的日期",
   "url": "https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia"
  },
  {
@@ -811,7 +811,7 @@
    "退课还要交学费吗",
    "WES退不了课"
   ],
-  "answer": "在 WES 退课：https://my.monash.edu/wes/student_services ，只有选课变更开放的时候才能改。\n· 截至该教学期的 census date：退选该课可免这门课的学费，成绩单上也不会显示。\n· census date 之后到 Withdrawn 截止日：仍须付该课学费，记录为 Withdrawn（WD-LATE）。\n· 再往后到最终退课日：退课会记 Withdrawn Fail（WD-FAIL）。过了最终退课日，常规退课截止。\n· 三个日期按你的教学期查 Principal Dates：https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia\n· WES 里退不了（比如过了 census date、不在可以改的时间），到 SORS 填 Enrolment Amendment Form，在 SORS 的 communication log 里写清楚退课原因，等审核。\n退之前确认不影响学位的选课要求，可能要补选一门课。国际生减课会影响签证，两个校区规定不同：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分。减课（underload）每学期最少 18 学分，只限几种情况（学术进度委员会要求、课程安排排不满、医疗或特殊个人情况、最后一学期或一年不需要满学分），要附证明申请；低于 18 学分要申请休学。详见 https://www.monash.edu.my/student-services/international-students/during-your-studies\n【澳洲校区（学生签证 subclass 500）】只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
+  "answer": "在 WES 退课：https://my.monash.edu/wes/student_services ，只有选课变更开放的时候才能改。\n· census date 当天或之前退：这门课不收学费，成绩单上也不会显示。\n· census date 之后，到 Withdrawn 截止日为止：学费照付，记录上会显示 Withdrawn（WD-LATE）。\n· 再往后，到教学结束那天为止：学费照付，记录上会显示 Withdrawn Fail（WD-FAIL）。过了这天就不能退了。\n· 三个日期可以直接问我，例如「27S1 退课截止什么时候」，或者查 Principal Dates：https://www.monash.edu.my/student-services/student-admin/principal-dates-for-monash-university-malaysia\n· WES 里退不了（比如过了 census date、不在可以改的时间），到 SORS 填 Enrolment Amendment Form，在 SORS 的 communication log 里写清楚退课原因，等审核。\n退之前确认不影响学位的选课要求，可能要补选一门课。国际生减课会影响签证，两个校区规定不同：\n【马来西亚校区（Student Pass）】全日制一般每学期 24 学分。减课（underload）每学期最少 18 学分，只限几种情况（学术进度委员会要求、课程安排排不满、医疗或特殊个人情况、最后一学期或一年不需要满学分），要附证明申请；低于 18 学分要申请休学。详见 https://www.monash.edu.my/student-services/international-students/during-your-studies\n【澳洲校区（学生签证 subclass 500）】只有在 compassionate or compelling circumstances（特殊情况）下才能申请减课或休学。详见 https://www.monash.edu/students/support/international/visa",
   "url": "https://www.monash.edu.my/business/current/frequently-asked-questions/faq-unit-withdrawal"
  },
  {

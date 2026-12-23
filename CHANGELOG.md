@@ -6,6 +6,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 ## Unreleased
 
 - Scope calendar replies to the requested year and teaching period, explain the three withdrawal cutoffs, and group calendar notifications around dated events and cited answers. / 校历回复支持指定年份及教学期，说明三个退课节点，提醒区分日期事件与引用校历的问答。
+- Read the teaching period when Chinese follows it without a space ("27S2什么时候退课"), and answer "27S1 什么时候考完" with the exam dates. / 「27S2什么时候退课」这类中间不加空格的问法也能认出学期，「27S1 什么时候考完」直接回考试日期。
+- CI accepts one Pillow advisory (GHSA-rr9w-vmjp-9cg9) until 13.1.0 is out, and fails if the affected ImageMath module is ever used. / CI 暂时接受一条 Pillow 公告，等 13.1.0 发布后移除。代码一旦用到受影响的 ImageMath，CI 会失败。
 
 ## 2026-12-20 (MDAC Health Declaration & 2026 living costs)
 

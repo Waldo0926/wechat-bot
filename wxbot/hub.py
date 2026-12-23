@@ -1028,7 +1028,8 @@ DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
      ("me_apply_close", "me_visa_close", "me_start")),
     (("开学", "开课", "迎新", "新生报到", "orientation", "o-week", "oweek"),
      ("orientation", "teaching_start")),
-    (("考完什么时候放假", "考完多久放假", "期末假", "学期结束", "学期什么时候结束"), ("exams",)),
+    (("考完什么时候放假", "考完多久放假", "期末假", "学期结束", "学期什么时候结束",
+      "考完", "考试结束"), ("exams",)),
     (("期中假", "期中休", "mid-semester", "mid semester", "mid break"),
      ("mid_break",)),
     (("补考", "延考", "延期考", "重考", "deferred", "supplementary"),
@@ -1088,7 +1089,7 @@ KEY_DATE_ZH = {
     "census": "Census date（学籍统计日）",
     "add_unit": "最后加课截止日",
     "fees_due": "学费缴纳截止日",
-    "withdraw": "退课最后一天，之后记 Withdrawn Fail",
+    "withdraw": "退课记 Withdrawn 的最后一天，之后记 Withdrawn Fail",
     "teaching_end": "教学结束，最后退课日",
     "exam_timetable": "期末考表发布",
     "swot_vac": "复习周 Swot vac",
@@ -1167,12 +1168,14 @@ def date_kinds(question: str) -> tuple[str, ...] | None:
     return tuple(kinds) or None
 
 
+# Not \b: Python counts Chinese characters as word characters, so \b finds no boundary in "27S2什么时候".
+_END = r"(?![0-9a-z])"
 _DATE_PERIODS = (
-    (re.compile(r"(?:s1(?:-01)?\b|第一学期|第1学期|semester\s*(?:one|1)\b)", re.I), "S1-01"),
-    (re.compile(r"(?:s2(?:-01)?\b|第二学期|第2学期|semester\s*(?:two|2)\b)", re.I), "S2-01"),
-    (re.compile(r"oct(?:-my-01|(?:ober)?\s+intake)|十月入学|10月入学", re.I), "OCT-MY-01"),
+    (re.compile(rf"(?<![a-z])s1(?:-01)?{_END}|第一学期|第1学期|semester\s*(?:one|1){_END}", re.I), "S1-01"),
+    (re.compile(rf"(?<![a-z])s2(?:-01)?{_END}|第二学期|第2学期|semester\s*(?:two|2){_END}", re.I), "S2-01"),
+    (re.compile(r"oct(?:-my-01|(?:ober)?\s*intake)|(?:十|10)月(?:份)?(?:入学|intake)", re.I), "OCT-MY-01"),
 )
-_DATE_YEAR = re.compile(r"(?<![0-9])(?:20([0-9]{2})(?![0-9])|([0-9]{2})(?=s[12]\b))", re.I)
+_DATE_YEAR = re.compile(rf"(?<![0-9])(?:20([0-9]{{2}})(?![0-9])|(2[0-9])(?=\s*(?:年|s[12]{_END})))", re.I)
 
 
 def date_scope(question: str) -> tuple[str | None, int | None]:
@@ -1217,9 +1220,7 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
     campus = "澳洲" if data.get("campus") == "australia" else "马来西亚"
     today = data.get("today") or items[0]["date"]
     this_year = int(today[:4])
-    scope = " ".join(part for part in (
-        f"{year} 年" if year else "", PERIOD_ZH.get(period or "", "")
-    ) if part)
+    scope = (f" {year} 年" if year else "") + PERIOD_ZH.get(period or "", "")
     lines = [f"{campus}校区{scope or '接下来'}的日期："]
     for i in items[:KEY_DATES_SHOWN]:
         when = _md(i["date"], this_year)
@@ -1239,6 +1240,9 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
         meta = " · ".join(p for p in (period, extra) if p)
         note = "（进行中）" if i["date"] <= today else ""
         lines.append(f"· {when} {what}" + (f"（{meta}）" if meta else "") + note)
+    if (year or period) and len(items) > KEY_DATES_SHOWN:
+        # A year or a semester was asked for, so a cut list must not read as the whole of it.
+        lines.append(f"还有 {len(items) - KEY_DATES_SHOWN} 个日期，在下面的全部日期里")
     used = {i["source"] for i in items[:KEY_DATES_SHOWN]}
     sources = [s for slug, s in (data.get("sources") or {}).items() if slug in used and s.get("url")]
     if sources:

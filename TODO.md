@@ -13,6 +13,7 @@
 
 Follow the [operations runbook](docs/OPERATIONS.md) to verify the calendar API and import the revised calendar and withdrawal answers after deploy. / 部署后按运维手册核对校历 API 并导入更新的假期和退课问答。
 
+- [ ] Drop `--ignore-vuln GHSA-rr9w-vmjp-9cg9` from `.github/workflows/test.yml` once Pillow 13.1.0 is on PyPI / Pillow 13.1.0 发布后移除 CI 里对应的豁免
 - [ ] [#2](https://github.com/Waldo0926/wechat-bot/issues/2) Move off the VPS (paid until ~2027-02): the migration plan is in `docs/OPERATIONS.md` §9 and the code no longer requires Monash Hub on the same host; the cutover itself remains / 迁出 VPS：方案已在运维手册第 9 节，代码不再依赖同机 Monash Hub，还差实际切换
 
 ## P2 — Quality & evaluation / 评测与优化

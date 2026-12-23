@@ -827,3 +827,34 @@ def test_semester_break_question_does_not_default_to_public_holidays():
     assert hub.date_kinds("这学期期中假什么时候") == ("mid_break",)
     assert hub.date_kinds("这学期考完什么时候放假") == ("exams",)
     assert hub.date_kinds("这学期有哪些公共假期") == ("holiday",)
+
+
+def test_date_scope_reads_a_period_with_chinese_right_after_it():
+    """\\b finds no boundary between "2" and "什", so the period was missed unless a space was typed."""
+    for question, want in {
+        "27S2什么时候退课截止": ("S2-01", 2027),
+        "27S2 什么时候退课截止": ("S2-01", 2027),
+        "2027S1期中假什么时候": ("S1-01", 2027),
+        "2027年S2退课截止日期": ("S2-01", 2027),
+        "27年第二学期什么时候考试": ("S2-01", 2027),
+        "semester 1什么时候开学": ("S1-01", None),
+        "2027十月intake什么时候开学": ("OCT-MY-01", 2027),
+        "S10教室什么时候开放": (None, None),
+        "什么时候开学": (None, None),
+    }.items():
+        assert hub.date_scope(question) == want, question
+
+
+def test_the_examples_in_the_calendar_answer_are_understood():
+    assert hub.date_kinds("27S1 期中假什么时候") == ("mid_break",)
+    assert hub.date_kinds("27S1 什么时候考完") == ("exams",)
+    assert hub.date_kinds("2027 年有哪些公共假期") == ("holiday",)
+    assert "withdraw" in hub.date_kinds("27S1 退课截止什么时候")
+
+
+def test_a_cut_list_for_a_named_year_says_how_many_are_left():
+    data = {"campus": "malaysia", "today": "2026-12-24", "items": [
+        {"kind": "holiday", "name": f"Holiday {n}", "date": f"2027-0{n}-01", "source": "calendar"} for n in range(1, 9)]}
+    text = hub.format_key_dates(data, ("holiday",), year=2027).text
+    assert text.startswith("马来西亚校区 2027 年的日期：") and "还有 2 个日期" in text
+    assert "还有" not in hub.format_key_dates(data, ("holiday",)).text
