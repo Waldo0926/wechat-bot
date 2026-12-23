@@ -172,7 +172,8 @@ REVISIONS_KEPT = 20
 _CJK = re.compile(r"[一-鿿]+")
 _WORD = re.compile(r"[a-z0-9]+|[一-鿿]+")
 _UNIT = re.compile(r"\b([a-z]{3}\d{4})\b")
-_LEVEL = re.compile(r"\blevel\s*([1-9])(?!\d)")
+# Not \b before "level": Chinese is written right up against it ("最多可以选level 3吗"), and \b sees no boundary there.
+_LEVEL = re.compile(r"(?<![a-z0-9])level\s*([1-9])(?!\d)")
 # Words that name one thing among many like it: a phrasing about level 2 or FIT2102 says nothing about
 # level 1 or FIT2004, however much of the rest of the question it shares.
 _PINS = (re.compile(r"level[1-9]"), re.compile(r"[a-z]{3}\d{4}"))

@@ -272,9 +272,10 @@ def forward_topic(question: str) -> str | None:
 
 
 _MONASH_REF = re.compile(r"monash|莫纳什|蒙纳士|蒙纳什|马莫", re.I)
+# Lookarounds, not \b, which finds no boundary between "nottingham" and "大学".
 _OTHER_UNI = re.compile(
     r"诺丁汉|泰莱|思特雅|英迪|亚太科技|拉曼|双威大学|马来亚大学|博特拉|理科大学"
-    r"|\bnottingham\b|\btaylor'?s?\b|\bucsi\b|\binti\b|\bsunway\s+university\b",
+    r"|(?<![a-z0-9])(?:nottingham|taylor'?s?|ucsi|inti|sunway\s+university)(?![a-z0-9])",
     re.I,
 )
 _POLICY_ASK = re.compile(r"学术不端|违规|违纪|处分|算不算|后果|政策|规定")
