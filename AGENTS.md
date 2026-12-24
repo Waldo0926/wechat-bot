@@ -45,7 +45,8 @@ One process (`python -m wxbot run`, `wxbot/bot.py:run`) hosts:
 `Brain.answer` order: taught Q&A (≥ 0.6 direct; 0.42–0.6 "你问的是不是…") → Monash Hub (strong answers return at once) →
 articles → medium/weak hub answers → (RAG, when on and the rules were not sure; its "不确定" turns a weak answer into a
 miss) → miss (creates a `pending` row, tells
-the asker, notifies admins). A unit-code question ignores a taught Q&A that does not mention that unit.
+the asker, notifies admins). Holiday questions, and questions that ask only for a date ("假期", "什么时候开学", "退课截止";
+`hub.only_asks_date`), get the Hub's `/key-dates` before the taught Q&A. A unit-code question ignores a taught Q&A that does not mention that unit.
 
 Some topics are always the owner's (`brain.FORWARD_TOPICS`: GWP, MPU3999, Level 1 / Level 3 unit limits): only an
 answer he taught is given, nothing from the Hub, the RAG answer or the web, and the miss screen never holds them.

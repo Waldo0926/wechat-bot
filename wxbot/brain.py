@@ -219,6 +219,8 @@ UNCOVERED_KEY_DATES = ("语言班", "meb", "开学典礼")
 
 
 def _card_level(question: str, card) -> str:
+    if card.answer_type == "key_dates" and hub.only_asks_date(question):
+        return "sure"
     if card.answer_type == "key_dates" and beyond_card(question, card):
         if any(w in question.lower() for w in UNCOVERED_KEY_DATES):
             return "guess"
@@ -780,6 +782,24 @@ class Brain:
 
         return None, "miss", detail
 
+    def _with_taught(self, dates: str, question: str) -> str:
+        """The dates, then what Waldo taught about the same thing (where to see your own exam time, how to pay)
+        when both fit one WeChat reply. An answer that only points at the calendar adds nothing."""
+        if any(w in question.lower() for w in hub.AUSTRALIA_WORDS):
+            return dates
+        qa = self.kb.match_qa(question)
+        if not qa or qa[0].score < config.QA_STRONG or not clear_lead(qa, config.QA_MARGIN):
+            return dates
+        row = self.kb.get_qa(qa[0].id)
+        if not row or "principal-dates" in (row["url"] or "") or "Principal Dates 校历" in row["answer"]:
+            return dates
+        if "Assessment" in row["answer"]:
+            dates_shown = dates.replace(hub.EXAM_NOTE + "\n", "")   # the taught answer says it already
+        else:
+            dates_shown = dates
+        both = f"{dates_shown}\n\n{self._fmt_qa(qa[0], unsure=False)}"
+        return both if len(self._with_hub(both, question).encode()) <= config.REPLY_BYTES else dates
+
     async def _rules(self, question: str) -> tuple[str | None, str, str, str]:
         """The model-free answer: (reply or None, route, detail, level). level is "sure" for a strong taught
         answer or a strong Monash Hub answer, which nothing else is asked to improve on; "check" for a Hub card
@@ -787,7 +807,10 @@ class Brain:
         a weak taught match ("你问的是不是…") or only the Hub's loosely related pages; "fair" otherwise."""
         hub.guides.refresh_soon(self.http)
         date_kinds = hub.date_kinds(question) or ()
-        date_first = "holiday" in date_kinds or (
+        # "什么时候开学" / "退课截止" ask for nothing but the date, so they get it before the taught answer too.
+        # Not 选课: the calendar may have only the Allocate+ dates left, and the taught answer is about WES.
+        only_date = bool(date_kinds) and hub.only_asks_date(question) and "选课" not in question
+        date_first = only_date or "holiday" in date_kinds or (
             bool(date_kinds) and any(hub.date_scope(question))
         )
         if date_first:
@@ -796,7 +819,10 @@ class Brain:
             # so the Hub goes first here; without a holiday the Hub has, the taught answer still comes next.
             dates = await hub.key_dates(self.http, question)
             if isinstance(dates, hub.HubAnswer):
-                return self._with_hub(dates.text, question), "hub", dates.answer_type, _card_level(question, dates)
+                text = dates.text
+                if only_date and "holiday" not in date_kinds:
+                    text = self._with_taught(text, question)
+                return self._with_hub(text, question), "hub", dates.answer_type, _card_level(question, dates)
         qa = self.kb.match_qa(question)
         top = qa[0] if qa else None
         # A question about a unit is for the Handbook, unless what Waldo taught names that unit:

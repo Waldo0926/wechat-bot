@@ -8,6 +8,7 @@ link always goes with the answer, so the English original is one tap away.
 from __future__ import annotations
 
 import asyncio
+import datetime
 import logging
 import re
 import time
@@ -1020,33 +1021,65 @@ DATE_NOT = ("冲突", "撞课", "撞了", "clash")
 DATE_TOPICS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("allocate", "排课", "调课", "课表", "选时间", "抢课"),
      ("allocate_pref_open", "allocate_pref_close", "allocate_adjust_open", "allocate_adjust_close")),
-    (("wes", "选课", "续注册", "注册课", "re-enrol", "reenrol"),
-     ("wes_open", "reenrol", "reenrol_late", "allocate_pref_open", "allocate_pref_close")),
+    (("wes", "续注册", "注册课", "re-enrol", "reenrol"), ("wes_open", "reenrol", "reenrol_late")),
+    (("选课",), ("wes_open", "reenrol", "reenrol_late", "allocate_pref_open", "allocate_pref_close")),
     (("加课", "补选", "add unit"), ("add_unit",)),
-    (("census", "退课"), ("census", "withdraw", "teaching_end")),
+    (("census",), ("census",)),
+    (("退课",), ("census", "withdraw", "teaching_end")),
     (("语言班", "monash english"),
      ("me_apply_close", "me_visa_close", "me_start")),
-    (("开学", "开课", "迎新", "新生报到", "orientation", "o-week", "oweek"),
+    (("开学", "开课", "迎新", "新生报到", "orientation", "o-week", "o week", "oweek"),
      ("orientation", "teaching_start")),
     (("考完什么时候放假", "考完多久放假", "期末假", "学期结束", "学期什么时候结束",
       "考完", "考试结束"), ("exams",)),
-    (("期中假", "期中休", "mid-semester", "mid semester", "mid break"),
+    (("期中假", "期中休", "mid-semester", "mid semester", "mid break", "mid sem",
+      "sem break", "semester break"),
      ("mid_break",)),
     (("补考", "延考", "延期考", "重考", "deferred", "supplementary"),
      ("deferred_timetable", "deferred_exams", "deferred_results", "rescheduled_exams")),
     (("考表", "考试时间表", "exam timetable"),
      ("exam_timetable", "deferred_timetable")),
-    (("复习周", "swot", "考试", "出成绩", "公布成绩", "成绩什么时候"),
-     ("exam_timetable", "swot_vac", "exams", "results")),
+    (("复习周", "swot"), ("swot_vac",)),
+    (("考试",), ("exam_timetable", "swot_vac", "exams")),
+    (("出成绩", "公布成绩", "成绩公布", "成绩什么时候", "出分"), ("results",)),
     (("学费", "缴费", "交学费", "交费", "fees due", "fee payment"),
      ("fees_due",)),
     (("转澳", "转澳洲", "跨校区转", "转校区", "internal transfer"),
      ("transfer_open", "transfer_close")),
     (("毕业典礼", "毕业申请", "毕业季", "graduation"),
      ("graduation_apply_open", "graduation_apply_close", "graduation_ceremony")),
-    (("放假", "假期", "公共假", "休息日", "什么假", "哪些假", "几个假", "public holiday", "holiday"), ("holiday",)),
+    # The calendar has no 寒假 or 暑假; the break is what lies between these two (SCHOOL_BREAK_NOTE).
+    (("寒假", "暑假"), ("exams", "teaching_start")),
+    (("放假", "假期", "公共假", "公假", "节假日", "假日", "休息日", "什么假", "哪些假", "几个假",
+      "public holiday", "holiday"), ("holiday",)),
 )
-DATE_ALL = ("重要日期", "校历", "学校日历", "key dates", "academic calendar")
+DATE_ALL = ("重要日期", "重要的日期", "重要日子", "重要的日子", "校历", "学校日历", "key dates", "academic calendar")
+SCHOOL_BREAK = ("寒假", "暑假")
+SCHOOL_BREAK_NOTE = "校历没有单独写寒假和暑假，看上一学期考完和下一学期开学的日期"
+EXAM_NOTE = "你自己哪天考，看 Monash Study app 里的 Assessment"
+# "最近有什么截止日期" names no topic.
+DEADLINES = ("census", "add_unit", "fees_due", "withdraw", "allocate_pref_close", "allocate_adjust_close",
+             "transfer_close", "graduation_apply_close", "reenrol", "reenrol_late")
+# "假期有什么活动" / "圣诞节图书馆关门吗" mention a holiday but ask about something the calendar does not have.
+HOLIDAY_NOT = ("打工", "兼职", "实习", "工作", "宿舍", "住宿", "活动", "玩", "旅游", "图书馆", "作业", "调课", "补课", "请假",
+               "病假", "事假", "签证", "机票", "回国")
+
+# A message made only of a topic and words like these asks for the date itself: 假期, 开学时间, 1月有什么假期.
+# 怎么, 能, 在哪 or any other noun is left over, and the question goes the usual way.
+_SCOPE_WORDS = (r"20\d\d\s*年?|2\d\s*年|今年|明年|后年|(?:1[0-2]|[1-9]|十[一二]|[一二三四五六七八九十])月(?:份)?"
+                r"(?:\d{1,2}[日号])?|[这本下]个?(?:月|学期)|(?:这|本|下)?个?(?:周|星期|礼拜)[一二三四五六日天]?|"
+                r"今天|明天|后天|s[12]|第[一二12]学期|semester\s*(?:one|two|1|2)|"
+                r"oct(?:ober)?\s*intake|(?:入学|intake)")
+_FILLERS = (r"请问|想问|问下|问一下|一下|帮我|查|看看|马莫|莫纳什|monash|malaysia|马来西亚|马来|澳洲|澳大利亚|澳莫|"
+            r"australia|clayton|caulfield|校区|学校|我们|咱们|大学|什么时候|啥时候|什么时间|什么|啥|哪些|哪几天|哪天|"
+            r"几号|几月|几个|几天|多少天|多少|多久|多长|时间表|时间|日期|安排|日历|接下来|下一个|下一次|下次|下个|"
+            r"最近|近期|还有|具体|大概|到底|开始|截止|结束|开放|关闭|公布|发布|出来|deadline|when|what|"
+            r"date|dates|next|upcoming|is|are|the|期末|期中|final|交|放|出|开|到|有|要|会|是|的|了|吗|嘛|呢|啊|呀|吧|表")
+# Words short enough to mean "when is it" on their own. 退课, 补考, 选课, 考试 or 毕业典礼 alone ask how it works.
+BARE_TOPICS = ("放假", "假期", "公共假", "公假", "节假日", "假日", "休息日", "holiday", "寒假", "暑假",
+               "期中假", "期中休", "mid-semester", "mid semester", "mid break", "mid sem", "sem break",
+               "semester break", "开学", "迎新", "orientation", "o-week", "o week", "oweek", "复习周", "swot",
+               "考试周", "census", "出成绩", "出分", "考表")
 AUSTRALIA_WORDS = ("澳洲", "澳大利亚", "澳莫", "australia", "clayton", "caulfield")
 
 # Holidays by name. The first two columns are the Hub's closed list (frontend/utils/keyDates.ts, HOLIDAYS_ZH),
@@ -1141,12 +1174,32 @@ def holidays_named(question: str) -> tuple[str, ...]:
     return tuple(en for en, _, words in HOLIDAYS_ZH if any(w in low for w in words))
 
 
+def _date_only_pattern() -> re.Pattern[str]:
+    topics = [w for words, _ in DATE_TOPICS for w in words] + list(DATE_ALL)
+    topics += [w for _, _, words in HOLIDAYS_ZH for w in words]
+    # What the topic words leave behind: 考试周, 期中假期, public holidays, swot vac.
+    topics += ["考试周", "期中假期", "公共假期", "holidays", "public", "swotvac", "swot vac", "mid-semester break",
+               "mid semester break", "mid sem break", "orientation week", "迎新周", "allocate+", "学期", "几天假", "截止日期", "day", "节"]
+    words = "|".join(sorted(map(re.escape, topics), key=len, reverse=True))
+    return re.compile(rf"(?:{_SCOPE_WORDS}|{words}|{_FILLERS}|[^\w])+", re.I)
+
+
+_DATE_ONLY = _date_only_pattern()
+
+
+def only_asks_date(question: str) -> bool:
+    """True when nothing is left of the question but a topic, a time and small words ("假期", "退课截止").
+    "census date是什么" asks what it means."""
+    return bool(_DATE_ONLY.fullmatch(question or "")) and not re.search(r"是(?:什么|啥)(?!时|日)", question)
+
+
 def date_kinds(question: str) -> tuple[str, ...] | None:
     """The kinds of key date the question asks about; None when it is not asking when something is."""
     low = (question or "").lower()
     if any(w in low for w in DATE_ALL):
         return tuple(KEY_DATE_ZH)
     named = holidays_named(question)
+    only = only_asks_date(question)
     kinds: list[str] = []
     for words, topic in DATE_TOPICS:
         if any(w in low for w in words):
@@ -1154,15 +1207,33 @@ def date_kinds(question: str) -> tuple[str, ...] | None:
     # "语言班什么时候开学" asks for Monash English dates, not undergraduate semester orientation/start.
     if "me_start" in kinds and not any(w in low for w in ("本科", "硕士", "正课", "第一学期", "第二学期")):
         kinds = [k for k in kinds if k not in ("orientation", "teaching_start")]
-    asks = (any(w in low for w in DATE_WHEN) or (named and any(w in low for w in HOLIDAY_OFF))
-            or ("holiday" in kinds and any(w in low for w in HOLIDAY_LIST)))
+    if "deferred_exams" in kinds:
+        # "补考成绩什么时候出": the ordinary exam dates would push the deferred ones off the list.
+        kinds = [k for k in kinds if k not in ("exam_timetable", "swot_vac", "exams", "results")]
+    when = any(w in low for w in DATE_WHEN if w != "date") or "date" in low.replace("census date", "")
+    if only and not kinds and not named:
+        if "截止日期" in low or "deadline" in low:
+            return DEADLINES
+        if (when or any(w in low for w in ("时间", "安排"))) and ("学期" in low or date_scope(question)[0]):
+            return ("teaching_start", "teaching_end", "exams")
+    asks = (when or (named and any(w in low for w in HOLIDAY_OFF))
+            or ("holiday" in kinds and any(w in low for w in HOLIDAY_LIST))
+            or (only and (named or any(w in low for w in (*BARE_TOPICS, "时间", "安排")))))
     if not asks or any(w in low for w in DATE_NOT):
         return None
-    if "holiday" in kinds and not named and (
-        any(k in kinds for k in ("mid_break", "exams"))
-        or ("这学期" in low and not any(w in low for w in ("公共假", "公假", "哪些", "哪几天")))
-    ):
-        kinds.remove("holiday")
+    if ("holiday" in kinds or named) and any(w in low for w in HOLIDAY_NOT):
+        return None
+    if "holiday" in kinds and not named:
+        if any(w in low for w in ("公共假", "公假", "public holiday", "节假日")):
+            pass
+        elif any(k in kinds for k in ("mid_break", "exams")):
+            kinds.remove("holiday")
+        elif any(w in low for w in ("这学期", "本学期")) and not any(w in low for w in ("哪些", "哪几天")):
+            # The break or the end of the semester, not the public holidays in it.
+            kinds = ["mid_break", "exams"]
+        else:
+            # 假期 is the mid-semester break as much as a public holiday, and the Hub's page lists both.
+            kinds.insert(0, "mid_break")
     if named and "holiday" not in kinds:
         kinds.append("holiday")
     return tuple(kinds) or None
@@ -1182,6 +1253,49 @@ def date_scope(question: str) -> tuple[str | None, int | None]:
     period = next((code for pattern, code in _DATE_PERIODS if pattern.search(question)), None)
     match = _DATE_YEAR.search(question)
     return period, (2000 + int(match[1] or match[2])) if match else None
+
+
+_MONTH_ZH = {z: n for n, z in enumerate("一 二 三 四 五 六 七 八 九 十 十一 十二".split(), 1)}
+_MONTH = re.compile(r"(?<![\d个十])(1[0-2]|[1-9]|十[一二]|[一二三四五六七八九十])月(?:份)?(?:(\d{1,2})[日号])?"
+                    r"(?!\s*(?:入学|开学|intake|班))")
+_WEEKDAY = re.compile(r"(这个?|本|下个?)?(?:周|星期|礼拜)([一二三四五六日天])?")
+
+
+def date_window(question: str, today: datetime.date) -> tuple[datetime.date, datetime.date, str] | None:
+    """The days a holiday question names (明天, 下周一, 下个月, 1月, 2月6日) as first day, last day, wording."""
+    day = datetime.timedelta(days=1)
+    for word, n in (("今天", 0), ("明天", 1), ("后天", 2)):
+        if word in question:
+            d = today + n * day
+            return d, d, f"{word}（{d.month}月{d.day}日）"
+    m = _MONTH.search(question)
+    if m or re.search(r"[这本下]个?月", question):
+        year = date_scope(question)[1] or (today.year + 1 if "明年" in question else None)
+        if m:
+            month = _MONTH_ZH.get(m[1]) or int(m[1])
+            if year is None:
+                year = today.year + (month < today.month)
+        else:
+            step = 1 if re.search(r"下个?月", question) else 0
+            year, month = today.year + (today.month + step > 12), (today.month + step - 1) % 12 + 1
+        first = datetime.date(year, month, 1)
+        last = (first + 31 * day).replace(day=1) - day
+        if m and m[2]:
+            if not 1 <= int(m[2]) <= last.day:
+                return None
+            first = last = first.replace(day=int(m[2]))
+            return first, last, _md(first.isoformat(), today.year)
+        return first, last, f"{year}年{month}月"
+    m = _WEEKDAY.search(question)
+    if m and (m[1] or m[2]):
+        monday = today - today.weekday() * day + (7 * day if (m[1] or "").startswith("下") else 0 * day)
+        if not m[2]:
+            return monday, monday + 6 * day, f"{m[1]}周（{monday.month}月{monday.day}日起）"
+        d = monday + "一二三四五六日".index(m[2].replace("天", "日")) * day
+        if not m[1] and d < today:
+            d += 7 * day
+        return d, d, f"{m[1] or ''}周{m[2]}（{d.month}月{d.day}日）"
+    return None
 
 
 def _academic_year(item: dict[str, Any]) -> int:
@@ -1204,9 +1318,12 @@ def _md(iso: str, this_year: int) -> str:
 
 
 def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tuple[str, ...] = (),
-                     *, period: str | None = None, year: int | None = None
-                     ) -> HubAnswer | None:
-    """holidays: when the question names some, only those holidays are listed, not the next six of any name."""
+                     *, period: str | None = None, year: int | None = None,
+                     window: tuple[datetime.date, datetime.date, str] | None = None,
+                     countdown: bool = False, note: str = "") -> HubAnswer | None:
+    """holidays: when the question names some, only those holidays are listed, not the next six of any name.
+    window: only what falls on these days. When nothing does, the reply says so and lists what comes next,
+    but only while the calendar reaches past those days. countdown: say how many days away each one is."""
     items = [i for i in data.get("items") or [] if i.get("kind") in kinds and i.get("kind") in KEY_DATE_ZH]
     if period:
         items = [i for i in items if i.get("period") == period]
@@ -1215,13 +1332,26 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
     if holidays:
         items = [i for i in items if i["kind"] != "holiday"
                  or any(h in (i.get("name") or "").lower() for h in holidays)]
+    header = None
+    if window and items:
+        first, last, label = window
+        inside = [i for i in items if i["date"] <= last.isoformat() and (i.get("end") or i["date"]) >= first.isoformat()]
+        if inside:
+            items = inside
+            header = f"{label}的日期："
+        elif any(i["kind"] == "holiday" and i["date"] > last.isoformat() for i in items):
+            header = f"校历上没有写{label}放假，接下来的日期："
+        else:
+            return None
     if not items:
         return None
     campus = "澳洲" if data.get("campus") == "australia" else "马来西亚"
     today = data.get("today") or items[0]["date"]
     this_year = int(today[:4])
     scope = (f" {year} 年" if year else "") + PERIOD_ZH.get(period or "", "")
-    lines = [f"{campus}校区{scope or '接下来'}的日期："]
+    lines = [f"{campus}校区{header}" if header else f"{campus}校区{scope or '接下来'}的日期："]
+    if note:
+        lines.append(note)
     for i in items[:KEY_DATES_SHOWN]:
         when = _md(i["date"], this_year)
         if i.get("end"):
@@ -1233,14 +1363,20 @@ def format_key_dates(data: dict[str, Any], kinds: tuple[str, ...], holidays: tup
             what = f"{holiday_label(i['name'])}，{KEY_DATE_ZH['holiday']}"
         else:
             what = KEY_DATE_ZH[i["kind"]]
-        period = PERIOD_ZH.get(i.get("period") or "", i.get("period") or "")
+        term = PERIOD_ZH.get(i.get("period") or "", i.get("period") or "")
         extra = ""
         if i["kind"] != "holiday" and i.get("name"):
             extra = ITEM_NAME_ZH.get(i["name"], i["name"])
-        meta = " · ".join(p for p in (period, extra) if p)
-        note = "（进行中）" if i["date"] <= today else ""
-        lines.append(f"· {when} {what}" + (f"（{meta}）" if meta else "") + note)
-    if (year or period) and len(items) > KEY_DATES_SHOWN:
+        meta = " · ".join(p for p in (term, extra) if p)
+        days = (datetime.date.fromisoformat(i["date"]) - datetime.date.fromisoformat(today)).days
+        if days <= 0:
+            state = "（进行中）" if i.get("end") else "（今天）"
+        else:
+            state = f"（还有 {days} 天）" if countdown else ""
+        lines.append(f"· {when} {what}" + (f"（{meta}）" if meta else "") + state)
+    if "exams" in kinds and any(i["kind"] == "exams" for i in items[:KEY_DATES_SHOWN]) and campus == "马来西亚":
+        lines.append(EXAM_NOTE)
+    if (year or period or window) and len(items) > KEY_DATES_SHOWN:
         # A year or a semester was asked for, so a cut list must not read as the whole of it.
         lines.append(f"还有 {len(items) - KEY_DATES_SHOWN} 个日期，在下面的全部日期里")
     used = {i["source"] for i in items[:KEY_DATES_SHOWN]}
@@ -1269,6 +1405,13 @@ async def key_dates(session: aiohttp.ClientSession, question: str, budget_s: flo
     if not data:
         return HubError(f"/key-dates {status}") if _down(status) else None
     period, year = date_scope(question)
+    today = datetime.date.fromisoformat(data.get("today") or datetime.date.today().isoformat())
+    if year is None:
+        year = next((today.year + n for w, n in (("今年", 0), ("明年", 1), ("后年", 2)) if w in low), None)
+    # 2月开学 names an intake, not a month to search, so only holidays and the whole calendar take a window.
+    window = date_window(low, today) if "holiday" in kinds and not holidays else None
     # Public holidays carry no teaching period. Without a date window the bot
     # cannot confidently attach them to a semester.
-    return format_key_dates(data, kinds, holidays, period=period, year=year)
+    return format_key_dates(data, kinds, holidays, period=period, year=None if window else year, window=window,
+                            countdown=any(w in low for w in ("还有多久", "还有几天", "多少天", "还有多少")),
+                            note=SCHOOL_BREAK_NOTE if any(w in low for w in SCHOOL_BREAK) else "")

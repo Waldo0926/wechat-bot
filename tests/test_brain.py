@@ -402,13 +402,46 @@ def test_the_taught_answer_stays_when_the_hub_has_no_dates(b, monkeypatch):
     assert "Principal Dates" in say(b, USER, "什么时候放假")[0].text
 
 
-def test_other_date_questions_keep_the_taught_answer_first(b, monkeypatch):
+def test_other_date_questions_keep_the_taught_answer(b, monkeypatch):
     say(b, ADMIN, "教 期末考试什么时候 | 看自己的 Assessment 时间表 | https://www.monash.edu/x")
 
     async def dates(http, q):
         return hub.HubAnswer("strong", "· 11月9日 期末考核", "key_dates")
     monkeypatch.setattr(hub, "key_dates", dates)
-    assert "Assessment" in say(b, USER, "期末考试什么时候")[0].text
+    # Asking only for the date gets it, then the taught answer; anything more is the taught answer's.
+    reply = say(b, USER, "期末考试什么时候")[0].text
+    assert reply.index("11月9日") < reply.index("Assessment")
+    say(b, ADMIN, "教 期末考试时间冲突怎么办 | 联系老师改时间")
+    assert "11月9日" not in say(b, USER, "期末考试时间冲突怎么办")[0].text
+
+
+def test_dates_come_without_a_taught_answer_that_adds_nothing(b, monkeypatch):
+    say(b, ADMIN, "教 什么时候开学 | 看 Principal Dates | https://www.monash.edu.my/principal-dates-x")
+    say(b, ADMIN, "教 怎么退课 | " + "在 WES 退课，" * 100)
+
+    async def dates(http, q):
+        return hub.HubAnswer("strong", "· 3月1日 新学期开学", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    assert "Principal Dates" not in say(b, USER, "什么时候开学")[0].text
+    reply = say(b, USER, "退课截止")[0].text
+    assert "3月1日" in reply and len(reply.encode()) <= config.REPLY_BYTES
+
+
+def test_when_to_enrol_keeps_the_taught_answer(b, monkeypatch):
+    say(b, ADMIN, "教 什么时候选课 | 选课用 WES")
+
+    async def dates(http, q):
+        return hub.HubAnswer("strong", "· 1月6日 Allocate+ 开始填上课时间偏好", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    assert "WES" in say(b, USER, "什么时候选课")[0].text
+
+
+def test_one_word_about_the_calendar_reaches_the_hub(b, monkeypatch):
+    async def dates(http, q):
+        return hub.HubAnswer("strong", "· 12月25日 圣诞节", "key_dates")
+    monkeypatch.setattr(hub, "key_dates", dates)
+    for q in ("假期", "放假", "公假", "开学", "复习周", "O week", "sem break", "这学期什么时候结束"):
+        assert "12月25日" in say(b, "mp:" + q, q)[0].text, q
 
 
 def test_a_question_taught_word_for_word_is_answered_surely_despite_a_tie(b):

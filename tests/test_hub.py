@@ -121,6 +121,7 @@ def test_without_i18n_files_everything_stays_english():
 
 # ---- the unit summary, and falling back to an earlier Handbook year ---------------------------------
 import asyncio
+import datetime
 import time
 
 import aiohttp
@@ -754,15 +755,17 @@ def test_a_named_holiday_is_a_date_question(question):
 
 
 @pytest.mark.parametrize("question", ["接下来有哪些假期？", "有什么假期", "最近有什么假", "下一个假期是什么时候",
-                                      "next holiday"])
+                                      "next holiday", "假期", "放假", "假期安排", "下次放假", "明年假期", "holidays"])
 def test_a_list_of_holidays_is_a_date_question(question):
-    assert hub.date_kinds(question) == ("holiday",)
+    # 假期 is the mid-semester break too, as on the Hub's page; only 公共假期 leaves it out.
+    assert hub.date_kinds(question) == ("mid_break", "holiday")
+    assert hub.date_kinds("公共假期") == hub.date_kinds("public holiday") == ("holiday",)
 
 
 @pytest.mark.parametrize("question", ["哪些课要考试", "下个学期选课", "最近选课要注意什么", "假期去哪玩",
-                                      "放假期间能打工吗", "最近请病假要什么证明", "下周一放假吗"])
+                                      "放假期间能打工吗", "最近请病假要什么证明", "假期有什么活动", "有什么假期工作",
+                                      "圣诞节图书馆关门吗", "假期调课", "寒假有什么课", "开学要带什么", "考试周图书馆开到几点"])
 def test_list_words_alone_do_not_ask_for_dates(question):
-    # "下周一放假吗" stays with the taught answer about Selangor's holidays.
     assert hub.date_kinds(question) is None
 
 
@@ -823,7 +826,7 @@ def test_scoped_withdrawal_uses_the_requested_teaching_period(monkeypatch):
 
 
 def test_semester_break_question_does_not_default_to_public_holidays():
-    assert hub.date_kinds("这学期什么时候放假") is None
+    assert hub.date_kinds("这学期什么时候放假") == ("mid_break", "exams")
     assert hub.date_kinds("这学期期中假什么时候") == ("mid_break",)
     assert hub.date_kinds("这学期考完什么时候放假") == ("exams",)
     assert hub.date_kinds("这学期有哪些公共假期") == ("holiday",)
@@ -858,3 +861,86 @@ def test_a_cut_list_for_a_named_year_says_how_many_are_left():
     text = hub.format_key_dates(data, ("holiday",), year=2027).text
     assert text.startswith("马来西亚校区 2027 年的日期：") and "还有 2 个日期" in text
     assert "还有" not in hub.format_key_dates(data, ("holiday",)).text
+
+
+@pytest.mark.parametrize("question,kinds", [
+    ("开学", ("orientation", "teaching_start")),
+    ("迎新周", ("orientation", "teaching_start")),
+    ("O week", ("orientation", "teaching_start")),
+    ("期中假", ("mid_break",)),
+    ("sem break", ("mid_break",)),
+    ("复习周", ("swot_vac",)),
+    ("考试周", ("exam_timetable", "swot_vac", "exams")),
+    ("出成绩", ("results",)),
+    ("什么时候出成绩", ("results",)),
+    ("补考成绩什么时候出", ("deferred_timetable", "deferred_exams", "deferred_results", "rescheduled_exams")),
+    ("census date", ("census",)),
+    ("退课截止", ("census", "withdraw", "teaching_end")),
+    ("寒假", ("exams", "teaching_start")),
+    ("学期安排", ("teaching_start", "teaching_end", "exams")),
+    ("圣诞节", ("holiday",)),
+    ("最近有什么截止日期", hub.DEADLINES),
+])
+def test_a_topic_alone_asks_for_its_dates(question, kinds):
+    assert hub.only_asks_date(question)
+    assert hub.date_kinds(question) == kinds
+
+
+@pytest.mark.parametrize("question", ["退课", "选课", "补考", "考试", "毕业典礼", "语言班", "allocate", "census date是什么",
+                                      "春节快乐", "census date之后还能退课吗"])
+def test_a_topic_that_asks_how_is_not_a_date_question(question):
+    assert hub.date_kinds(question) is None
+
+
+def test_the_date_pattern_stays_fast_on_long_messages():
+    import time
+    start = time.monotonic()
+    for text in ("下个月假期安排" * 300 + "x", "1" * 2000 + "y", " ! " * 700 + "z"):
+        assert not hub.only_asks_date(text)
+    assert time.monotonic() - start < 1
+
+
+@pytest.mark.parametrize("question,window", [
+    ("明天放假吗", ("2026-12-25", "2026-12-25")),
+    ("下周一放假吗", ("2026-12-28", "2026-12-28")),
+    ("周三放假吗", ("2026-12-30", "2026-12-30")),
+    ("下周放假吗", ("2026-12-28", "2027-01-03")),
+    ("这个月放假吗", ("2026-12-01", "2026-12-31")),
+    ("下个月有假期吗", ("2027-01-01", "2027-01-31")),
+    ("二月放假几天", ("2027-02-01", "2027-02-28")),
+    ("十二月有什么假期", ("2026-12-01", "2026-12-31")),
+    ("2028年2月有什么假期", ("2028-02-01", "2028-02-29")),
+    ("2月6号放假吗", ("2027-02-06", "2027-02-06")),
+    ("2月30号放假吗", None),
+    ("十月入学什么时候放假", None),
+    ("什么时候放假", None),
+])
+def test_the_days_a_holiday_question_names(question, window):
+    got = hub.date_window(question, datetime.date(2026, 12, 24))      # a Thursday
+    assert (got and (got[0].isoformat(), got[1].isoformat())) == window
+
+
+def _ask_dates(monkeypatch, question, today="2026-12-24"):
+    async def call(*args, **kwargs):
+        return 200, {**HOLIDAY_DATES, "today": today}
+    monkeypatch.setattr(hub, "_call", call)
+    return asyncio.run(hub.key_dates(None, question))
+
+
+def test_a_holiday_question_about_one_day_is_answered_for_that_day(monkeypatch):
+    tomorrow = _ask_dates(monkeypatch, "明天放假吗").text
+    assert "明天（12月25日）的日期" in tomorrow and "圣诞节" in tomorrow and "元旦" not in tomorrow
+    none = _ask_dates(monkeypatch, "下周一放假吗").text
+    assert "校历上没有写下周一（12月28日）放假，接下来的日期" in none and "元旦" in none
+    # The calendar ends on 1 January here, so it cannot say there is no holiday in May.
+    assert _ask_dates(monkeypatch, "5月有假期吗") is None
+
+
+def test_how_long_until_the_holiday(monkeypatch):
+    assert "圣诞节 Christmas Day，学校休息（还有 1 天）" in _ask_dates(monkeypatch, "还有多久放假").text
+    assert "圣诞节 Christmas Day，学校休息（今天）" in _ask_dates(monkeypatch, "今天放假吗", "2026-12-25").text
+
+
+def test_next_year_is_the_year_after_the_hubs_today(monkeypatch):
+    text = _ask_dates(monkeypatch, "明年假期").text
+    assert "2027 年的日期" in text and "元旦" in text and "圣诞节" not in text
