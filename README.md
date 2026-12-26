@@ -1,6 +1,6 @@
 # wechat-bot: 马莫百科 Q&A bot
 
-> This is the repository the bot is deployed from, with the latest features. [mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot) is an earlier public copy and may be behind. Keep tokens, chats and deployment values out of issues.
+> This is the active repository the bot is deployed from. Keep tokens, chats and deployment values out of issues.
 
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
 [![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWaldo0926%2Fuptime%2FHEAD%2Fapi%2Fmumguide-bot%2Fuptime.json)](https://waldo0926.github.io/uptime/history/mumguide-bot)
