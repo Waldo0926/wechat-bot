@@ -1,6 +1,6 @@
 # wechat-bot：马莫百科问答机器人
 
-> 这是机器人实际部署所用的仓库，功能最新。[mumguide-wechat-bot](https://github.com/Waldo0926/mumguide-wechat-bot) 是早期的公开副本，可能落后于这里。令牌、聊天记录和部署数据不要放进 issue。
+> 这是机器人实际部署所用的现役仓库。令牌、聊天记录和部署数据不要放进 issue。
 
 [![tests](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml/badge.svg)](https://github.com/Waldo0926/wechat-bot/actions/workflows/test.yml)
 [![在线率](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWaldo0926%2Fuptime%2FHEAD%2Fapi%2Fmumguide-bot%2Fuptime.json)](https://waldo0926.github.io/uptime/history/mumguide-bot)
