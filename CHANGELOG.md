@@ -5,7 +5,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
-- Questions from the website and the App that nothing answers can now go to the owner: `/web/ask` takes `forward`, and `replies` returns what was written back. At most `WXBOT_WEB_PENDING_DAILY` (20) a day in total. / 网站和 App 上答不上来的问题可以转给作者了：`/web/ask` 支持 `forward`，用 `replies` 取回复。全部访客一天最多转 `WXBOT_WEB_PENDING_DAILY`（默认 20）条。
+- Questions from the website and the App that nothing answers can now go to the owner: `/web/ask` takes `forward`, and `replies` returns what was written back. Close together ones reach him as one list. / 网站和 App 上答不上来的问题可以转给作者了：`/web/ask` 支持 `forward`，用 `replies` 取回复。来得密时合成一条列表发给作者。
 - Answer short calendar questions with the dates from Monash Hub. A topic on its own ("假期", "开学", "复习周") now counts as asking when; "什么时候开学", "退课截止" and "毕业典礼时间" show the dates before the taught answer; "明天放假吗", "下周一放假吗" and "1月有什么假期" look at those days only; "什么时候出成绩" lists only the results dates. / 问日期的短句直接回 Monash Hub 上的日期。只写「假期」「开学」「复习周」也算问日期，「什么时候开学」「退课截止」「毕业典礼时间」先给日期再给已有的问答，「明天放假吗」「下周一放假吗」「1月有什么假期」只看那几天，「什么时候出成绩」只列出成绩的日期。
 - Names of other universities, "level 3" and dates are also recognised when Chinese is written right next to them, as in "nottingham大学" and "选level 3". / 外校名字、「level 3」和日期前后紧跟中文时也能认出来，例如「nottingham大学」「选level 3」。
 - `import-qa` no longer makes the whole index again when it runs with another vector model than the index was built with, and `deploy/cli.sh` runs server commands with the service's `.env`. / `import-qa` 用的向量模型与索引不同时不再重算整个索引。新增 `deploy/cli.sh`，在服务器上运行命令时加载服务的 `.env`。

@@ -1084,11 +1084,6 @@ class KB:
         return self.db.execute("SELECT COUNT(*) FROM pending WHERE user_id=? AND created_at>=?",
                                (user_id, since)).fetchone()[0]
 
-    def pending_since_prefix(self, prefix: str, since: float) -> int:
-        """pending_since over every user id that starts with prefix."""
-        return self.db.execute("SELECT COUNT(*) FROM pending WHERE user_id LIKE ? AND created_at>=?",
-                               (prefix + "%", since)).fetchone()[0]
-
     def has_open_pending(self, user_id: str) -> bool:
         return self.db.execute("SELECT 1 FROM pending WHERE status='open' AND user_id=? LIMIT 1",
                                (user_id,)).fetchone() is not None

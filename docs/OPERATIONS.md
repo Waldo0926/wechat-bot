@@ -180,7 +180,7 @@ nginx like the 公众号's does. The bearer token is the only thing that lets a 
 list like one from the 公众号 (route `forwarded`), and the owner answers it the same way (`答 N ...` or quoting the
 note). Nothing is pushed to the visitor: the website and the App call again with `"replies": true` and the same
 visitor id and get the replies of the last 30 days. Small talk, noise and adverts are not forwarded, one visitor gets
-`WXBOT_PENDING_DAILY` (5) a day, and all web visitors together `WXBOT_WEB_PENDING_DAILY` (20). Without `forward`
+`WXBOT_PENDING_DAILY` (5) a day. There is no cap across visitors: notes about web questions reach the owner at most once every `WXBOT_WEB_NOTE_GAP_S` (600) seconds, the ones in between as one list. Without `forward`
 the route behaves as before. Web visitors are logged as `web:<hash>` (a hash of the browser's
 id, never the id itself) and purged on the same schedule as everything else (§8). One visitor gets 8 questions a
 minute, like everyone else.

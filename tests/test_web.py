@@ -151,12 +151,19 @@ def test_remarks_are_not_forwarded_from_the_web(env):
     assert kb.open_pending() == []
 
 
-def test_forwards_from_the_web_have_a_limit_of_their_own(env, monkeypatch):
-    kb, _, api = env
-    monkeypatch.setattr(config, "WEB_PENDING_DAILY", 1)
-    assert run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))[1]["route"] == "forwarded"
-    body = run(api, send(question="宿舍的洗衣机怎么付钱", visitor="v2", forward=True))[1]
-    assert body["route"] == "miss" and len(kb.open_pending()) == 1
+def test_close_together_web_questions_reach_the_owner_as_one_list(env):
+    kb, brain, api = env
+    brain.admins.add("boss@im.wechat")
+    run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))
+    first = kb.open_pending()[0]["created_at"] + config.PENDING_QUIET_S + 1
+    assert len(brain.due_notes(now=first)) == 1
+
+    run(api, send(question="宿舍的洗衣机怎么付钱", visitor="v2", forward=True))
+    run(api, send(question="校医院周末开不开门诊挂号", visitor="v3", forward=True))
+    assert brain.due_notes(now=first + 100) == []
+    [digest] = brain.due_notes(now=first + config.WEB_NOTE_GAP_S)
+    assert "有 2 个问题" in digest.text and "洗衣机" in digest.text and "挂号" in digest.text
+    assert brain.due_notes(now=first + 3 * config.WEB_NOTE_GAP_S) == []
 
 
 def test_the_owners_answer_waits_for_the_same_visitor(env):

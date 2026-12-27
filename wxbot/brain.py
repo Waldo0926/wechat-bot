@@ -1148,9 +1148,6 @@ class Brain:
         since = time.time() - 86400
         if config.PENDING_DAILY and self.kb.pending_since(user_id, since) >= config.PENDING_DAILY:
             return False
-        prefix = user_id.split(":", 1)[0] + ":"
-        if config.WEB_PENDING_DAILY and self.kb.pending_since_prefix(prefix, since) >= config.WEB_PENDING_DAILY:
-            return False
         self.kb.add_pending(user_id, question, noted=False)
         return True
 
@@ -1159,13 +1156,30 @@ class Brain:
         one has every line the person sent that the bot could not answer, and what else they said then."""
         now = now or time.time()
         outs = []
-        for p in self.kb.due_pending(config.PENDING_QUIET_S, now):
+        due = self.kb.due_pending(config.PENDING_QUIET_S, now)
+        web = [p for p in due if p["user_id"].startswith("web:")]
+        if web and now - float(self.kb.kv_get("web_noted_at") or 0) >= config.WEB_NOTE_GAP_S:
+            self.kb.kv_set("web_noted_at", str(now))
+        else:
+            due, web = [p for p in due if p not in web], []      # they stay unnoted until the gap is over
+        if len(web) > 1:
+            due = [p for p in due if p not in web]
+            for p in web:
+                self.kb.mark_noted(p["id"], p["parts"])
+            outs.extend(Out(a, self._web_digest(web)) for a in self.note_targets())
+        for p in due:
             self.kb.mark_noted(p["id"], p["parts"])
             lines = p["question"].split("\n")
             around = [q for q in self.kb.said_between(p["user_id"], p["created_at"] - 300, now) if q not in lines]
             note = self._note(p["id"], p["user_id"], p["question"], around[-5:], again=p["noted"] > 0)
             outs.extend(Out(a, note) for a in self.note_targets())
         return outs
+
+    @staticmethod
+    def _web_digest(rows: list) -> str:
+        listed = "\n".join(f"#{p['id']} {p['question'][:80]}" for p in rows[:20])
+        more = f"\n另有 {len(rows) - 20} 条，发「待答」查看" if len(rows) > 20 else ""
+        return f"❓ 网站/App 有 {len(rows)} 个问题等你回复\n{listed}{more}\n\n回复「答 编号 你的答案」，「忽略 编号」跳过。"
 
     @staticmethod
     def _note(pid: int, user_id: str, question: str, around: list[str] = (), again: bool = False) -> str:
