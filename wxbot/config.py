@@ -93,6 +93,9 @@ PENDING_MERGE_S = float(os.environ.get("WXBOT_PENDING_MERGE_S", "1800"))
 SCREEN = os.environ.get("WXBOT_SCREEN", "1") != "0"
 # How many questions one person can have forwarded to the owner in 24 hours. 0: no limit.
 PENDING_DAILY = int(os.environ.get("WXBOT_PENDING_DAILY", "5") or 0)
+# The same across everyone on the website and the App together. A web visitor id is made up by the client,
+# so the per-person limit alone would not stop someone filling the owner's chat.
+WEB_PENDING_DAILY = int(os.environ.get("WXBOT_WEB_PENDING_DAILY", "20") or 0)
 
 # The MonashGuide personal account through jwping/wxbot (container wxbot-wechat). Empty API = off.
 # The callback listens on the docker bridge so only the container (and the host) can reach it; the

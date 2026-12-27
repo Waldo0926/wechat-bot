@@ -176,9 +176,12 @@ The Hub's API runs in a Docker container, which cannot reach this host's `127.0.
 nginx like the 公众号's does. The bearer token is the only thing that lets a caller in; without it the route answers
 401, and with `WXBOT_WEB_SECRET` empty it does not exist. The same setup keeps working after a move (§9).
 
-What it does not do: a question the bot cannot answer is **not** forwarded to the owner from the website. The
-visitor may have closed the tab and cannot be reached later, so the panel asks them to send the question to the
-公众号, where the usual 待答 flow can answer them. Web visitors are logged as `web:<hash>` (a hash of the browser's
+**Forwarding to the owner.** With `"forward": true` in the request, a question nothing answers goes into the 待答
+list like one from the 公众号 (route `forwarded`), and the owner answers it the same way (`答 N ...` or quoting the
+note). Nothing is pushed to the visitor: the website and the App call again with `"replies": true` and the same
+visitor id and get the replies of the last 30 days. Small talk, noise and adverts are not forwarded, one visitor gets
+`WXBOT_PENDING_DAILY` (5) a day, and all web visitors together `WXBOT_WEB_PENDING_DAILY` (20). Without `forward`
+the route behaves as before. Web visitors are logged as `web:<hash>` (a hash of the browser's
 id, never the id itself) and purged on the same schedule as everything else (§8). One visitor gets 8 questions a
 minute, like everyone else.
 

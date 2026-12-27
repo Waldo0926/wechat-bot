@@ -423,6 +423,8 @@ def _split_answer(rest: str) -> tuple[str, str | None]:
 
 
 def _short(user_id: str) -> str:
+    if user_id.startswith("web:"):
+        return "网站/App 访客 " + user_id[4:10]
     if user_id.startswith("mp:"):
         return "公众号用户 " + user_id[3:11]
     if user_id.startswith("pc:"):
@@ -434,6 +436,8 @@ def _short(user_id: str) -> str:
 
 def _short_person(person: str) -> str:
     """Short label for a normalised person_key (used in 黑名单 and block confirmations)."""
+    if person.startswith("web:"):
+        return "网站/App 访客 " + person[4:10]
     if person.startswith("mp:"):
         return "公众号用户 " + person[3:11]
     if person.startswith("pc:"):
@@ -450,6 +454,13 @@ def _waited(created_at: float, now: float | None = None) -> str:
 def saved_admins(kb: KB) -> list[str]:
     """Admins added with a pairing code (the kv row bot.admins_for also reads); the QR scanner is not in it."""
     return [a for a in kb.kv_get("admins").split(",") if a]
+
+
+def _unpushed(user_id: str) -> str:
+    """For the owner, when a reply cannot be sent now."""
+    if user_id.startswith("web:"):
+        return "对方是在网站或 App 上问的，下次打开提问时会看到"
+    return "对方是公众号用户，没法主动推送，他下次发消息时会看到"
 
 
 def _in_group(user_id: str) -> bool:
@@ -476,8 +487,9 @@ def asks_to_join(text: str) -> bool:
 
 
 def _can_push(user_id: str) -> bool:
-    """A personal 订阅号 can only answer inside the 5s window of a user's own message."""
-    return not user_id.startswith("mp:")
+    """A personal 订阅号 can only answer inside the 5s window of a user's own message, and a web visitor
+    only sees a reply when they open the Ask panel again."""
+    return not user_id.startswith(("mp:", "web:"))
 
 
 def _conflict_note(taken: list[tuple[str, int]], show: int = 3) -> str:
@@ -1121,6 +1133,26 @@ class Brain:
                               f"这个问题我还答不上来 🙏 已经转给 {config.OWNER_NAME}，{later}。\n"
                               f"📘 Monash Hub：{config.HUB_SITE}\n{MAMO_ARCHIVE}"))]
         return outs
+
+    def forward_web(self, user_id: str, question: str, detail: str = "") -> bool:
+        """Put a question from the website or the App in the 待答 list. True when it is waiting for the
+        owner. It gets its own number (no merging with the visitor's other questions) and its note goes
+        out with the next due_notes."""
+        owner_topic = detail.startswith(FORWARD_DETAIL)
+        if self.kb.user_mode(user_id):
+            return False
+        if config.SCREEN and not owner_topic and (triage.screen_early(question) or triage.screen_miss(question)):
+            return False
+        if any(p["user_id"] == user_id and p["question"] == question for p in self.kb.open_pending(200)):
+            return True
+        since = time.time() - 86400
+        if config.PENDING_DAILY and self.kb.pending_since(user_id, since) >= config.PENDING_DAILY:
+            return False
+        prefix = user_id.split(":", 1)[0] + ":"
+        if config.WEB_PENDING_DAILY and self.kb.pending_since_prefix(prefix, since) >= config.WEB_PENDING_DAILY:
+            return False
+        self.kb.add_pending(user_id, question, noted=False)
+        return True
 
     def due_notes(self, now: float | None = None) -> list[Out]:
         """The notes to Waldo for questions nothing has been added to for PENDING_QUIET_S seconds: each
@@ -2100,10 +2132,10 @@ class Brain:
                 if merged:
                     return ("✅ 已回复提问人。这条是几句合起来的，没有记成问答；想让机器人以后会答，用「教 问题 | 答案」。"
                             if _can_push(p["user_id"]) else
-                            "✅ 已记下回复。对方是公众号用户，没法主动推送，他下次发消息时会看到。这条是几句合起来的，没有记成问答。")
+                            f"✅ 已记下回复。{_unpushed(p['user_id'])}。这条是几句合起来的，没有记成问答。")
                 if _can_push(p["user_id"]):
                     return f"✅ 已回复提问人，并记为问答 #{qa_id}"
-                return f"✅ 已记为问答 #{qa_id}。对方是公众号用户，没法主动推送，他下次发消息时会看到你的回复。"
+                return f"✅ 已记为问答 #{qa_id}。{_unpushed(p['user_id'])}。"
 
         if cmd == "查":
             if not rest:
