@@ -349,29 +349,27 @@ class Out:
 
 
 def intro(group: bool = False, allow_forward: bool = True) -> str:
-    how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我就行，比如："
-    tail = f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。" if allow_forward else ""
+    how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我，比如："
+    tail = (f"\n\n答不上来的我会转给作者 {config.OWNER_NAME}。想直接找真人，发「转人工」加上你的问题，比如：转人工 学分减免被拒了怎么办\n"
+            "着急的话加微信 MonashGuide。") if allow_forward else ""
     return (
-        "你好，我是 Monash 问答小助手 🤖\n"
+        "你好，这里是「马莫百科」微信公众号的问答助手 🤖\n"
+        "由马莫在读学生维护，不是 Monash 官方账号。\n\n"
         f"{how}\n"
-        "· 课程：FIT2102 有期末考试吗 / 编程范式学什么 / FIT1045 的先修课\n"
-        "· 学位：C2001 要修多少学分 / 计算机科学学士有哪些专业方向\n"
-        "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
-        "· 新生和家长：怎么报到 / 学费怎么交 / 从机场怎么去学校\n"
-        "· “马莫百科”公众号写过的内容\n"
-        + ("回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实；"
-           "有些回答是大模型从这些资料里原样摘出的句子，会标出处，不会改写或补充。"
-           if config.RAG else
-           "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。")
-        + f"{tail}\n"
-        f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
+        "· FIT2102 有期末考试吗\n"
+        "· 怎么申请特殊考虑\n"
+        "· 学生签证怎么续签\n"
+        "· 从机场怎么去学校\n\n"
+        "课程、学位、学费、签证、日期和校园生活都可以问。答案来自学校手册、Monash 官网和马莫百科写过的内容，附链接，重要的事请点开原文核对。"
+        f"{tail}\n"
+        f"📘 Monash Hub：{config.HUB_SITE}"
     )
 
 
 def intro_short(allow_forward: bool = True) -> str:
-    """Tacked onto a custom 关注语, which already invites questions - just show what to ask."""
-    tail = f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n" if allow_forward else ""
-    return ("🤖 自动问答已开启，可以直接问，比如：\n"
+    """Tacked onto a custom 关注语, which already invites questions - just say who answers and what to ask."""
+    tail = f"答不上来的会转给作者 {config.OWNER_NAME}，想直接找真人就发「转人工」加上你的问题。\n" if allow_forward else ""
+    return ("🤖 自动问答已开启。这里是「马莫百科」微信公众号的问答助手，由马莫在读学生维护，不是 Monash 官方账号。可以直接问，比如：\n"
             "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
             f"{tail}"
