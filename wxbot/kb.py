@@ -1174,6 +1174,16 @@ class KB:
             self.db.executemany("UPDATE outbox SET delivered_at=? WHERE id=?", [(time.time(), r["id"]) for r in rows])
         return [(r["created_at"], r["text"]) for r in rows]
 
+    def web_replies(self, user_id: str, max_age_s: float) -> list[tuple[float, str]]:
+        """Every reply for a web visitor from the last max_age_s, marked delivered. They are handed out again
+        on the next call: the page that asked may be closed before the reader sees them."""
+        since = time.time() - max_age_s
+        rows = self.db.execute("SELECT created_at, text FROM outbox WHERE user_id=? AND created_at>=? ORDER BY id",
+                               (user_id, since)).fetchall()
+        self.db.execute("UPDATE outbox SET delivered_at=? WHERE user_id=? AND delivered_at IS NULL AND created_at>=?",
+                        (time.time(), user_id, since))
+        return [(r["created_at"], r["text"]) for r in rows]
+
     def expired_outbox(self, max_age_s: float) -> int:
         return self.db.execute("SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL AND created_at<?",
                                (time.time() - max_age_s,)).fetchone()[0]

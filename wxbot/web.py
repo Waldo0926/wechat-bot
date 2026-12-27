@@ -4,9 +4,9 @@ Monash Hub's backend calls this with a bearer token (WXBOT_WEB_SECRET); a browse
 Brain.answer's, with the two WeChat-only lines taken off: 「回复人工」, which means nothing on a web page, and
 "Monash Hub 上查看更多", which would send a reader on Monash Hub to Monash Hub.
 
-Nothing is forwarded to the owner from here. A visitor on the website cannot be answered later (no push, and
-they may have closed the tab), so a miss comes back as route "miss" and the website asks them to send the
-question to the 公众号, where the owner's answer can reach them.
+With "forward": true, a question nothing answers goes into the owner's 待答 list like one from the 公众号, and
+comes back as route "forwarded". There is no push to a browser or the App, so they ask again with "replies":
+true and the same visitor id, and get what the owner has written back in the last OUTBOX_DAYS.
 
 Visitor ids are hashed before they are logged, and logged as "web:<hash>", so the log never holds what the
 website sent and a web visitor is never confused with a 公众号 openid.
@@ -63,8 +63,12 @@ class WebAPI:
             body = await request.json()
             question = str(body.get("question", "")).strip()[:MAX_QUESTION]
             raw_visitor = str(body.get("visitor", "")).strip()[:64]
+            wants_replies = body.get("replies") is True
+            may_forward = body.get("forward") is True
         except (ValueError, AttributeError):
             return web.json_response({"error": "bad request"}, status=400)
+        if wants_replies and raw_visitor:
+            return self._replies(visitor_id(raw_visitor))
         if not question or not raw_visitor:
             return web.json_response({"error": "bad request"}, status=400)
 
@@ -88,6 +92,13 @@ class WebAPI:
             log.warning("web: answer took over %.1fs", config.WEB_TIMEOUT)
             reply, route, detail = None, "timeout", ""
         self.kb.log(user, question, route, detail)
+        if route == "miss" and may_forward and self.brain.forward_web(user, question, detail):
+            return web.json_response({"route": "forwarded", "reply": None})
         if route in ("miss", "hub_down", "timeout") or not reply:
             return web.json_response({"route": route, "reply": None})
         return web.json_response({"route": route, "reply": for_web(reply)})
+
+    def _replies(self, user: str) -> web.Response:
+        found = self.kb.web_replies(user, config.OUTBOX_DAYS * 86400)
+        return web.json_response({"replies": [{"at": at, "text": for_web(text)} for at, text in found],
+                                  "waiting": self.kb.has_open_pending(user)})

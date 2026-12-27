@@ -13,7 +13,7 @@ from typing import Any
 import aiohttp
 
 from . import config, ilink, mp, pcwx, rag, watch
-from .web import WebAPI
+from .web import PREFIX as WEB_PREFIX, WebAPI
 from .alerts import AlertHandler
 from .brain import Brain, Out
 from .kb import KB
@@ -345,7 +345,7 @@ class Bot:
         """Send every message; True only when all of them went out (or were queued for the 公众号)."""
         ok = True
         for o in outs:
-            if o.to.startswith(mp.PREFIX):
+            if o.to.startswith((mp.PREFIX, WEB_PREFIX)):
                 self.kb.queue_outbox(o.to, o.text)
                 continue
             if o.to.startswith(pcwx.PREFIX):
@@ -450,7 +450,7 @@ async def run() -> None:
                 return await ilink_bot.deliver(outs)
             ok = True
             for o in outs:
-                if o.to.startswith(mp.PREFIX):
+                if o.to.startswith((mp.PREFIX, WEB_PREFIX)):
                     kb.queue_outbox(o.to, o.text)
                 elif o.to.startswith(pcwx.PREFIX):
                     ok = await deliver_pc(pc, o) and ok

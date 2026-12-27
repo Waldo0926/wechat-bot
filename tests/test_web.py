@@ -117,3 +117,70 @@ def test_a_slow_answer_times_out_as_a_miss(env, monkeypatch):
 def test_for_web_drops_only_the_wechat_lines():
     text = "答案\n🔗 https://x\n📘 Monash Hub 上查看更多：https://h/search?q=1" + ask_owner_tail()
     assert web.for_web(text) == "答案\n🔗 https://x"
+
+
+def send(**body):
+    async def go(c):
+        r = await c.post("/web/ask", json={"visitor": "v1", **body}, headers=AUTH)
+        return r.status, await r.json()
+    return go
+
+
+def test_a_miss_goes_to_the_owner_when_the_caller_asks_for_it(env):
+    kb, brain, api = env
+    brain.admins.add("boss@im.wechat")
+    status, body = run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))
+    assert (status, body) == (200, {"route": "forwarded", "reply": None})
+    [pending] = kb.open_pending()
+    assert pending["user_id"] == web.visitor_id("v1")
+    [note] = brain.due_notes(now=pending["created_at"] + config.PENDING_QUIET_S + 1)
+    assert "网站/App 访客" in note.text and "健身房" in note.text
+
+
+def test_the_same_question_is_forwarded_once(env):
+    kb, _, api = env
+    for _ in range(2):
+        assert run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))[1]["route"] == "forwarded"
+    assert len(kb.open_pending()) == 1
+
+
+def test_remarks_are_not_forwarded_from_the_web(env):
+    kb, _, api = env
+    for remark in ("哈哈哈哈", "我好累"):
+        assert run(api, send(question=remark, forward=True))[1]["route"] != "forwarded"
+    assert kb.open_pending() == []
+
+
+def test_close_together_web_questions_reach_the_owner_as_one_list(env):
+    kb, brain, api = env
+    brain.admins.add("boss@im.wechat")
+    run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))
+    first = kb.open_pending()[0]["created_at"] + config.PENDING_QUIET_S + 1
+    assert len(brain.due_notes(now=first)) == 1
+
+    run(api, send(question="宿舍的洗衣机怎么付钱", visitor="v2", forward=True))
+    run(api, send(question="校医院周末开不开门诊挂号", visitor="v3", forward=True))
+    assert brain.due_notes(now=first + 100) == []
+    [digest] = brain.due_notes(now=first + config.WEB_NOTE_GAP_S)
+    assert "有 2 个问题" in digest.text and "洗衣机" in digest.text and "挂号" in digest.text
+    assert brain.due_notes(now=first + 3 * config.WEB_NOTE_GAP_S) == []
+
+
+def test_the_owners_answer_waits_for_the_same_visitor(env):
+    kb, brain, api = env
+    brain.admins.add("boss@im.wechat")
+    run(api, send(question="马来西亚校区的健身房怎么办卡", forward=True))
+    [pending] = kb.open_pending()
+    assert run(api, send(replies=True))[1] == {"replies": [], "waiting": True}
+
+    outs = asyncio.run(brain.handle("boss@im.wechat", f"答 {pending['id']} 去 Sports Centre 前台办"))
+    assert "下次打开提问时会看到" in outs[0].text
+    for o in outs:
+        if o.to.startswith(web.PREFIX):
+            kb.queue_outbox(o.to, o.text)
+
+    for _ in range(2):
+        body = run(api, send(replies=True))[1]
+        assert not body["waiting"] and len(body["replies"]) == 1
+        assert "Sports Centre" in body["replies"][0]["text"]
+    assert run(api, send(replies=True, visitor="v2"))[1]["replies"] == []
