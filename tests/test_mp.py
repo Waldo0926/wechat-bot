@@ -204,7 +204,7 @@ def test_a_late_answer_waits_in_the_outbox(env, monkeypatch):
         return first, later
     first, later = run(server, go)
     assert first == mp.LATE
-    assert "Waldo 的回复" in later and "迟到的答案" in later and "小助手" not in later
+    assert "Waldo 的回复" in later and "迟到的答案" in later and "问答助手" not in later
 
 
 def test_late_retries_queue_the_same_answer_only_once(env):

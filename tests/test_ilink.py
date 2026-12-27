@@ -135,7 +135,7 @@ def _dm(text, mid, sender=USER, **extra):
 
 def test_process_answers_dedupes_and_ignores_groups(clawbot):
     asyncio.run(clawbot.process(_dm("你好", 1)))
-    assert clawbot.client.sent[-1][0] == USER and "小助手" in clawbot.client.sent[-1][1]
+    assert clawbot.client.sent[-1][0] == USER and "问答助手" in clawbot.client.sent[-1][1]
     asyncio.run(clawbot.process(_dm("你好", 1)))                                 # same message id
     asyncio.run(clawbot.process(_dm("你好", 2)))                                 # redelivered under a new id
     assert len(clawbot.client.sent) == 1

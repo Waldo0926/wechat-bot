@@ -21,7 +21,7 @@ import logging
 from aiohttp import web
 
 from . import config
-from .brain import SIGN_OFF_REPLY, Brain, ask_owner_tail, is_about_me, is_greeting, sign_off
+from .brain import SIGN_OFF_REPLY, Brain, ask_owner_tail, is_about_me, is_greeting, sign_off, HUMAN_HOW, human_request
 from .kb import KB
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,8 @@ class WebAPI:
             raw_visitor = str(body.get("visitor", "")).strip()[:64]
             wants_replies = body.get("replies") is True
             may_forward = body.get("forward") is True
+            shows_replies = "forward" in body
+            wants_person = body.get("human") is True
         except (ValueError, AttributeError):
             return web.json_response({"error": "bad request"}, status=400)
         if wants_replies and raw_visitor:
@@ -78,6 +80,9 @@ class WebAPI:
         # "谢谢" gets the same short line as in WeChat. "你好" and "你是谁" come back as route "intro" with no
         # reply: the panel introduces itself in the reader's language, and the WeChat introduction talks
         # about the 公众号 the reader is not in.
+        asked = human_request(question)
+        if wants_person or asked is not None:
+            return self._to_owner(user, question if asked is None else asked, wants_person or shows_replies)
         done = sign_off(question)
         if done:
             self.kb.log(user, question, "chat", done)
@@ -97,6 +102,17 @@ class WebAPI:
         if route in ("miss", "hub_down", "timeout") or not reply:
             return web.json_response({"route": route, "reply": None})
         return web.json_response({"route": route, "reply": for_web(reply)})
+
+    def _to_owner(self, user: str, question: str, can_show: bool) -> web.Response:
+        """转人工: nothing is looked up. A bare one asks for the question first."""
+        if not question or not can_show:
+            self.kb.log(user, question or "转人工", "human")
+            return web.json_response({"route": "human", "reply": HUMAN_HOW})
+        self.kb.log(user, question, "human")
+        if self.brain.forward_web(user, question, asked=True):
+            return web.json_response({"route": "forwarded", "reply": None})
+        return web.json_response({"route": "human", "reply": "这条没有转出去。一天最多转 %d 条，写清楚一点再试，"
+                                  "或者直接加微信 MonashGuide" % config.PENDING_DAILY})
 
     def _replies(self, user: str) -> web.Response:
         found = self.kb.web_replies(user, config.OUTBOX_DAYS * 86400)

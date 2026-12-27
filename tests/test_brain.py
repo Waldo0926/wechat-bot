@@ -76,7 +76,7 @@ def test_alias_and_edit(b):
 
 
 def test_greeting_and_rate_limit(b):
-    assert "小助手" in say(b, USER, "你好")[0].text
+    assert "问答助手" in say(b, USER, "你好")[0].text
     for _ in range(8):
         say(b, "spam@x", "你好")
     assert say(b, "spam@x", "你好") == []
@@ -193,7 +193,7 @@ def test_month_and_year_are_not_unit_codes(b):
 def test_greetings_alone_get_the_introduction(b):
     for q in ["你好在吗", "您好！在吗？", "老师您好，请问", "你好呀", "学长你好"]:
         out = say(b, USER, q)
-        assert len(out) == 1 and "Monash 问答小助手" in out[0].text, q
+        assert len(out) == 1 and "「马莫百科」微信公众号的问答助手" in out[0].text, q
     assert not b.kb.open_pending()
     assert not brain_mod.is_greeting("你好，请问学费怎么交")
 
@@ -225,7 +225,7 @@ def test_thanks_and_goodbyes_get_a_short_reply_and_never_reach_the_owner(b):
 def test_questions_about_the_bot_get_the_introduction(b):
     for q in ["你能干什么", "你会什么", "你是什么大模型", "能问什么", "你是真人吗"]:
         out = say(b, USER, q)
-        assert len(out) == 1 and "Monash 问答小助手" in out[0].text, q
+        assert len(out) == 1 and "「马莫百科」微信公众号的问答助手" in out[0].text, q
     assert not b.kb.open_pending()
     assert "在群里 @我" in say(b, "pc:1@chatroom|wxid_a", "你能干什么")[0].text
     assert not brain_mod.is_about_me("学校有什么功能性课程") and not brain_mod.is_about_me("你能帮我查FIT2102吗")

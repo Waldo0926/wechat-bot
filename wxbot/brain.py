@@ -113,8 +113,30 @@ def codes_in(text: str) -> set[str]:
     return unit_codes(text) | set(hub.course_codes(text)) | set(hub.aos_codes(text))
 
 
-HUMAN = {"人工", "转人工", "找waldo", "找 waldo"}
+# Asking for a person: 转人工, 找作者, 我要人工客服... With something after it ("转人工 宿舍怎么申请") that part is
+# the question to pass on. 学长 and 作者 need a verb in front, on their own they are only how people say hello.
+_HUMAN = re.compile(
+    r"^(?:请|麻烦|帮我|给我|我要|我想|我需要)*\s*"
+    r"(?:(?:转接?|找|接|换|联系|呼叫)\s*(?:给\s*)?(?:一下\s*)?(?:人工|真人|作者|waldo|学长)|人工|真人)"
+    r"(?:\s*(?:客服|服务|回复|回答|处理))?(?:\s*(?:吧|呗|啊|呀|谢谢))*", re.I)
+_HUMAN_SEP = " \t\n:：,，.。!！?？~-"
+
+
+def human_request(text: str) -> str | None:
+    """None when this does not ask for a person, otherwise what came with the request ("" for none)."""
+    text = text.strip()
+    m = _HUMAN.match(text)
+    if not m:
+        return None
+    rest = text[m.end():]
+    if rest and rest[0] not in _HUMAN_SEP:
+        return None                      # 「人工智能专业怎么样」 is a question about a course
+    return rest.strip(_HUMAN_SEP)
+
+
+HUMAN_HOW = "想问作者本人的话，把问题写在「转人工」后面一起发，比如：转人工 宿舍怎么申请"
 FORGET = {"删除我的数据", "删除我的记录", "删掉我的数据", "删掉我的记录"}
+HUMAN_WAIT_S = 600
 HUB_DOWN = "查询服务暂时连不上 🙏 请过几分钟再发一次这个问题。"
 
 
@@ -327,29 +349,27 @@ class Out:
 
 
 def intro(group: bool = False, allow_forward: bool = True) -> str:
-    how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我就行，比如："
-    tail = f"答不上来的我会转给 {config.OWNER_NAME} 人工回复。" if allow_forward else ""
+    how = "在群里 @我 加上你的问题就行，比如：" if group else "直接把问题发给我，比如："
+    tail = (f"\n\n答不上来的我会转给作者 {config.OWNER_NAME}。想直接找真人，发「转人工」加上你的问题，比如：转人工 学分减免被拒了怎么办\n"
+            "着急的话加微信 MonashGuide。") if allow_forward else ""
     return (
-        "你好，我是 Monash 问答小助手 🤖\n"
+        "你好，这里是「马莫百科」微信公众号的问答助手 🤖\n"
+        "由马莫在读学生维护，不是 Monash 官方账号。\n\n"
         f"{how}\n"
-        "· 课程：FIT2102 有期末考试吗 / 编程范式学什么 / FIT1045 的先修课\n"
-        "· 学位：C2001 要修多少学分 / 计算机科学学士有哪些专业方向\n"
-        "· 政策：怎么申请延期交作业 / 怎么退课 / WAM 怎么算 / 学生签证怎么续签\n"
-        "· 新生和家长：怎么报到 / 学费怎么交 / 从机场怎么去学校\n"
-        "· “马莫百科”公众号写过的内容\n"
-        + ("回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实；"
-           "有些回答是大模型从这些资料里原样摘出的句子，会标出处，不会改写或补充。"
-           if config.RAG else
-           "我不是聊天大模型，不会编答案：回答都来自 Monash 官网、Handbook 和“马莫百科”公众号，并附上链接方便你核实。")
-        + f"{tail}\n"
-        f"📘 课程、学位和官网政策的中文版都在 Monash Hub：{config.HUB_SITE}"
+        "· FIT2102 有期末考试吗\n"
+        "· 怎么申请特殊考虑\n"
+        "· 学生签证怎么续签\n"
+        "· 从机场怎么去学校\n\n"
+        "课程、学位、学费、签证、日期和校园生活都可以问。答案来自学校手册、Monash 官网和马莫百科写过的内容，附链接，重要的事请点开原文核对。"
+        f"{tail}\n"
+        f"📘 Monash Hub：{config.HUB_SITE}"
     )
 
 
 def intro_short(allow_forward: bool = True) -> str:
-    """Tacked onto a custom 关注语, which already invites questions - just show what to ask."""
-    tail = f"答不上来的会转给 {config.OWNER_NAME} 人工回复。\n" if allow_forward else ""
-    return ("🤖 自动问答已开启，可以直接问，比如：\n"
+    """Tacked onto a custom 关注语, which already invites questions - just say who answers and what to ask."""
+    tail = f"答不上来的会转给作者 {config.OWNER_NAME}，想直接找真人就发「转人工」加上你的问题。\n" if allow_forward else ""
+    return ("🤖 自动问答已开启。这里是「马莫百科」微信公众号的问答助手，由马莫在读学生维护，不是 Monash 官方账号。可以直接问，比如：\n"
             "· FIT2102 有期末考试吗\n"
             "· 学生签证怎么续签\n"
             f"{tail}"
@@ -590,6 +610,7 @@ class Brain:
         # the 待答 notes and can use the admin commands there; ClawBot is then only the alert channel.
         self.owner_pc = f"pc:{config.OWNER_WXID}" if config.OWNER_WXID else ""
         self.last_question: dict[str, tuple[float, str]] = {}
+        self.awaiting_human: dict[str, float] = {}   # told to send the question after a bare 「转人工」
         self.recent: dict[str, list[float]] = {}
         self._deferred: list[Out] = []  # messages a command sends to someone else (「答」 replies to the asker)
         self._pairing: tuple[str, float] | None = None   # (code, expires at), kept in memory: a restart voids it
@@ -1000,11 +1021,21 @@ class Brain:
             return [Out(user_id, SIGN_OFF_REPLY[done])]
         if is_greeting(text) or is_about_me(text):
             return [Out(user_id, intro(group=_in_group(user_id), allow_forward=allow_forward))]
-        if low in HUMAN:
+        asked = human_request(text)
+        waiting = self.awaiting_human.pop(user_id, 0)
+        if asked is None and time.time() - waiting < HUMAN_WAIT_S and not text.startswith(("/", "／")):
+            asked = text                 # the question we asked for after a bare 「转人工」
+        if asked is not None:
             if not allow_forward:
                 self.kb.log(user_id, text, "no_forward", "human")
                 return [Out(user_id, _no_forward_reply())]
-            return self._escalate(user_id, explicit=True)
+            if asked:
+                self.last_question[user_id] = (time.time(), asked)
+                self.kb.log(user_id, asked, "human")
+            outs = self._escalate(user_id, explicit=True)
+            if not asked and not self._recent_question(user_id):
+                self.awaiting_human[user_id] = time.time()
+            return outs
         if _is_private(user_id) and allow_forward and asks_to_join(text):
             return self._join_request(user_id, text)
         if low in FORGET:
@@ -1098,11 +1129,14 @@ class Brain:
         self.recent[user_id] = stamps
         return len(stamps) > 8
 
-    def _escalate(self, user_id: str, *, explicit: bool) -> list[Out]:
+    def _recent_question(self, user_id: str) -> str | None:
         last = self.last_question.get(user_id)
-        if not last or time.time() - last[0] > 3600:
+        return last[1] if last and time.time() - last[0] <= 3600 else None
+
+    def _escalate(self, user_id: str, *, explicit: bool) -> list[Out]:
+        question = self._recent_question(user_id)
+        if not question:
             return [Out(user_id, "把你的问题再发一遍吧，我转给 " + config.OWNER_NAME + "。")] if explicit else []
-        question = last[1]
         dup = next((p for p in self.kb.open_pending(200)
                     if p["user_id"] == user_id and question in p["question"].split("\n")), None)
         if dup:
@@ -1134,13 +1168,15 @@ class Brain:
                               f"📘 Monash Hub：{config.HUB_SITE}\n{MAMO_ARCHIVE}"))]
         return outs
 
-    def forward_web(self, user_id: str, question: str, detail: str = "") -> bool:
+    def forward_web(self, user_id: str, question: str, detail: str = "", asked: bool = False) -> bool:
         """Put a question from the website or the App in the 待答 list. True when it is waiting for the
         owner. It gets its own number (no merging with the visitor's other questions) and its note goes
         out with the next due_notes."""
         owner_topic = detail.startswith(FORWARD_DETAIL)
         if self.kb.user_mode(user_id):
             return False
+        if asked:                        # they pressed 转人工: only noise and adverts are held back
+            owner_topic = triage.screen_early(question) not in ("noise", "ad", "abuse")
         if config.SCREEN and not owner_topic and (triage.screen_early(question) or triage.screen_miss(question)):
             return False
         if any(p["user_id"] == user_id and p["question"] == question for p in self.kb.open_pending(200)):
@@ -1344,7 +1380,7 @@ class Brain:
         """Knowledge in a plain message from the owner, or the answer to a waiting question. None when the
         message is a question (he is trying the bot), a greeting or a thanks: those go on as before."""
         low = text.lower().strip(" !！。.~")
-        if (not text or sign_off(text) or is_greeting(text) or is_about_me(text) or low in HUMAN or low in FORGET
+        if (not text or sign_off(text) or is_greeting(text) or is_about_me(text) or human_request(text) is not None or low in FORGET
                 or _PAIR.match(text) or squeeze(text).isdigit()):
             return None
         note = teach.parse(text)

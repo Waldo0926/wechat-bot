@@ -184,3 +184,34 @@ def test_the_owners_answer_waits_for_the_same_visitor(env):
         assert not body["waiting"] and len(body["replies"]) == 1
         assert "Sports Centre" in body["replies"][0]["text"]
     assert run(api, send(replies=True, visitor="v2"))[1]["replies"] == []
+
+
+def test_asking_for_a_person_is_understood():
+    from wxbot.brain import human_request
+    assert human_request("转人工") == "" and human_request("我要找真人客服") == "" and human_request("转作者吧") == ""
+    assert human_request("转人工 宿舍怎么申请") == "宿舍怎么申请"
+    for other in ("人工智能专业怎么样", "学长", "学长好", "怎么找学长带"):
+        assert human_request(other) is None
+
+
+def test_a_bare_request_for_a_person_asks_for_the_question_first(env):
+    kb, _, api = env
+    body = run(api, send(question="转人工", forward=True))[1]
+    assert body["route"] == "human" and "转人工" in body["reply"] and kb.open_pending() == []
+
+
+def test_a_request_for_a_person_is_forwarded_without_looking_anything_up(env):
+    kb, _, api = env
+    kb.add_qa("怎么进群", "加微信 MonashGuide")
+    assert run(api, send(question="转人工 怎么进群", forward=False))[1]["route"] == "forwarded"
+    assert run(api, send(question="我的学分减免被拒了", human=True))[1]["route"] == "forwarded"
+    assert [p["question"] for p in kb.open_pending()] == ["怎么进群", "我的学分减免被拒了"]
+
+
+def test_the_question_after_a_bare_request_goes_to_the_owner_in_wechat(env):
+    kb, brain, _ = env
+    brain.admins.add("boss@im.wechat")
+    kb.add_qa("怎么进群", "加微信 MonashGuide")
+    asyncio.run(brain.handle("mp:u1", "转人工"))
+    outs = asyncio.run(brain.handle("mp:u1", "怎么进群"))
+    assert "已经转给" in outs[0].text and [p["question"] for p in kb.open_pending()] == ["怎么进群"]
