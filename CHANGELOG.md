@@ -5,6 +5,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
+- Link the M-Pass replacement fee to Finance and flag possible 6% SST for non-Malaysian citizens. / 学生卡补办回答增加财务处收费链接，并提醒非马来西亚公民可能另需缴纳 6% SST。
+
 - The bot introduces itself as the assistant of the 马莫百科 official account, says it is run by a student and not by Monash, and explains 转人工. / 自我介绍改成「马莫百科」微信公众号的问答助手，说明由在读学生维护、不是官方账号，并写明转人工怎么用。
 - Asking for a person (转人工, 找作者, 我要人工客服) goes to the owner instead of being looked up, on the website and App too. "转人工 问题" passes that question on; after a bare 转人工 in WeChat the next message is passed on. / 「转人工」「找作者」「我要人工客服」这类说法直接转给作者，不再去查资料，网站和 App 上也一样。「转人工 问题」转后面的问题；微信里只发转人工时，下一条消息直接转。
 - Questions from the website and the App that nothing answers can now go to the owner: `/web/ask` takes `forward`, and `replies` returns what was written back. Close together ones reach him as one list. / 网站和 App 上答不上来的问题可以转给作者了：`/web/ask` 支持 `forward`，用 `replies` 取回复。来得密时合成一条列表发给作者。
