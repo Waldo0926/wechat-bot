@@ -24,6 +24,13 @@ def _answer(kb, q):
     return kb.get_qa(m[0].id)["answer"] if sure else None
 
 
+def test_mpass_replacement_links_to_fees_and_qualifies_sst(kb):
+    answer = _answer(kb, "学生卡丢了怎么办")
+    assert "补办费 RM100" in answer
+    assert "非马来西亚公民可能另需缴纳 6% SST" in answer
+    assert "https://www.monash.edu.my/finance/fees/miscellaneous" in answer
+
+
 def test_a_rule_for_australia_is_labelled_as_such():
     # The owner (2026-10-25): visa, insurance and the like differ by country, so an answer that gives the
     # Australian rule says so, next to the Malaysia one.
