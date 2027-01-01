@@ -215,3 +215,16 @@ def test_the_question_after_a_bare_request_goes_to_the_owner_in_wechat(env):
     asyncio.run(brain.handle("mp:u1", "转人工"))
     outs = asyncio.run(brain.handle("mp:u1", "怎么进群"))
     assert "已经转给" in outs[0].text and [p["question"] for p in kb.open_pending()] == ["怎么进群"]
+
+
+def test_a_press_on_not_solved_is_told_apart_from_a_typed_request(env):
+    """「没解决？转给作者」 under an answer sends the same question again with human: true."""
+    kb, _, api = env
+    kb.add_qa("怎么进群", "加微信 MonashGuide，备注马莫进群")
+
+    async def go(c):
+        for body in ({"question": "怎么进群"}, {"question": "怎么进群", "human": True}, {"question": "转人工 宿舍怎么申请"}):
+            await c.post("/web/ask", json={"visitor": "v1", "forward": True, **body}, headers=AUTH)
+    run(api, go)
+    rows = [tuple(r) for r in kb.db.execute("SELECT question, detail FROM log WHERE route='human' ORDER BY id")]
+    assert rows == [("怎么进群", "after qa"), ("宿舍怎么申请", "")]

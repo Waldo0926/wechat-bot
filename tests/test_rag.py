@@ -9,7 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from wxbot import config, hub, llm, rag
+from wxbot import config, evaluate, hub, llm, rag, rerank, retrieve
 from wxbot.brain import Brain
 from wxbot.chunks import Chunks, Doc
 from wxbot.kb import KB
@@ -1098,3 +1098,41 @@ def test_list_block_handles_trailing_colon_without_items():
     h.next_text = "下一页内容"
     assert rag._list_block(h, 0) is None
     assert rag.ground("[1] 以下是所需材料：", [h]) == (None, "fragment")
+
+
+def test_the_log_keeps_the_best_rerank_score(kb, monkeypatch):
+    """A threshold cannot be checked afterwards without the score, least of all for the questions it turned away."""
+    monkeypatch.setattr(config, "RERANK_MIN", 0.02)
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "pass", 0, VISA_URL, "学生签证", "学生签证续签要带护照原件。")])
+    remote = rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.0)
+    best = {"score": 0.7731}
+    monkeypatch.setattr(remote, "scores", lambda q, texts: [best["score"]] + [0.001] * (len(texts) - 1))
+    fake = FakeLLM()
+
+    async def go():
+        async with TestServer(fake.app()) as server:
+            monkeypatch.setattr(config, "LLM_BASE", f"http://127.0.0.1:{server.port}/v1")
+            async with aiohttp.ClientSession() as http:
+                r = Rag(kb, http, Retriever(kb, reranker=remote))
+                first, again = await r.answer("学生签证怎么续签", 5), await r.answer("学生签证怎么续签", 5)
+                best["score"] = 0.0113
+                return first, again, await r.answer("学生签证怎么续签", 5)
+    first, again, low = asyncio.run(go())
+    assert " top=0.7731 " in first.detail and first.detail.startswith("chunks ")
+    assert " top=0.7731 " in again.detail and again.detail.endswith(" cached")
+    assert low.text is None and low.detail == "no chunks top=0.0113"
+    assert kb.db.execute("SELECT COUNT(*) FROM rag_cache WHERE detail LIKE '%top=%'").fetchone()[0] == 0
+
+
+def test_rerank_scores_in_a_detail_do_not_change_how_it_is_read():
+    hits = retrieve.Hits([hit(1, "qa", None, "t", "t")])
+    assert rag.with_top("chunks 1 ok 3t 0.1s", hits) == "chunks 1 ok 3t 0.1s"       # no reranker
+    hits.top = 0.5
+    for route, detail in (("rag", "chunks 1,2 ok cut 1 3t 0.1s"), ("rag", "chunks 1,2 ok 3t 0.1s cached"),
+                          ("miss", "chunks 1,2 unsure 3t 0.1s"), ("miss", "chunks 1 timeout 3.5s"), ("miss", "no chunks")):
+        new = rag.with_top(detail, hits)
+        assert "top=0.5000" in new and rag.top_note(new) == " top=0.5000"
+        before = "" if route == "rag" else " | rag "
+        assert evaluate.rag_status(route, before + new) == evaluate.rag_status(route, before + detail)
+    hits.top, hits.top_prob = 2.314, False
+    assert rag.with_top("no chunks", hits) == "no chunks top=2.31raw"
