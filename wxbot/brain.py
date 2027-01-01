@@ -15,6 +15,7 @@ import aiohttp
 
 from . import admin_nlp, chunks, config, crosscheck, hub, hubpost, mamo, teach, triage, websearch
 from .kb import KB, Match, clear_lead, contexts, denies, person_key, squeeze, tokens, without_context
+from .rag import top_note
 from .retrieve import Retriever
 from .tasks import spawn
 
@@ -797,7 +798,7 @@ class Brain:
                         out_text = quoted + sep + self._with_hub(sources, question, room=room)
                     else:
                         out_text = self._with_hub(web_got.text, question)
-                    return out_text, web_got.route, web_got.detail
+                    return out_text, web_got.route, web_got.detail + top_note(detail)
 
         # Layer 3: low-risk everyday life / general AI fallback (clearly labelled, no auto-forward).
         if self.http is not None and config.AI_LIFE:
@@ -811,7 +812,7 @@ class Brain:
                     tail = ask_owner_tail()
                     body = self._with_hub(life_got.text, question, sep="\n\n",
                                           room=config.REPLY_BYTES - len(tail.encode()))
-                    return body + tail, life_got.route, life_got.detail
+                    return body + tail, life_got.route, life_got.detail + top_note(detail)
 
         return None, "miss", detail
 
@@ -1031,7 +1032,8 @@ class Brain:
                 return [Out(user_id, _no_forward_reply())]
             if asked:
                 self.last_question[user_id] = (time.time(), asked)
-                self.kb.log(user_id, asked, "human")
+            if question := asked or self._recent_question(user_id):
+                self.kb.log(user_id, question, "human", self.kb.after_answer(user_id, question))
             outs = self._escalate(user_id, explicit=True)
             if not asked and not self._recent_question(user_id):
                 self.awaiting_human[user_id] = time.time()

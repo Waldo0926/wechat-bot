@@ -125,13 +125,13 @@ CREATE TABLE IF NOT EXISTS qa_revision (
     at REAL NOT NULL              -- when this version was replaced
 );
 CREATE INDEX IF NOT EXISTS revision_by_qa ON qa_revision(qa_id, id);
--- What the owner decided, and when, for the knowledge base changes the bot asked him about: the digit he
--- picked after "回 1/2/3/0", and every 撤销. qa_revision has the before and after of an edit; this has the
--- choice behind it and how long he took. No user id: these are the owner's own actions.
+-- What the owner decided, and when: the digit he picked after "回 1/2/3/0", every 撤销, and what became of each
+-- question sent to him. qa_revision has the before and after of an edit; this has the choice behind it and how
+-- long he took. No user id and no question text: these are the owner's own actions.
 CREATE TABLE IF NOT EXISTS kb_event (
     id INTEGER PRIMARY KEY,
     at REAL NOT NULL,
-    action TEXT NOT NULL,         -- owner_choice | undo
+    action TEXT NOT NULL,         -- owner_choice | undo | handoff_closed
     qa_id INTEGER,
     detail TEXT NOT NULL DEFAULT '{}'   -- JSON
 );
@@ -165,6 +165,9 @@ STOPWORDS = set(
     "a an the is are was were do does did i you we to of in on for and or how what when where which "
     "can could should would will my me it this that there any".split()
 )
+
+# Log routes that sent the asker an answer (Brain.answer).
+ANSWERED = {"official", "qa", "hub", "article", "mixed", "rag", "rag_rewrite", "web_rag", "ai_life"}
 
 # Old versions kept per pair (qa_revision).
 REVISIONS_KEPT = 20
@@ -1109,7 +1112,18 @@ class KB:
         return [r["question"].replace("\n", " / ") for r in rows]
 
     def close_pending(self, pid: int, status: str, qa_id: int | None = None) -> None:
+        row = self.get_pending(pid)
         self.db.execute("UPDATE pending SET status=?, qa_id=? WHERE id=?", (status, qa_id, pid))
+        if row is not None and row["status"] == "open":     # answering again only corrects the answer
+            self._note_handoff(row, status, qa_id)
+
+    def _note_handoff(self, row: sqlite3.Row, status: str, qa_id: int | None = None, by: str = "owner") -> None:
+        """What became of a question that went to the owner and how long it waited. pending itself is purged
+        after LOG_DAYS; this has neither the words nor the user id, so it can stay."""
+        user = row["user_id"]
+        channel = "group" if "|" in user else user.partition(":")[0] if ":" in user else "ilink"
+        self.note_event("handoff_closed", qa_id, status=status, by=by, channel=channel, parts=row["parts"],
+                        asked_at=round(row["created_at"]), waited_s=round(time.time() - row["created_at"]))
 
     def close_user_pending(self, user_id: str) -> int:
         """Mark every open pending question from this person as ignored (across groups for pcwx)."""
@@ -1117,18 +1131,18 @@ class KB:
         if key.startswith("pc:"):
             wxid = key[3:]
             rows = self.db.execute(
-                "SELECT id, user_id FROM pending WHERE status='open' AND (user_id=? OR user_id LIKE ?)",
+                "SELECT * FROM pending WHERE status='open' AND (user_id=? OR user_id LIKE ?)",
                 (key, f"pc:%|{wxid}"),
             ).fetchall()
-            ids = [r["id"] for r in rows if person_key(r["user_id"]) == key]
+            rows = [r for r in rows if person_key(r["user_id"]) == key]
         else:
-            ids = [r["id"] for r in self.db.execute(
-                "SELECT id FROM pending WHERE status='open' AND user_id=?", (key,)
-            ).fetchall()]
-        if ids:
-            marks = ",".join("?" * len(ids))
-            self.db.execute(f"UPDATE pending SET status='ignored' WHERE id IN ({marks})", ids)
-        return len(ids)
+            rows = self.db.execute("SELECT * FROM pending WHERE status='open' AND user_id=?", (key,)).fetchall()
+        if rows:
+            marks = ",".join("?" * len(rows))
+            self.db.execute(f"UPDATE pending SET status='ignored' WHERE id IN ({marks})", [r["id"] for r in rows])
+            for r in rows:
+                self._note_handoff(r, "ignored", by="user_rule")
+        return len(rows)
 
     # -- user rules (no_forward / muted) ----------------------------------------------------------
     def user_mode(self, user_id: str) -> str | None:
@@ -1221,6 +1235,14 @@ class KB:
         if person:
             self.db.execute("INSERT INTO research_log(at, person, question, route, detail) VALUES (?,?,?,?,?)",
                             (now, person, question, route, detail))
+
+    def after_answer(self, user_id: str, question: str, within_s: float = 3600) -> str:
+        """"after rag" when this person got an answer to the same question from that route just before, ""
+        otherwise. Asking for a person then says that the answer did not help."""
+        row = next((r for r in self.db.execute(
+            "SELECT question, route FROM log WHERE user_id=? AND at>=? ORDER BY id DESC LIMIT 20",
+            (user_id, time.time() - within_s)) if squeeze(r["question"]) == squeeze(question)), None)
+        return f"after {row['route']}" if row and row["route"] in ANSWERED else ""
 
     # -- retention (issue #10) ---------------------------------------------------------------------------
     def purge(self, keep_days: float, delivered_days: float, now: float | None = None) -> dict[str, int]:

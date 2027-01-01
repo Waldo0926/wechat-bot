@@ -104,6 +104,8 @@ class Row:
     variant_of: str | None = None   # with --variants: the id of the question this one rewords
     mr: str | None = None           # and the relation used (metamorphic.py)
     curated: list[dict] | None = None   # each curated-or-other decision made for this question (rag.curated_checks)
+    top: float | None = None        # the reranker's best score, also when RERANK_MIN dropped every passage; None
+                                    # without a reranker or with a local one, whose raw logits are on another scale
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
@@ -326,7 +328,8 @@ async def run(kb: KB, http: aiohttp.ClientSession, questions: list[dict], *, use
             row = Row(qid, text, q["answerable"], route, detail, reply, round(seconds, 2),
                       bool(want & {hub._url_key(h.url) for h in hits if h.url}), bool(want & links_in(reply)),
                       rag_status(route, detail), variant_of=q["id"] if mr else None, mr=mr,
-                      curated=list(checks) or None)
+                      curated=list(checks) or None,
+                      top=getattr(all_hits, "top", None) if getattr(all_hits, "top_prob", True) else None)
             if with_judge and q["answerable"] and not mr:
                 row.correct = (await _retrying(lambda: judge(http, q, reply), f"judge {qid}")) if reply else 0
             rows.append(row)

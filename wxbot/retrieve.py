@@ -71,6 +71,13 @@ class Hit:
     next_text: str | None = None # the next chunk (part + 1) of the same document, when known; "" at the end
 
 
+class Hits(list[Hit]):
+    """What search() found, with the reranker's best score. The score is kept apart from the passages because
+    a search under RERANK_MIN returns none, and that is when it says the most."""
+    top: float | None = None    # None: nothing was reranked
+    top_prob: bool = True       # False for a local model's raw logits, which are on another scale
+
+
 class Retriever:
     def __init__(self, kb: KB, embedder: Embedder | None = None, reranker=None):
         self.kb = kb
@@ -139,7 +146,8 @@ class Retriever:
         self._sig = sig
 
     def search(self, question: str, limit: int = 5, per_url: int = PER_URL,
-               sources: tuple[str, ...] | None = None) -> list[Hit]:
+               sources: tuple[str, ...] | None = None) -> Hits:
+        out = Hits()
         with self._lock:
             self._load()
             lex_list: list[tuple[int, float]] = []
@@ -205,13 +213,14 @@ class Retriever:
                     h.rerank = float(s)
                     h.rerank_prob = is_prob
                 ranked = sorted(pool, key=lambda h: -h.rerank) + rest
+                out.top, out.top_prob = max(map(float, scores), default=None), is_prob
                 if is_prob:
                     top_score = ranked[0].rerank if ranked and ranked[0].rerank is not None else 0.0
                     if config.RERANK_MIN > 0 and top_score < config.RERANK_MIN:
-                        return []
+                        return out
                     if config.RERANK_CHUNK_MIN > 0:
                         ranked = [h for h in ranked if h.rerank is not None and h.rerank >= config.RERANK_CHUNK_MIN]
-        out, per = [], {}
+        per: dict[str, int] = {}
         for h in ranked:
             key = h.url or f"{h.source}#{h.ref_id}"
             if per.get(key, 0) >= per_url:

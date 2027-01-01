@@ -108,7 +108,8 @@ class WebAPI:
         if not question or not can_show:
             self.kb.log(user, question or "转人工", "human")
             return web.json_response({"route": "human", "reply": HUMAN_HOW})
-        self.kb.log(user, question, "human")
+        # 「没解决？转给作者」 sends the question again, so an answer to the same question came just before.
+        self.kb.log(user, question, "human", self.kb.after_answer(user, question))
         if self.brain.forward_web(user, question, asked=True):
             return web.json_response({"route": "forwarded", "reply": None})
         return web.json_response({"route": "human", "reply": "这条没有转出去。一天最多转 %d 条，写清楚一点再试，"

@@ -652,6 +652,26 @@ def _merge(found: list[tuple[int, str]]) -> list[tuple[int, str]]:
     return out
 
 
+_DETAIL_HEAD = re.compile(r"chunks \S+|no chunks")
+
+
+def with_top(detail: str, hits: list[Hit]) -> str:
+    """detail with the reranker's best score in it, for the log: "chunks 3,8 top=0.7731 ok 340t 1.2s". A local
+    model's raw logit is written "top=2.31raw": it cannot be compared with the remote model's probability."""
+    top = getattr(hits, "top", None)
+    if top is None:
+        return detail
+    score = f"top={top:.4f}" if getattr(hits, "top_prob", True) else f"top={top:.2f}raw"
+    m = _DETAIL_HEAD.match(detail)
+    return f"{detail[:m.end()]} {score}{detail[m.end():]}" if m else f"{detail} {score}"
+
+
+def top_note(detail: str) -> str:
+    """The " top=..." part of a detail, for an answer found later on another way; "" when it has none."""
+    m = re.search(r" top=\S+", detail)
+    return m.group(0) if m else ""
+
+
 def _rerank_prob(h: Hit) -> float | None:
     """Normalize rerank score into [0, 1] so curated suppression works for both sigmoid and raw-logit models."""
     if h.rerank is None:
@@ -920,11 +940,12 @@ class Rag:
             log.exception("rag: passage search failed")
             return Result(None, "search error", seconds=time.monotonic() - start)
         if not hits:
-            return Result(None, "no chunks")
+            return Result(None, with_top("no chunks", hits))
         key = self._key(question, hits)
         cached = self._cached(key, hits) if self.cache else None
         if cached is not None:
             cached.seconds = time.monotonic() - start
+            cached.detail = with_top(cached.detail, hits)
             return cached
         task = spawn(self._generate(key, question, hits, deadline=start + timeout))
         left = timeout - (time.monotonic() - start)
@@ -933,9 +954,10 @@ class Rag:
         except TimeoutError:
             # The call keeps going in the background and fills the cache for the next time.
             ids = ",".join(str(h.id) for h in hits)
-            return Result(None, f"chunks {ids} timeout {timeout:.1f}s", hits, timed_out=True,
+            return Result(None, with_top(f"chunks {ids} timeout {timeout:.1f}s", hits), hits, timed_out=True,
                           seconds=time.monotonic() - start)
         result.seconds = time.monotonic() - start
+        result.detail = with_top(result.detail, hits)
         return result
 
 
