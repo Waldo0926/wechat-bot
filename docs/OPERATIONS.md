@@ -564,7 +564,12 @@ are skipped, an answerable row with no link is reported). Score it with
 research archive above), `qa.jsonl` (each pair's origin `owner` / `auto_web` / `auto_ai`, created and updated time, hits,
 answer length), `revisions.jsonl`, `proposals.jsonl` (with `decided_at` and `decided_via`: `single`, `bulk` for
 `采纳/驳回 全部`, or `auto` when the bot closed it) and `events.jsonl` (the digit the owner picked when asked, how long he
-took, and every `撤销`). Answer text is left out. Proposals closed before 2026-12-20 have no decision time.
+took, every `撤销`, and `handoff_closed` for each question that was sent to him: `status` `answered` / `ignored`, `waited_s`,
+`asked_at`, `channel`, and `by`, which is `owner`, or `user_rule` when `不转` / `拉黑` closed it; it has no question text and no
+user id, so it is not deleted with the 90 day log). Answer text is left out. Proposals closed before 2026-12-20 have no
+decision time. In the `detail` of `questions.jsonl`, `top=` is the best rerank score (`raw`: a local model's logit, not
+comparable with the remote probability), and `after rag` on a `human` row means the person asked for a human right after a
+RAG answer to the same question.
 
 **Two models side by side and controlled ablations.** Run `eval` under different names (or `--ablate lexical-only`, `no-rerank`, `no-rules`, `no-abstain-guard`, `pick-ids`), then `$W eval-diff "rag a" "rag b"` (includes exact two-sided McNemar p-values) or `$W eval-ablate "base" "ablation1" "ablation2"` for a summary table with selective accuracy, false-answer risk, and Australian-term leakage checks.
 

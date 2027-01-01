@@ -9,7 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from wxbot import config, hub, llm, rag
+from wxbot import config, evaluate, hub, llm, rag, rerank, retrieve
 from wxbot.brain import Brain
 from wxbot.chunks import Chunks, Doc
 from wxbot.kb import KB
@@ -617,6 +617,22 @@ def test_rejected_gives_the_reason_for_each_quote():
     assert got == [(1, "此流程需要三个工作日", "needs context"), (2, "老师会替你交", "not found")]
 
 
+def test_rules_from_last_year_survive_new_year(monkeypatch):
+    """On 1 January 2027 every quote with 2026 in it was dropped as "past year", the current MPU rule included."""
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2027, 1, 1, 0, 0, 0, 4, 1, 0)))
+    kept = ("2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门。",
+            "2026 年 12 月起不用再申请毕业，学校按月自动授予学位。",
+            "2026 年第 2 学期入学的国际学生要修 MPU3143 和 MPU3172。",
+            "学生证总费用约 RM2,515（2026-12-14 核对）。",
+            "雅思总分最低 6.5（2026-11-17 按官网核对）。",
+            "班车大约 45 分钟一班，时刻表见 https://example.edu/2024-10/bus.pdf 。")
+    dropped = ("2026 年第 2 学期期末考试从 10 月 26 日开始。", "2026 年实际行情是每月 RM900。",
+               "2026 年 3 月一起参加迎新的同学请签到。")
+    for line in kept + dropped:
+        why = ground(f"[1] {line}", [hit(1, "qa", None, "规定", f"规定\n{line}")])[1]
+        assert why == ("ok" if line in kept else "fragment"), line
+
+
 def test_a_list_goes_whole_with_the_line_above_it():
     mpu = hit(1, "qa", None, "MPU 要修哪些", "问：MPU 要修哪些\n答：2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n"
               "· 本地学生：MPU3182、MPU3192、MPU3222。\n· 国际学生：MPU3143、MPU3172、MPU3222。\n另外还要修一门选修。")
@@ -1082,3 +1098,41 @@ def test_list_block_handles_trailing_colon_without_items():
     h.next_text = "下一页内容"
     assert rag._list_block(h, 0) is None
     assert rag.ground("[1] 以下是所需材料：", [h]) == (None, "fragment")
+
+
+def test_the_log_keeps_the_best_rerank_score(kb, monkeypatch):
+    """A threshold cannot be checked afterwards without the score, least of all for the questions it turned away."""
+    monkeypatch.setattr(config, "RERANK_MIN", 0.02)
+    Chunks(kb).sync("hub_guide", [Doc("hub_guide", "pass", 0, VISA_URL, "学生签证", "学生签证续签要带护照原件。")])
+    remote = rerank.RemoteReranker("http://gpu/v1/rerank", "m", 1.0)
+    best = {"score": 0.7731}
+    monkeypatch.setattr(remote, "scores", lambda q, texts: [best["score"]] + [0.001] * (len(texts) - 1))
+    fake = FakeLLM()
+
+    async def go():
+        async with TestServer(fake.app()) as server:
+            monkeypatch.setattr(config, "LLM_BASE", f"http://127.0.0.1:{server.port}/v1")
+            async with aiohttp.ClientSession() as http:
+                r = Rag(kb, http, Retriever(kb, reranker=remote))
+                first, again = await r.answer("学生签证怎么续签", 5), await r.answer("学生签证怎么续签", 5)
+                best["score"] = 0.0113
+                return first, again, await r.answer("学生签证怎么续签", 5)
+    first, again, low = asyncio.run(go())
+    assert " top=0.7731 " in first.detail and first.detail.startswith("chunks ")
+    assert " top=0.7731 " in again.detail and again.detail.endswith(" cached")
+    assert low.text is None and low.detail == "no chunks top=0.0113"
+    assert kb.db.execute("SELECT COUNT(*) FROM rag_cache WHERE detail LIKE '%top=%'").fetchone()[0] == 0
+
+
+def test_rerank_scores_in_a_detail_do_not_change_how_it_is_read():
+    hits = retrieve.Hits([hit(1, "qa", None, "t", "t")])
+    assert rag.with_top("chunks 1 ok 3t 0.1s", hits) == "chunks 1 ok 3t 0.1s"       # no reranker
+    hits.top = 0.5
+    for route, detail in (("rag", "chunks 1,2 ok cut 1 3t 0.1s"), ("rag", "chunks 1,2 ok 3t 0.1s cached"),
+                          ("miss", "chunks 1,2 unsure 3t 0.1s"), ("miss", "chunks 1 timeout 3.5s"), ("miss", "no chunks")):
+        new = rag.with_top(detail, hits)
+        assert "top=0.5000" in new and rag.top_note(new) == " top=0.5000"
+        before = "" if route == "rag" else " | rag "
+        assert evaluate.rag_status(route, before + new) == evaluate.rag_status(route, before + detail)
+    hits.top, hits.top_prob = 2.314, False
+    assert rag.with_top("no chunks", hits) == "no chunks top=2.31raw"
