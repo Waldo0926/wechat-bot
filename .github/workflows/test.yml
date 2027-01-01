@@ -26,6 +26,10 @@ jobs:
       # python -m puts the repo root on sys.path, so the tests can import wxbot. No test downloads a model or
       # calls a language model: both are faked.
       - run: python -m pytest -q
+      # The optional vector packages, which the run above does not have: that the calls embed.py and rerank.py make
+      # still exist. Still no model download.
+      - run: pip install -r requirements-rag.txt
+      - run: python -m pytest -q tests/test_rag_packages.py
 
   audit:
     runs-on: ubuntu-latest

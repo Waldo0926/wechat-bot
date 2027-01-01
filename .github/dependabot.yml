@@ -9,6 +9,10 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    # Held below 1.0, see requirements-rag.txt.
+    ignore:
+      - dependency-name: tokenizers
+        update-types: ["version-update:semver-major"]
     labels: [dependencies]
 
   - package-ecosystem: github-actions
