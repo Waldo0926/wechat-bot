@@ -141,9 +141,14 @@ _YEAR = re.compile(
 _ACT_YEAR = re.compile(r"《[^》]*20\d\d[^》]*法》|\bAct\s+20\d\d\b", re.I)
 _ONGOING_YEAR = re.compile(
     r"20\d\d\s*年(?:\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*日)?)?\s*(?:或之后|及以后|以后|以来)"
-    r"|20\d\d\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日起"
-    r"|20\d\d\s*年\s*入学(?:起|前|后|生)?"
+    # "2026 年 12 月起", "2026 年第 2 学期起": still the rule after New Year. A bare "2022 年起" is not enough.
+    r"|20\d\d\s*年\s*(?:\d{1,2}\s*月\s*(?:\d{1,2}\s*日)?|第\s*[一二三1-3]\s*学期)\s*起(?![飞草诉初])"
+    # Who a rule is for: students who started then are still here.
+    r"|20\d\d\s*年\s*(?:第\s*[一二三1-3]\s*学期\s*)?入学(?:起|前|后|生)?"
 )
+# Years that do not date what the sentence says: when the owner last checked it ("2026-10-30 核对",
+# "核对于 2026-12-14"), and a year inside a link.
+_NOT_A_DATE = re.compile(r"https?://\S+|20\d\d-\d\d-\d\d\s*(?:按官网\s*)?核对|核对于\s*20\d\d-\d\d-\d\d")
 _HISTORICAL_Q = re.compile(r"认可日期|认证|何时|获奖|最佳|哪一届|哪届|哪一年|哪年|演讲|成立|创立|启动|峰会|grant|奖|拿过", re.I)
 _GENERIC_HEAD = {"常见问题", "说明", "注意", "注意事项", "简介", "备注", "概述", "提醒", "温馨提示", "提示", "faq", "faqs"}
 _TABLE_HEAD_WORDS = {"项目", "类别", "日期", "时间", "名称", "学位", "课程", "说明", "阶段", "学院", "地区", "国家", "费用", "学费", "内容", "角色"}
@@ -579,7 +584,7 @@ def _why_not(n: int, quote: str, hits: list[Hit], question: str = "") -> tuple[s
     # A date or rule from a past year was sent for "期末考试什么时候" in 2026: it is no answer now.
     # Keep ongoing rules ("2018年1月1日或之后", "自2016年以来"), statute names, and historical questions.
     now_year = time.localtime().tm_year
-    years = [int(y) for y in _YEAR.findall(_ONGOING_YEAR.sub("", _ACT_YEAR.sub("", shown)))]
+    years = [int(y) for y in _YEAR.findall(_ONGOING_YEAR.sub("", _ACT_YEAR.sub("", _NOT_A_DATE.sub("", shown))))]
     if years and max(years) < now_year:
         q_years = [int(y) for y in _YEAR.findall(question)] if question else []
         asked_past = any(y < now_year for y in q_years) or bool(question and _HISTORICAL_Q.search(question))

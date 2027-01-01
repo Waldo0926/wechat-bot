@@ -617,6 +617,22 @@ def test_rejected_gives_the_reason_for_each_quote():
     assert got == [(1, "此流程需要三个工作日", "needs context"), (2, "老师会替你交", "not found")]
 
 
+def test_rules_from_last_year_survive_new_year(monkeypatch):
+    """On 1 January 2027 every quote with 2026 in it was dropped as "past year", the current MPU rule included."""
+    monkeypatch.setattr(rag.time, "localtime", lambda *a: time.struct_time((2027, 1, 1, 0, 0, 0, 4, 1, 0)))
+    kept = ("2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门。",
+            "2026 年 12 月起不用再申请毕业，学校按月自动授予学位。",
+            "2026 年第 2 学期入学的国际学生要修 MPU3143 和 MPU3172。",
+            "学生证总费用约 RM2,515（2026-12-14 核对）。",
+            "雅思总分最低 6.5（2026-11-17 按官网核对）。",
+            "班车大约 45 分钟一班，时刻表见 https://example.edu/2024-10/bus.pdf 。")
+    dropped = ("2026 年第 2 学期期末考试从 10 月 26 日开始。", "2026 年实际行情是每月 RM900。",
+               "2026 年 3 月一起参加迎新的同学请签到。")
+    for line in kept + dropped:
+        why = ground(f"[1] {line}", [hit(1, "qa", None, "规定", f"规定\n{line}")])[1]
+        assert why == ("ok" if line in kept else "fragment"), line
+
+
 def test_a_list_goes_whole_with_the_line_above_it():
     mpu = hit(1, "qa", None, "MPU 要修哪些", "问：MPU 要修哪些\n答：2026 年第 2 学期入学起，通识课（MPU）从 4 门变成 6 门：\n"
               "· 本地学生：MPU3182、MPU3192、MPU3222。\n· 国际学生：MPU3143、MPU3172、MPU3222。\n另外还要修一门选修。")
