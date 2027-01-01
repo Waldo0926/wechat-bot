@@ -5,6 +5,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
+- RAG quotes of rules that are still in force are no longer dropped as "past year" after New Year: "2026 年 12 月起", "2026 年第 2 学期入学", sentences marked "2026-10-30 核对" and links with a year in them. Dates and prices of last year are still left out. / 跨年后，RAG 摘句不再把仍然有效的规定当成往年内容删掉：「2026 年 12 月起」「2026 年第 2 学期入学」、标了「2026-10-30 核对」的句子和网址里带年份的句子都会保留。只属于去年的日期和行情还是不发。
+
 - Link the M-Pass replacement fee to Finance and flag possible 6% SST for non-Malaysian citizens. / 学生卡补办回答增加财务处收费链接，并提醒非马来西亚公民可能另需缴纳 6% SST。
 
 - The bot introduces itself as the assistant of the 马莫百科 official account, says it is run by a student and not by Monash, and explains 转人工. / 自我介绍改成「马莫百科」微信公众号的问答助手，说明由在读学生维护、不是官方账号，并写明转人工怎么用。
