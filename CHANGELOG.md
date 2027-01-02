@@ -11,6 +11,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 - RAG quotes of rules that are still in force are no longer dropped as "past year" after New Year: "2026 年 12 月起", "2026 年第 2 学期入学", sentences marked "2026-10-30 核对" and links with a year in them. Dates and prices of last year are still left out. / 跨年后，RAG 摘句不再把仍然有效的规定当成往年内容删掉：「2026 年 12 月起」「2026 年第 2 学期入学」、标了「2026-10-30 核对」的句子和网址里带年份的句子都会保留。只属于去年的日期和行情还是不发。
 
+- Switched `.github/workflows/pr-body.yml` from `pull_request_target` (blocked by default on public repositories) to `pull_request` gated on same-repo branches owned by the repository owner, and added unit tests for the workflow guard and signature cleaner. / 将 `.github/workflows/pr-body.yml` 的触发方式从 `pull_request_target`（公开仓库默认被平台拦截导致启动失败）改为 `pull_request`，并限制仅对同仓库分支及仓库作者本人的 PR 执行，补充工作流配置与清理脚本单元测试。
+
 - Link the M-Pass replacement fee to Finance and flag possible 6% SST for non-Malaysian citizens. / 学生卡补办回答增加财务处收费链接，并提醒非马来西亚公民可能另需缴纳 6% SST。
 
 - The bot introduces itself as the assistant of the 马莫百科 official account, says it is run by a student and not by Monash, and explains 转人工. / 自我介绍改成「马莫百科」微信公众号的问答助手，说明由在读学生维护、不是官方账号，并写明转人工怎么用。
