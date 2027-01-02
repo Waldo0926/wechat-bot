@@ -285,6 +285,12 @@ def main() -> None:
                     help="with --replace, also replace pairs changed on the bot since the last import")
     qd = sub.add_parser("qa-diff", help="compare Q&A files with the live bot without changing anything")
     qd.add_argument("files", nargs="+")
+    qr = sub.add_parser("qa-reviews", help="list Q&A items due for review or missing a review_after date")
+    qr.add_argument("--files", nargs="+", default=None, help="Q&A JSON files to inspect (default: qa/*.json)")
+    qr.add_argument("--db", action="store_true", help="inspect kb.sqlite instead of qa/*.json files")
+    qr.add_argument("--as-of", default=None, help="reference date YYYY-MM-DD (default: today UTC)")
+    qr.add_argument("--all", action="store_true", dest="include_upcoming", help="also list upcoming entries")
+    qr.add_argument("--json", action="store_true", dest="as_json", help="print machine-readable JSON")
     ix = sub.add_parser("index", help="build or update the chunk index for the RAG mode")
     ix.add_argument("--full", action="store_true", help="fetch every Monash Hub page again, not only changed ones")
     ix.add_argument("--no-hub", action="store_true", help="only taught Q&A and articles")
@@ -438,6 +444,21 @@ def main() -> None:
             print(f"index: {asyncio.run(chunks.build(kb, None, embedder, sources=('qa',)))['qa']}")
     elif args.cmd == "qa-diff":
         _qa_diff(args.files)
+    elif args.cmd == "qa-reviews":
+        import datetime
+        from . import qa_reviews
+
+        as_of = args.as_of or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+        if args.db:
+            entries = qa_reviews.collect_db_reviews(KB(config.DB_FILE), as_of=as_of)
+        else:
+            files = [Path(f) for f in args.files] if args.files else sorted((Path(__file__).resolve().parent.parent / "qa").glob("*.json"))
+            entries = qa_reviews.collect_file_reviews(files, as_of=as_of)
+        summary = qa_reviews.summarise_reviews(entries, as_of=as_of)
+        if args.as_json:
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+        else:
+            print(qa_reviews.format_report(summary, include_upcoming=args.include_upcoming))
     elif args.cmd == "index":
         asyncio.run(_index(args.full, not args.no_hub))
     elif args.cmd == "search":

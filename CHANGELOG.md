@@ -23,6 +23,7 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 - Scope calendar replies to the requested year and teaching period, explain the three withdrawal cutoffs, and group calendar notifications around dated events and cited answers. / 校历回复支持指定年份及教学期，说明三个退课节点，提醒区分日期事件与引用校历的问答。
 - Read the teaching period when Chinese follows it without a space ("27S2什么时候退课"), and answer "27S1 什么时候考完" with the exam dates. / 「27S2什么时候退课」这类中间不加空格的问法也能认出学期，「27S1 什么时候考完」直接回考试日期。
 - CI accepts one Pillow advisory (GHSA-rr9w-vmjp-9cg9) until 13.1.0 is out, and fails if the affected ImageMath module is ever used. / CI 暂时接受一条 Pillow 公告，等 13.1.0 发布后移除。代码一旦用到受影响的 ImageMath，CI 会失败。
+- Added a `review_after` date field to all Q&A entries in `qa/*.json` (without modifying any answer text), supported `review_after` round-trips in `KB.import_qa` / `KB.export_qa`, added the `python -m wxbot qa-reviews` due-list command, and documented the 12 due 2026-only entries in `docs/QA-REVIEW-DUE.md`. / 为 `qa/*.json` 中全部问答补齐 `review_after` 复查日期字段（未改动任何答案内容），支持 `import_qa` / `export_qa` 导入导出复查日期，新增 `python -m wxbot qa-reviews` 到期清单命令，并在 `docs/QA-REVIEW-DUE.md` 列出12条仅提及2026年的待复查条目。
 
 ## 2026-12-22 (log the curated cutoff in the eval)
 
