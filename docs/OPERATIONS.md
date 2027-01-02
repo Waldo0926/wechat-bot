@@ -350,51 +350,53 @@ For the Malaysia calendar, the alert uses dated milestones from the Hub when ava
 - **Deleting one person.** A user sends `删除我的数据` and everything stored under their id goes (questions, 待答,
   queued replies, contact row); the request itself is not logged. When someone asks the owner instead, `删数据 <待答编号>`
   does it for the person who asked that question. Q&A taught from their question stay.
-- The VPS is paid until about February 2027; the move is planned in §9.
+- Server expiry date: to be confirmed by the operator (待本人确认); the migration plan is in §9.
 
-## 9. Moving to another host (before the VPS expires, about 2027-02)
+## 9. Moving to another host (server expiry date: to be confirmed by the operator)
 
-Everything the bot needs is in `/opt/wechat-bot` plus one Docker volume, so the move is a copy and a DNS change. What is
-specific to this VPS and how each part moves:
+Everything the bot needs is in `/opt/wechat-bot` plus one Docker volume, so the move is a copy and a DNS change. Before choosing a target machine or cutover window, check all services sharing the current VPS and their measured resource usage:
 
-| On the VPS today | On the new host |
+| Co-located service on the same VPS | Measured memory / notes |
 |---|---|
-| Code and venv in `/opt/wechat-bot` | `rsync` the repo (as `push.sh` does, but to the new alias) and run `deploy/install.sh` |
+| `wechat-bot.service` (bot + RAG embeddings) | 2.2 to 2.4 GB resident, 2.8 GB peak (set `MemoryHigh=3G`, `MemoryMax=4G` in systemd) |
+| `wxbot-wechat` container (MonashGuide PC WeChat, optional group-chat channel) | about 1.6 GB resident (keep a 3 GB Docker memory cap for headroom) |
+| Monash Hub API (`127.0.0.1:8100`, co-located stack) | about 0.5 GB resident; plus Monash Hub web frontend and PostgreSQL (see `monash-hub/docs/DEPLOYMENT.md` for its full migration runbook) |
+| Shared `nginx`, Let's Encrypt (`certbot` timer), and systemd timers | `wechat-bot-mamo.timer`, `wechat-bot-backup.timer`, optional backup check/drill timers, plus Monash Hub timers |
+
+What is specific to the current VPS and how each bot component moves:
+
+| On the current VPS | On the new host |
+|---|---|
+| Code and venv in `/opt/wechat-bot` | `rsync` the repo (as `push.sh` does, pointed at the new SSH alias) and run `deploy/install.sh` |
 | `data/kb.sqlite`, `data/account.json`, `data/hub-i18n/`, `data/mamo.ts` | copy `data/` as user `wxbot` (mode 700); take the database from a fresh `python -m wxbot backup` file, never the live file |
 | `.env` | copy, then set `WXBOT_HUB_API=https://monashhub.secureview.tech/api/v1` and `WXBOT_HUB_FILES_URL=https://raw.githubusercontent.com/Waldo0926/monash-hub/main` unless Monash Hub moves to the same machine |
-| Monash Hub next door (`127.0.0.1:8100`, `/opt/monash-hub/repo`) | the public API; `mamo-sync` downloads the post list and the Chinese from the Hub's repository (the `install` steps in `wechat-bot-mamo.service` are allowed to fail) |
+| Co-located Monash Hub (`127.0.0.1:8100`, `/opt/monash-hub/repo`) | switch to the public API if separated; `mamo-sync` then downloads the post list and Chinese files from the Hub repository (the `install` steps in `wechat-bot-mamo.service` are allowed to fail) |
 | nginx + Let's Encrypt on a public IP | a public IP again (same nginx file, new certificate), or a tunnel when the host is behind a home connection (below) |
-| `wxbot-wechat` container (MonashGuide's PC WeChat, volume `wxbot-wechat-home`) | `docker run` the same image (§5b) and either copy the volume (`docker run --rm -v wxbot-wechat-home:/from -v $PWD:/to alpine tar czf /to/home.tgz -C /from .`) or log in again by QR; it needs about 3 GB of RAM on its own |
-| Timers and nginx reload by root | `systemctl enable --now wechat-bot-mamo.timer wechat-bot-backup.timer wechat-bot.service` |
+| `wxbot-wechat` container (MonashGuide's PC WeChat, volume `wxbot-wechat-home`) | `docker run` the same image (§5b) and either copy the volume (`docker run --rm -v wxbot-wechat-home:/from -v $PWD:/to alpine tar czf /to/home.tgz -C /from .`) or log in again by QR; measured usage is about 1.6 GB of RAM (3 GB cap) |
+| Timers and nginx reload by root | `systemctl enable --now wechat-bot-mamo.timer wechat-bot-backup.timer wechat-bot.service` (plus optional backup check/drill timers) |
 
-**Where to.** Two choices, both without new spending:
+**Target host sizing and options.** Bot resident memory (2.2 to 2.4 GB, peak 2.8 GB) plus `wxbot-wechat` (~1.6 GB) total roughly 3.8 to 4.4 GB before counting Monash Hub (~0.5 GB API plus frontend and PostgreSQL). Two options avoid unnecessary spending:
 
-- **j1900 at home** (Debian, 3.7 GB RAM, dynamic IP). The bot alone needs under 200 MB; the MonashGuide container needs
-  up to 3 GB, so run it there only if nothing else large runs, or skip the group-chat channel. The 公众号 callback needs a
-  stable HTTPS URL, which a free **Cloudflare Tunnel** gives a host behind NAT: `cloudflared` runs on j1900, the hostname
-  `wxbot.secureview.tech` is routed to `http://127.0.0.1:80` (keep nginx in front with only the `/mp` and `/health`
-  locations; the tunnel terminates TLS, so the port-80 server block with those two locations is enough and certbot is not
-  needed). The DNS zone `secureview.tech` must be on Cloudflare for that (free plan, change the nameservers at name.com;
-  other records such as `monashhub` are imported as they are and can stay "DNS only").
-- **Another small VPS**, if one is available anyway: the same steps as §3, nothing else changes.
+- **Home Linux host** (Debian, 4 cores, 7.8 GB RAM, dynamic IP). With 7.8 GB RAM, the host can run `wechat-bot` (2.2 to 2.4 GB resident, 2.8 GB peak) and the `wxbot-wechat` container (~1.6 GB) together as long as no other heavy services compete for memory; if Monash Hub also moves to the same machine, monitor combined memory closely or split Monash Hub onto a separate host. The 公众号 callback needs a stable HTTPS URL, which a free **Cloudflare Tunnel** gives a host behind NAT: run `cloudflared` on the home Linux host and route `wxbot.secureview.tech` to `http://127.0.0.1:80` (keep nginx in front with only the `/mp`, `/health`, and `/web/ask` locations; the tunnel terminates TLS, so a port-80 server block is enough and certbot is not needed). The DNS zone `secureview.tech` must be on Cloudflare for that (free plan, change nameservers at the registrar; other records such as `monashhub` stay "DNS only").
+- **Another VPS** (minimum 4 GB RAM for `wechat-bot` alone, or 8 GB RAM if co-locating `wxbot-wechat` and Monash Hub): follow the same steps as §3.
 
-If Monash Hub moves to the same machine, keep `WXBOT_HUB_API` local and leave `WXBOT_HUB_FILES_URL` empty; the sync job then
-copies from the checkout as it does now.
+If Monash Hub moves to the same machine, keep `WXBOT_HUB_API` local and leave `WXBOT_HUB_FILES_URL` empty; the sync job then copies from the local checkout as it does now.
 
-**Order of the cutover.** The old host keeps running until the last step, so every step can be undone by pointing DNS back.
+**Migration order and estimated downtime.** Lower the DNS TTL for `wxbot.secureview.tech` to 60 to 300 seconds at least 24 hours ahead. The old host stays live until step 2, so actual cutover downtime for `wechat-bot` is about **5 to 15 minutes** (plus any remaining DNS cache propagation); group chat (`wxbot-wechat`) may be offline for an extra 5 to 10 minutes during volume transfer or QR re-login.
 
-1. Prepare the new host completely (install, `.env`, nginx or tunnel, timers) with a copy of yesterday's backup, and test
-   from the host itself: `python -m wxbot ask "FIT2102学什么"`, `curl -s 127.0.0.1:8102/health`, and the mamo sync
-   (`systemctl start wechat-bot-mamo.service`; `data/hub-i18n/` must be filled).
-2. On the old host: `systemctl stop wechat-bot` (two bots must not poll iLink with the same cursor), run
-   `python -m wxbot backup`, and copy the new backup file, `account.json` and `.env` across.
-3. Restore the backup on the new host (§8) and `systemctl start wechat-bot`. `python -m wxbot status` must show the login and,
-   within a minute, a recent poll; `journalctl -u wechat-bot` must not say `session expired` (if it does, scan again, §4).
-4. Switch DNS (the A record, or the tunnel route) for `wxbot.secureview.tech`. The 公众号 backend keeps the same URL and
-   token, so nothing changes there; send the account a message and expect the reply from the new host.
-5. Move or re-login MonashGuide (§5b) and check `docker logs` and a group @.
-6. Watch `/health` and the alerts for a day, then shut the old host down. The off-site backup pull (§8) must point at the
-   new host.
+1. Prepare the new host completely (install, `.env`, nginx or tunnel, timers) with a copy of yesterday's backup, and test locally on the new host: `python -m wxbot ask "FIT2102学什么"`, `curl -s 127.0.0.1:8102/health`, and the mamo sync (`systemctl start wechat-bot-mamo.service`; verify `data/hub-i18n/` is populated).
+2. On the old host: `systemctl stop wechat-bot` (two instances must not poll iLink with the same cursor), run `python -m wxbot backup`, and copy the new backup file, `account.json`, and `.env` to the new host.
+3. Restore the backup on the new host (§8) and `systemctl start wechat-bot`. Confirm `python -m wxbot status` shows a valid login and a fresh poll within one minute, and `journalctl -u wechat-bot` has no `session expired` error (if it does, scan again per §4).
+4. Switch DNS (the A record or the Cloudflare Tunnel route) for `wxbot.secureview.tech`. The 公众号 backend keeps the same URL and token, so send a test message and confirm the reply comes from the new host.
+5. Move or re-login `wxbot-wechat` (§5b), then check `docker logs` and a group `@` test.
+6. Update off-site backup pulls (§8) to point at the new host, and watch `/health` and alerts for 24 to 48 hours before decommissioning the old host.
+
+**Rollback procedure.** Keep the old host intact (with `wechat-bot` stopped, not deleted) for at least 24 to 48 hours after cutover. If the new host fails health checks, hits OOM, or breaks callbacks:
+
+1. On the new host: `systemctl stop wechat-bot` (and stop `wxbot-wechat` if it was moved) so only one host polls iLink.
+2. Point the `wxbot.secureview.tech` DNS A record or Cloudflare Tunnel route back to the old host.
+3. On the old host: `systemctl start wechat-bot` (and `docker start wxbot-wechat` if needed), then verify `python -m wxbot status`, `https://wxbot.secureview.tech/health`, and one test 公众号 reply.
+4. If new Q&A entries were taught on the new host before rollback, export them with `python -m wxbot export-qa` and merge them back on the old host with `python -m wxbot import-qa`.
 
 ## 10. Chunk index for the RAG mode (optional)
 
