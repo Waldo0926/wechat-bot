@@ -5,6 +5,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
+- Alerts go to the owner through MonashGuide first, and to their mail when MonashGuide is logged out or cannot send. Until now every alert tried ClawBot first, and a MonashGuide logout could only be reported through the two channels that were both down. MonashGuide's login is checked before sending, so a logged-out account no longer counts as delivered. Mail needs `WXBOT_ALERT_EMAIL`, `WXBOT_ALERT_FROM` and `WXBOT_RESEND_API_KEY`; without them it is off. Backup alerts use the same order. / 提醒现在优先通过 MonashGuide 发给作者，MonashGuide 掉线或发送失败时改发邮件。此前每条提醒都先试 ClawBot，而 MonashGuide 掉线的提醒只能走两条都不通的渠道。发送前会先确认 MonashGuide 在线，掉线时不再算作已送达。邮件需要配置 `WXBOT_ALERT_EMAIL`、`WXBOT_ALERT_FROM`、`WXBOT_RESEND_API_KEY`，不配置则不启用。备份提醒使用同样的顺序。
+
 - Backup alerts sent through ClawBot carry the owner's stored session token, as the bot's own messages do. When ClawBot does not take an alert and MonashGuide delivers it, the log now says why, for backup alerts and for the bot's own. Until now it only said that it had happened (13 times in 30 days). / 通过 ClawBot 发送的备份提醒会带上已保存的会话凭证，和机器人平时发消息一样。ClawBot 没发成功、改由 MonashGuide 送达时，日志现在会写明原因，备份提醒和机器人自己的提醒都是如此。此前只记录发生过（30 天 13 次），看不出为什么。
 
 - Hold `tokenizers` below 1.0. That release took out two calls the vector search and the reranker make, and the bot would have gone back to word matches with only a log line. CI now installs the RAG packages and checks those calls. numpy, huggingface_hub, qrcode and mypy are updated. / `tokenizers` 暂时保持在 1.0 以下：新版删掉了向量检索和重排要用的两个接口，升级后机器人只会留一行日志，然后退回关键词匹配。CI 现在会安装 RAG 依赖并检查这些接口。numpy、huggingface_hub、qrcode 和 mypy 照常升级。

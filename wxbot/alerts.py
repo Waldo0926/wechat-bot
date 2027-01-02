@@ -1,10 +1,10 @@
-"""Tell Waldo about problems in his ClawBot chat, instead of him having to watch a log.
+"""Tell Waldo about problems in his WeChat, instead of him having to watch a log.
 
-A logging handler picks up WARNING and above from the bot's own loggers and sends them through
-the iLink channel, at most once per kind of problem per cooldown. When ClawBot itself cannot
-deliver (its login expired, or there is no iLink login), bot.alert_sender passes the alert to the
-owner's own WeChat through the MonashGuide account, if WXBOT_OWNER_WXID is set. Without that,
-an expired session is only visible in the status file (`python -m wxbot status`).
+A logging handler picks up WARNING and above from the bot's own loggers and sends them, at most
+once per kind of problem per cooldown. They go to the owner's own WeChat through the MonashGuide
+account (WXBOT_OWNER_WXID). When MonashGuide is logged out or cannot send, they go to his mail
+(WXBOT_ALERT_EMAIL): the logout is the one alert MonashGuide can never deliver itself. ClawBot is
+tried last, and first only where MonashGuide is not set up.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import aiohttp
@@ -69,6 +70,41 @@ def _stored_context_token(db_file: Path, user_id: str) -> str | None:
     return row[0] if row and row[0] else None
 
 
+Channel = tuple[str, Callable[[], Awaitable[None]]]
+
+
+def email_ready() -> bool:
+    return bool(config.ALERT_EMAIL and config.ALERT_FROM and config.RESEND_API_KEY)
+
+
+async def send_email(http: aiohttp.ClientSession, text: str) -> None:
+    """One alert to the owner's mail. Errors name the status only: the reply can repeat the address."""
+    async with http.post(
+        config.RESEND_API_URL,
+        json={"from": config.ALERT_FROM, "to": [config.ALERT_EMAIL], "subject": "MonashGuide 机器人提醒", "text": text},
+        headers={"Authorization": f"Bearer {config.RESEND_API_KEY}", "User-Agent": "wechat-bot"},
+        timeout=aiohttp.ClientTimeout(total=15),
+    ) as resp:
+        if resp.status >= 300:
+            raise RuntimeError(f"Resend returned HTTP {resp.status}")
+
+
+async def first_delivered(channels: list[Channel]) -> str:
+    """Send through the first channel that takes it, and return its name. Why the ones before it did
+    not goes to the log, because a fallback that works hides it."""
+    errors: list[str] = []
+    for name, send in channels:
+        try:
+            await send()
+            return name
+        except Exception as exc:
+            # A timeout has no message of its own.
+            reason = f"{type(exc).__name__}: {exc}"[:300]
+            errors.append(f"{name}: {reason}")
+            logging.getLogger(LOGGER).warning("%s did not take the alert: %s", name, reason)
+    raise RuntimeError("; ".join(errors) or "No reachable alert recipient")
+
+
 async def deliver_standalone_alert(
     text: str,
     *,
@@ -80,64 +116,53 @@ async def deliver_standalone_alert(
 ) -> str:
     """Send an operational alert from a one-shot CLI/systemd job through the bot's real channels.
 
-    Tries ClawBot (iLink) first using account.json and the session token the running bot stored
-    for the owner, then falls back to MonashGuide PC WeChat (/api/sendtxtmsg) when WXBOT_PCWX_API
-    and WXBOT_OWNER_WXID are configured. Why ClawBot did not take it goes to the log, because a
-    fallback that works hides it. Only reads live data/kb.sqlite, never writes to it.
+    The same order as the running bot (bot.alert_sender): MonashGuide, mail, ClawBot, or ClawBot
+    and then mail where MonashGuide is not set up. Returns the channel that took it. ClawBot needs
+    account.json and the session token the running bot stored for the owner; live data/kb.sqlite is
+    only read, never written to.
     """
-    log = logging.getLogger(LOGGER)
     acct_path = config.ACCOUNT_FILE if account_file is None else account_file
     api_base = (config.PCWX_API if pcwx_api is None else pcwx_api).rstrip("/")
     wxid = (config.OWNER_WXID if owner_wxid is None else owner_wxid).strip()
 
-    account: dict[str, str] | None = None
+    account: dict[str, str] = {}
     if acct_path.is_file():
         try:
             loaded = json.loads(acct_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 account = {str(k): str(v) for k, v in loaded.items() if v is not None}
         except Exception as exc:
-            log.warning("failed to read %s: %s", acct_path, exc)
-
-    errors: list[str] = []
+            logging.getLogger(LOGGER).warning("failed to read %s: %s", acct_path, exc)
 
     async def _send(session: aiohttp.ClientSession) -> str:
-        if account and account.get("base_url") and account.get("token") and account.get("user_id"):
-            context_token = _stored_context_token(
-                config.DB_FILE if db_file is None else db_file, account["user_id"]
-            )
-            try:
-                client = ilink.Client(
-                    session, base_url=account["base_url"], token=account["token"]
-                )
-                await client.send_text(account["user_id"], text, context_token)
-                return "ilink"
-            except Exception as exc:
-                # A timeout has no message of its own.
-                reason = f"{type(exc).__name__}: {exc}"[:300]
-                errors.append(f"ilink: {reason}")
-                log.warning("ClawBot did not take the alert (%s session token): %s",
-                            "with a" if context_token else "no", reason)
+        async def _pcwx_api(method: str, path: str, **kw: Any) -> Any:
+            async with session.request(method, f"{api_base}{path}", timeout=aiohttp.ClientTimeout(total=10), **kw) as resp:
+                body = await resp.json(content_type=None)
+            if not isinstance(body, dict) or body.get("code") != 200:
+                raise RuntimeError(f"wxbot {path}: HTTP {resp.status} {str(body)[:160]}")
+            return body.get("data")
 
+        async def _pcwx() -> None:
+            # Asked first: a logged-out WeChat must not count as a delivery.
+            if str((await _pcwx_api("GET", "/api/checklogin") or {}).get("status")) != "1":
+                raise RuntimeError("the WeChat account is not logged in")
+            await _pcwx_api("POST", "/api/sendtxtmsg", json={"wxid": wxid, "content": text})
+
+        async def _ilink() -> None:
+            token = _stored_context_token(config.DB_FILE if db_file is None else db_file, account["user_id"])
+            client = ilink.Client(session, base_url=account["base_url"], token=account["token"])
+            await client.send_text(account["user_id"], text, token)
+
+        channels: list[Channel] = []
+        if email_ready():
+            channels.append(("email", lambda: send_email(session, text)))
+        if all(account.get(k) for k in ("base_url", "token", "user_id")):
+            channels.append(("ilink", _ilink))
         if api_base and wxid:
-            try:
-                async with session.post(
-                    f"{api_base}/api/sendtxtmsg",
-                    json={"wxid": wxid, "content": text},
-                    timeout=aiohttp.ClientTimeout(total=10),
-                ) as resp:
-                    body = await resp.json(content_type=None)
-                if resp.status == 200 and isinstance(body, dict) and body.get("code") == 200:
-                    return "pcwx"
-                errors.append(f"pcwx: HTTP {resp.status} {str(body)[:160]}")
-            except Exception as exc:
-                errors.append(f"pcwx: {exc}")
-
-        if not errors:
-            raise RuntimeError(
-                "no standalone alert channel configured (missing account.json and PCWX/OWNER_WXID)"
-            )
-        raise RuntimeError("; ".join(errors))
+            channels.insert(0, ("pcwx", _pcwx))
+        else:
+            channels.reverse()
+        return await first_delivered(channels)
 
     if http is not None:
         return await _send(http)

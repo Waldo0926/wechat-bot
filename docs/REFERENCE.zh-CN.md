@@ -66,7 +66,8 @@ python -m wxbot {login,run,ask,teach,propose-update,mamo-add,mamo-sync,mamo-sync
 | `WXBOT_PCWX_API`、`WXBOT_PCWX_SECRET` | 无 | MonashGuide（jwping/wxbot）的 API 地址和回调密钥；都为空则关闭 |
 | `WXBOT_PCWX_LISTEN` | `172.17.0.1:8112` | MonashGuide 回调监听地址（docker 网桥） |
 | `WXBOT_PCWX_NAMES` | `马莫百科,MonashGuide` | 手打的"@名字"也算 @ 了机器人 |
-| `WXBOT_OWNER_WXID` | 无 | 作者的 wxid：待答通知和备用告警通过 MonashGuide 发到这里 |
+| `WXBOT_OWNER_WXID` | 无 | 作者的 wxid：待答通知和告警通过 MonashGuide 发到这里 |
+| `WXBOT_ALERT_EMAIL`、`WXBOT_ALERT_FROM`、`WXBOT_RESEND_API_KEY` | 无 | MonashGuide 发不出告警时改发邮件：收件地址、发件人（`名称 <地址>`）和 Resend API key；三项都配置才启用 |
 | `WXBOT_MP_APPID`、`WXBOT_MP_SECRET` | 无 | 仅用于没在用的 `mamo-sync-api` |
 | `WXBOT_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | 片段索引用的本地向量模型；`BAAI/bge-m3` 找得更准（[运维手册](OPERATIONS.zh-CN.md)第 10 节）；`off`（或没装 onnxruntime）就只用词语重叠 |
 | `WXBOT_RERANK_MODEL` | `off` | 可选的重排模型，把检索到的前 `WXBOT_RERANK_POOL`（10）段重新排序，每段读 `WXBOT_RERANK_TOKENS`（256）个词元 |

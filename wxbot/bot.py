@@ -12,7 +12,7 @@ from typing import Any
 
 import aiohttp
 
-from . import config, ilink, mp, pcwx, rag, watch
+from . import alerts, config, ilink, mp, pcwx, rag, watch
 from .web import PREFIX as WEB_PREFIX, WebAPI
 from .alerts import AlertHandler
 from .brain import Brain, Out
@@ -295,30 +295,44 @@ async def deliver_pc(pc: "pcwx.PCWeChat | None", o: Out) -> bool:
         return False
 
 
-def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | None,
-                 owner_wxid: str) -> Callable[[str], Awaitable[None]] | None:
-    """Where alerts go: the admins' ClawBot chat, and the owner's own WeChat through MonashGuide when
-    ClawBot cannot deliver. The expired iLink session is the alert that matters most and the one
-    ClawBot can never send, so the second channel is what makes it reach anyone (issue #3)."""
-    backup = pc if pc and owner_wxid else None
-    if not ilink_bot and not backup:
+def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | None, owner_wxid: str,
+                 http: aiohttp.ClientSession | None = None) -> Callable[[str], Awaitable[None]] | None:
+    """Where alerts go: the owner's own WeChat through MonashGuide, his mail when MonashGuide is logged
+    out or cannot send, and ClawBot last. Its own logout is the alert that matters most and the one
+    MonashGuide can never send, so the second channel is what makes it reach anyone. Without
+    MonashGuide, ClawBot comes first (issue #3)."""
+    guide = pc if owner_wxid else None
+    mail = http if alerts.email_ready() else None
+    if not (ilink_bot or guide or mail):
         return None
 
     async def send(text: str) -> None:
         recipients = sorted(a for a in admins if not a.startswith((mp.PREFIX, pcwx.PREFIX)))
+
+        async def by_guide() -> None:
+            assert guide
+            await guide.whoami()    # a logged-out WeChat must not count as a delivery
+            await guide.send(pcwx.user_id(None, owner_wxid), text)
+
+        async def by_mail() -> None:
+            assert mail
+            await alerts.send_email(mail, text)
+
+        async def by_clawbot() -> None:
+            assert ilink_bot
+            for admin in recipients:
+                await ilink_bot.client.send_text(admin, text, ilink_bot.kb.context_token(admin))
+
+        channels: list[alerts.Channel] = []
+        if mail:
+            channels.append(("email", by_mail))
         if ilink_bot and recipients:
-            try:
-                for admin in recipients:
-                    await ilink_bot.client.send_text(admin, text, ilink_bot.kb.context_token(admin))
-                return
-            except Exception as exc:
-                if not backup:
-                    raise
-                logging.getLogger("wxbot.alerts").info("ClawBot could not take the alert; using MonashGuide (%s: %.300s)",
-                                                       type(exc).__name__, exc)
-        if not backup:
-            raise RuntimeError("No reachable alert recipient")
-        await backup.send(pcwx.user_id(None, owner_wxid), text)
+            channels.append(("ClawBot", by_clawbot))
+        if guide:
+            channels.insert(0, ("MonashGuide", by_guide))
+        else:
+            channels.reverse()
+        await alerts.first_delivered(channels)
     return send
 
 
@@ -470,7 +484,7 @@ async def run() -> None:
             log.info("WXBOT_PCWX_API/SECRET not set; personal-account (group chat) channel disabled")
 
         brain.notify = forward
-        send_alert = alert_sender(ilink_bot, brain.admins, pc, config.OWNER_WXID)
+        send_alert = alert_sender(ilink_bot, brain.admins, pc, config.OWNER_WXID, http)
         if send_alert:
             logging.getLogger().addHandler(AlertHandler(send_alert, asyncio.get_running_loop()))
 

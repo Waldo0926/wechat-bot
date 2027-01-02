@@ -14,7 +14,7 @@ import aiohttp
 import pytest
 from aiohttp import test_utils, web
 
-from wxbot import __main__ as cli, alerts, backup_check
+from wxbot import __main__ as cli, alerts, backup_check, config
 from wxbot.kb import KB
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -175,127 +175,89 @@ def test_restore_drill_rejects_corrupt_and_missing_files(tmp_path):
     assert res.integrity_ok is False
 
 
-def test_standalone_alert_delivery_ilink_and_pcwx_fallback(tmp_path):
-    async def _run() -> None:
-        ilink_received: list[dict] = []
-        pcwx_received: list[dict] = []
-        ilink_fail = False
-
-        async def handle_ilink(request: web.Request) -> web.Response:
-            payload = await request.json()
-            if ilink_fail:
-                return web.json_response({"ret": -14, "errmsg": "session expired"})
-            ilink_received.append({"auth": request.headers.get("Authorization"), "body": payload})
-            return web.json_response({"ret": 0})
-
-        async def handle_pcwx(request: web.Request) -> web.Response:
-            payload = await request.json()
-            pcwx_received.append(payload)
-            return web.json_response({"code": 200})
-
-        ilink_app = web.Application()
-        ilink_app.router.add_post("/ilink/bot/sendmessage", handle_ilink)
-        pcwx_app = web.Application()
-        pcwx_app.router.add_post("/api/sendtxtmsg", handle_pcwx)
-
-        async with (
-            test_utils.TestServer(ilink_app) as ilink_srv,
-            test_utils.TestServer(pcwx_app) as pcwx_srv,
-            aiohttp.ClientSession() as http,
-        ):
-            acct = tmp_path / "account.json"
-            acct.write_text(
-                json.dumps(
-                    {
-                        "account_id": "bot-1",
-                        "token": "tok-123",
-                        "base_url": str(ilink_srv.make_url("")).rstrip("/"),
-                        "user_id": "owner@im.wechat",
-                    }
-                ),
-                encoding="utf-8",
-            )
-            pcwx_base = str(pcwx_srv.make_url("")).rstrip("/")
-
-            ch1 = await alerts.deliver_standalone_alert(
-                "backup failed primary",
-                account_file=acct,
-                pcwx_api=pcwx_base,
-                owner_wxid="wxid_owner",
-                http=http,
-            )
-            assert ch1 == "ilink"
-            assert len(ilink_received) == 1
-            assert ilink_received[0]["auth"] == "Bearer tok-123"
-            assert ilink_received[0]["body"]["msg"]["to_user_id"] == "owner@im.wechat"
-            assert pcwx_received == []
-
-            # When iLink fails (e.g. session expired), fall back to MonashGuide PC WeChat.
-            ilink_fail = True
-            ch2 = await alerts.deliver_standalone_alert(
-                "backup failed fallback",
-                account_file=acct,
-                pcwx_api=pcwx_base,
-                owner_wxid="wxid_owner",
-                http=http,
-            )
-            assert ch2 == "pcwx"
-            assert len(pcwx_received) == 1
-            assert pcwx_received[0] == {"wxid": "wxid_owner", "content": "backup failed fallback"}
-
-    asyncio.run(_run())
-
-
-def test_standalone_alert_uses_the_stored_session_token_and_logs_why_clawbot_failed(tmp_path, caplog):
+def test_standalone_alert_order_monashguide_mail_clawbot(tmp_path, caplog, monkeypatch):
     owner = "owner@im.wechat"
     live = KB(tmp_path / "kb.sqlite")   # stays open, as in the running bot
     live.touch_contact(owner, "ctx-owner")
     live.touch_contact("someone-else@im.wechat", "ctx-other")
     before = (tmp_path / "kb.sqlite").read_bytes()
-    tokens: list[str | None] = []
-    reply: dict = {"ret": 0}
+    login, ilink_reply, mail_status = {"status": 1}, {"ret": 0}, [200]
+    wechat: list[dict] = []
+    mails: list[dict] = []
+    clawbot: list[tuple[str | None, dict]] = []
 
-    async def handle_ilink(request: web.Request) -> web.Response:
-        tokens.append((await request.json())["msg"].get("context_token"))
-        return web.json_response(reply)
+    async def handle_login(request: web.Request) -> web.Response:
+        return web.json_response({"code": 200, "data": login})
 
     async def handle_pcwx(request: web.Request) -> web.Response:
+        wechat.append(await request.json())
         return web.json_response({"code": 200})
+
+    async def handle_mail(request: web.Request) -> web.Response:
+        mails.append(await request.json())
+        return web.json_response({}, status=mail_status[0])
+
+    async def handle_ilink(request: web.Request) -> web.Response:
+        clawbot.append((request.headers.get("Authorization"), (await request.json())["msg"]))
+        return web.json_response(ilink_reply)
 
     async def _run() -> None:
         app = web.Application()
-        app.router.add_post("/ilink/bot/sendmessage", handle_ilink)
+        app.router.add_get("/api/checklogin", handle_login)
         app.router.add_post("/api/sendtxtmsg", handle_pcwx)
+        app.router.add_post("/emails", handle_mail)
+        app.router.add_post("/ilink/bot/sendmessage", handle_ilink)
         async with test_utils.TestServer(app) as srv, aiohttp.ClientSession() as http:
             base = str(srv.make_url("")).rstrip("/")
             acct = tmp_path / "account.json"
             acct.write_text(json.dumps({"token": "tok-123", "base_url": base, "user_id": owner}), encoding="utf-8")
 
-            async def send(db_file: Path) -> str:
+            def mail(on: bool) -> None:
+                monkeypatch.setattr(config, "ALERT_EMAIL", "owner@example.org" if on else "")
+                monkeypatch.setattr(config, "ALERT_FROM", "Bot <bot@example.org>" if on else "")
+                monkeypatch.setattr(config, "RESEND_API_KEY", "key-1" if on else "")
+                monkeypatch.setattr(config, "RESEND_API_URL", f"{base}/emails")
+
+            async def send(db: str = "kb.sqlite", wxid: str = "wxid_owner") -> str:
                 return await alerts.deliver_standalone_alert(
-                    "backup failed", account_file=acct, db_file=db_file, pcwx_api=base, owner_wxid="wxid_owner", http=http)
+                    "backup failed", account_file=acct, db_file=tmp_path / db, pcwx_api=base, owner_wxid=wxid, http=http)
 
-            assert await send(tmp_path / "kb.sqlite") == "ilink"
-            assert tokens == ["ctx-owner"]
-            assert caplog.records == []
+            mail(True)
+            assert await send() == "pcwx"
+            assert wechat == [{"wxid": "wxid_owner", "content": "backup failed"}]
+            assert mails == [] and clawbot == [] and caplog.records == []
 
-            # Refused: the fallback delivers, and the log says why ClawBot did not.
-            reply.update(ret=-3, errmsg="not allowed now")
-            assert await send(tmp_path / "kb.sqlite") == "pcwx"
-            assert "with a session token" in caplog.text and "not allowed now" in caplog.text
-            assert "ctx-owner" not in caplog.text and "tok-123" not in caplog.text
+            # Logged out: nothing is posted to WeChat, the mail goes out, and the log says why.
+            login["status"] = 0
+            assert await send() == "email"
+            assert len(wechat) == 1 and clawbot == []
+            assert mails[0]["to"] == ["owner@example.org"] and mails[0]["text"] == "backup failed"
+            assert "pcwx did not take the alert" in caplog.text and "not logged in" in caplog.text
 
-            # No database, or a broken one, must not stop the alert.
-            caplog.clear()
+            # Mail refused too: ClawBot, with the owner's own session token.
+            mail_status[0] = 500
+            assert await send() == "ilink"
+            auth, msg = clawbot[-1]
+            assert auth == "Bearer tok-123" and msg["to_user_id"] == owner and msg["context_token"] == "ctx-owner"
+
+            # Nothing works: the caller hears about every channel, and no secret is logged.
+            ilink_reply.update(ret=-3, errmsg="not allowed now")
+            with pytest.raises(RuntimeError, match="(?s)pcwx.*email.*HTTP 500.*ilink.*not allowed now"):
+                await send()
+            for secret in ("ctx-owner", "tok-123", "key-1", "owner@example.org"):
+                assert secret not in caplog.text
+
+            # Without MonashGuide, ClawBot comes before mail. A missing or broken database must not stop it.
+            ilink_reply.clear()
+            mail_status[0] = 200
             broken = tmp_path / "broken.sqlite"
             broken.write_bytes(b"not a database, only some text" * 50)
-            reply.clear()
-            tokens.clear()
-            assert await send(tmp_path / "missing.sqlite") == "ilink"
-            assert await send(broken) == "ilink"
-            assert tokens == [None, None]
+            mails.clear()
+            for db in ("missing.sqlite", "broken.sqlite"):
+                assert await send(db, wxid="") == "ilink"
+                assert "context_token" not in clawbot[-1][1]
+            assert mails == [] and not (tmp_path / "missing.sqlite").exists()
             assert "could not read the ClawBot session token" in caplog.text
-            assert not (tmp_path / "missing.sqlite").exists()
 
     asyncio.run(_run())
     assert (tmp_path / "kb.sqlite").read_bytes() == before

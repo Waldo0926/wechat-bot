@@ -2,6 +2,7 @@ import asyncio
 import logging
 
 import aiohttp
+import pytest
 
 from wxbot import alerts, bot, config, hub, pcwx
 from wxbot.alerts import AlertHandler
@@ -77,24 +78,94 @@ class _KB:
 
 
 class _PC:
-    def __init__(self):
-        self.sent = []
+    def __init__(self, logged_in=True):
+        self.sent, self.logged_in = [], logged_in
+
+    async def whoami(self):
+        if not self.logged_in:
+            raise RuntimeError("wxbot: the WeChat account is not logged in")
+        return "wxid_me"
 
     async def send(self, uid, text):
         self.sent.append((uid, text))
 
 
-def test_alert_goes_to_monashguide_when_clawbot_cannot_send():
-    ok, broken, pc = _ILink(False, _KB()), _ILink(True, _KB()), _PC()
-    asyncio.run(bot.alert_sender(ok, {"admin@im.wechat"}, pc, "wxid_owner")("a"))
-    assert ok.client.sent == [("admin@im.wechat", "a")] and pc.sent == []
+@pytest.fixture(autouse=True)
+def no_mail(monkeypatch):
+    for name in ("ALERT_EMAIL", "ALERT_FROM", "RESEND_API_KEY"):
+        monkeypatch.setattr(config, name, "")
+
+
+def _mail_on(monkeypatch):
+    """Mail is set up; what would be sent lands in the returned list."""
+    mails = []
+
+    async def fake(http, text):
+        mails.append(text)
+    for name in ("ALERT_EMAIL", "ALERT_FROM", "RESEND_API_KEY"):
+        monkeypatch.setattr(config, name, "set")
+    monkeypatch.setattr(alerts, "send_email", fake)
+    return mails
+
+
+def test_alert_goes_to_monashguide_first(monkeypatch):
+    ilink, pc = _ILink(False, _KB()), _PC()
+    mails = _mail_on(monkeypatch)
+    asyncio.run(bot.alert_sender(ilink, {"admin@im.wechat"}, pc, "wxid_owner", object())("a"))
+    assert pc.sent == [(pcwx.user_id(None, "wxid_owner"), "a")]
+    assert ilink.client.sent == [] and mails == []
+
+
+def test_alert_goes_to_mail_when_monashguide_is_logged_out(monkeypatch, caplog):
+    ilink, pc = _ILink(False, _KB()), _PC(logged_in=False)
+    mails = _mail_on(monkeypatch)
+    asyncio.run(bot.alert_sender(ilink, {"admin@im.wechat"}, pc, "wxid_owner", object())("away"))
+    assert mails == ["away"] and pc.sent == [] and ilink.client.sent == []
+    assert "MonashGuide did not take the alert" in caplog.text and "not logged in" in caplog.text
+
+
+def test_mail_body_recipient_and_errors(monkeypatch):
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+    got, status = [], [200]
+
+    async def mails(request):
+        got.append((request.headers["Authorization"], await request.json()))
+        return web.json_response({"message": "owner@example.org is not allowed"}, status=status[0])
+    app = web.Application()
+    app.router.add_post("/emails", mails)
+    for name, value in {"ALERT_EMAIL": "owner@example.org", "ALERT_FROM": "Bot <bot@example.org>",
+                        "RESEND_API_KEY": "key-1"}.items():
+        monkeypatch.setattr(config, name, value)
+
+    async def go():
+        async with TestServer(app) as server, aiohttp.ClientSession() as http:
+            monkeypatch.setattr(config, "RESEND_API_URL", str(server.make_url("/emails")))
+            await alerts.send_email(http, "hello")
+            status[0] = 403
+            with pytest.raises(RuntimeError) as err:
+                await alerts.send_email(http, "again")
+            assert str(err.value) == "Resend returned HTTP 403"
+    asyncio.run(go())
+    auth, body = got[0]
+    assert auth == "Bearer key-1" and body["to"] == ["owner@example.org"] and body["text"] == "hello"
+
+
+def test_clawbot_is_last_with_monashguide_and_first_without():
+    ok, broken, away = _ILink(False, _KB()), _ILink(True, _KB()), _PC(logged_in=False)
     # admins added by pairing on the 公众号 or MonashGuide are not ClawBot users (issue #4)
-    asyncio.run(bot.alert_sender(ok, {"admin@im.wechat", "mp:x", "pc:wxid_y"}, pc, "wxid_owner")("a2"))
-    assert ok.client.sent[-1] == ("admin@im.wechat", "a2") and len(ok.client.sent) == 2
-    asyncio.run(bot.alert_sender(broken, {"admin@im.wechat"}, pc, "wxid_owner")("b"))
-    assert pc.sent == [(pcwx.user_id(None, "wxid_owner"), "b")]
-    asyncio.run(bot.alert_sender(None, set(), pc, "wxid_owner")("c"))          # no iLink login at all
-    assert pc.sent[-1] == ("pc:wxid_owner", "c")
+    asyncio.run(bot.alert_sender(ok, {"admin@im.wechat", "mp:x", "pc:wxid_y"}, away, "wxid_owner")("a"))
+    assert ok.client.sent == [("admin@im.wechat", "a")]
+    asyncio.run(bot.alert_sender(ok, {"admin@im.wechat"}, None, "")("b"))
+    assert ok.client.sent[-1] == ("admin@im.wechat", "b")
+    with pytest.raises(RuntimeError, match="MonashGuide.*ClawBot"):
+        asyncio.run(bot.alert_sender(broken, {"admin@im.wechat"}, away, "wxid_owner")("c"))
+
+
+def test_alert_without_ilink_login_or_anywhere_to_go():
+    pc = _PC()
+    asyncio.run(bot.alert_sender(None, set(), pc, "wxid_owner")("c"))
+    assert pc.sent == [("pc:wxid_owner", "c")]
     assert bot.alert_sender(None, set(), pc, "") is None                        # nowhere to send
     assert bot.alert_sender(None, set(), None, "wxid_owner") is None
 
@@ -174,7 +245,6 @@ def test_no_ilink_recipients_uses_fallback_instead_of_claiming_success():
 
 
 def test_no_reachable_recipient_is_a_delivery_failure():
-    import pytest
     send = bot.alert_sender(_ILink(False, _KB()), {"mp:x"}, None, "")
     with pytest.raises(RuntimeError, match="No reachable"):
         asyncio.run(send("safe"))

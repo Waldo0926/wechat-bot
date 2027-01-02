@@ -138,7 +138,7 @@ wxbot/
   triage.py     pre-forward screening for misses
   coverage.py   `coverage`: common-question coverage report
   evaluate.py   `eval`: compares rule vs RAG runs on eval/questions.jsonl
-  alerts.py     logging handler pushing alerts to ClawBot (MonashGuide backup)
+  alerts.py     logging handler pushing alerts through MonashGuide (mail, then ClawBot as backup)
   tasks.py      spawn(): keeps background tasks referenced until done
 eval/           evaluation questions and optional labels
 deploy/         systemd units, nginx config, install and push scripts
