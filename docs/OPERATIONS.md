@@ -12,7 +12,7 @@ Nothing here needs the model-based tooling: every step is a shell command.
 | Code, venv | `/opt/wechat-bot/` (root-owned; the service cannot modify its own code) |
 | Data | `/opt/wechat-bot/data/` (owner `wxbot`, mode 700): `kb.sqlite`, `account.json` (iLink token, mode 600), `mamo.ts`, `hub-i18n/` |
 | Secrets | `/opt/wechat-bot/.env` (root, mode 600; `WXBOT_MP_TOKEN`) |
-| Service | `wechat-bot.service`, one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop |
+| Service | `wechat-bot.service`, one process: the `/mp` server on `127.0.0.1:8102` **and** the iLink long-poll loop (`MemoryHigh=3G`, `MemoryMax=4G`) |
 | Sync job | `wechat-bot-mamo.timer` (every 6 h) → `wechat-bot-mamo.service`: copies Monash Hub's `frontend/data/mamo.ts` and `frontend/i18n/{index,handbook-terms}.ts` into `data/` (as root, because `/opt/monash-hub` is not readable by `wxbot`) and indexes new 马莫百科 posts |
 | Backup | `wechat-bot-backup.timer` (03:30) → `wechat-bot-backup.service`: `python -m wxbot backup`, a copy of `kb.sqlite` in `data/backups/`, newest 14 kept (§8) |
 | nginx | site `wxbot` (`/etc/nginx/sites-available/wxbot`, source `deploy/nginx-wxbot.conf`): `/mp`, `/health` and `/web/ask` (§5c) are proxied; everything else is 404 |
