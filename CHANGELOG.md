@@ -5,6 +5,8 @@ There are no version numbers yet; the bot is deployed from `main` with `deploy/p
 
 ## Unreleased
 
+- Backup alerts sent through ClawBot carry the owner's stored session token, as the bot's own messages do. When ClawBot does not take an alert and MonashGuide delivers it, the log now says why, for backup alerts and for the bot's own. Until now it only said that it had happened (13 times in 30 days). / 通过 ClawBot 发送的备份提醒会带上已保存的会话凭证，和机器人平时发消息一样。ClawBot 没发成功、改由 MonashGuide 送达时，日志现在会写明原因，备份提醒和机器人自己的提醒都是如此。此前只记录发生过（30 天 13 次），看不出为什么。
+
 - Hold `tokenizers` below 1.0. That release took out two calls the vector search and the reranker make, and the bot would have gone back to word matches with only a log line. CI now installs the RAG packages and checks those calls. numpy, huggingface_hub, qrcode and mypy are updated. / `tokenizers` 暂时保持在 1.0 以下：新版删掉了向量检索和重排要用的两个接口，升级后机器人只会留一行日志，然后退回关键词匹配。CI 现在会安装 RAG 依赖并检查这些接口。numpy、huggingface_hub、qrcode 和 mypy 照常升级。
 
 - Updated host migration sizing, co-located service inventory, estimated downtime, and rollback instructions in `docs/OPERATIONS.md` and `docs/OPERATIONS.zh-CN.md` using measured memory figures (bot 2.2 to 2.4 GB resident / 2.8 GB peak, WeChat container ~1.6 GB, co-located Monash Hub API ~0.5 GB, home Linux host 4 cores / 7.8 GB RAM), and marked the server expiry date as pending operator confirmation. / 更新 `docs/OPERATIONS.md` 和 `docs/OPERATIONS.zh-CN.md` 中的整机迁移资源估算、同机服务清单、预计停机时间与回滚步骤，改用实测内存数据（机器人常驻 2.2 至 2.4 GB、峰值 2.8 GB，微信容器约 1.6 GB，同机 Monash Hub API 约 0.5 GB，家用 Linux 主机 4 核 7.8 GB 内存），并将服务器到期日标为待本人确认。

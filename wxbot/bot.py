@@ -311,10 +311,11 @@ def alert_sender(ilink_bot: Bot | None, admins: set[str], pc: pcwx.PCWeChat | No
                 for admin in recipients:
                     await ilink_bot.client.send_text(admin, text, ilink_bot.kb.context_token(admin))
                 return
-            except Exception:
+            except Exception as exc:
                 if not backup:
                     raise
-                logging.getLogger("wxbot.alerts").info("ClawBot could not take the alert; using MonashGuide")
+                logging.getLogger("wxbot.alerts").info("ClawBot could not take the alert; using MonashGuide (%s: %.300s)",
+                                                       type(exc).__name__, exc)
         if not backup:
             raise RuntimeError("No reachable alert recipient")
         await backup.send(pcwx.user_id(None, owner_wxid), text)

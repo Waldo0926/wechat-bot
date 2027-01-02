@@ -12,9 +12,11 @@ import asyncio
 import json
 import logging
 import re
+import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from urllib.parse import quote
 
 import aiohttp
 
@@ -46,20 +48,44 @@ PLAIN = [
 ]
 
 
+def _stored_context_token(db_file: Path, user_id: str) -> str | None:
+    """The session token of the owner's last ClawBot message, read from the live database.
+
+    Strictly read-only: this runs in another process while the bot has the database open. Not
+    immutable=1, which would skip the WAL and read an old token. None when it cannot be read,
+    and the alert is then tried without one.
+    """
+    if not db_file.is_file():
+        return None
+    try:
+        conn = sqlite3.connect(f"file:{quote(db_file.resolve().as_posix(), safe='/')}?mode=ro", uri=True, timeout=5)
+        try:
+            row = conn.execute("SELECT context_token FROM contact WHERE user_id=?", (user_id,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        logging.getLogger(LOGGER).warning("could not read the ClawBot session token: %s", exc)
+        return None
+    return row[0] if row and row[0] else None
+
+
 async def deliver_standalone_alert(
     text: str,
     *,
     account_file: Path | None = None,
+    db_file: Path | None = None,
     pcwx_api: str | None = None,
     owner_wxid: str | None = None,
     http: aiohttp.ClientSession | None = None,
 ) -> str:
     """Send an operational alert from a one-shot CLI/systemd job through the bot's real channels.
 
-    Tries ClawBot (iLink) first using account.json, then falls back to MonashGuide PC WeChat
-    (/api/sendtxtmsg) when WXBOT_PCWX_API and WXBOT_OWNER_WXID are configured. Never touches
-    live data/kb.sqlite.
+    Tries ClawBot (iLink) first using account.json and the session token the running bot stored
+    for the owner, then falls back to MonashGuide PC WeChat (/api/sendtxtmsg) when WXBOT_PCWX_API
+    and WXBOT_OWNER_WXID are configured. Why ClawBot did not take it goes to the log, because a
+    fallback that works hides it. Only reads live data/kb.sqlite, never writes to it.
     """
+    log = logging.getLogger(LOGGER)
     acct_path = config.ACCOUNT_FILE if account_file is None else account_file
     api_base = (config.PCWX_API if pcwx_api is None else pcwx_api).rstrip("/")
     wxid = (config.OWNER_WXID if owner_wxid is None else owner_wxid).strip()
@@ -71,20 +97,27 @@ async def deliver_standalone_alert(
             if isinstance(loaded, dict):
                 account = {str(k): str(v) for k, v in loaded.items() if v is not None}
         except Exception as exc:
-            logging.getLogger(LOGGER).warning("failed to read %s: %s", acct_path, exc)
+            log.warning("failed to read %s: %s", acct_path, exc)
 
     errors: list[str] = []
 
     async def _send(session: aiohttp.ClientSession) -> str:
         if account and account.get("base_url") and account.get("token") and account.get("user_id"):
+            context_token = _stored_context_token(
+                config.DB_FILE if db_file is None else db_file, account["user_id"]
+            )
             try:
                 client = ilink.Client(
                     session, base_url=account["base_url"], token=account["token"]
                 )
-                await client.send_text(account["user_id"], text, None)
+                await client.send_text(account["user_id"], text, context_token)
                 return "ilink"
             except Exception as exc:
-                errors.append(f"ilink: {exc}")
+                # A timeout has no message of its own.
+                reason = f"{type(exc).__name__}: {exc}"[:300]
+                errors.append(f"ilink: {reason}")
+                log.warning("ClawBot did not take the alert (%s session token): %s",
+                            "with a" if context_token else "no", reason)
 
         if api_base and wxid:
             try:
