@@ -1324,8 +1324,15 @@ class KB:
 
     def export_qa(self) -> list[dict]:
         """What the owner taught, without anyone's questions or ids: safe to keep in git (issue #1, #10)."""
-        return [{"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
-                for r in self.db.execute("SELECT id, answer, url, hits FROM qa ORDER BY id").fetchall()]
+        from .qa_reviews import format_review_date
+
+        out: list[dict] = []
+        for r in self.db.execute("SELECT id, answer, url, hits, review_after FROM qa ORDER BY id").fetchall():
+            item: dict = {"phrases": self.phrases(r["id"]), "answer": r["answer"], "url": r["url"], "hits": r["hits"]}
+            if r["review_after"] is not None:
+                item["review_after"] = format_review_date(r["review_after"])
+            out.append(item)
+        return out
 
     def import_qa(self, items: list[dict], replace: bool = False, *, force: bool = False,
                   kept: list[tuple[int, str]] | None = None) -> tuple[int, int, int]:
@@ -1338,10 +1345,13 @@ class KB:
         The live bot is also taught by chat, so a file can be behind it. replace leaves alone a pair that
         changed on the bot since an import last found it the same as a file (edited_since_import) and adds
         (id, first phrasing) to `kept`, unless force. A replaced answer is kept in qa_revision either way."""
-        known, by_first, urls = {}, {}, {}
-        for r in self.db.execute("SELECT id, answer, url FROM qa ORDER BY id").fetchall():
+        from .qa_reviews import parse_review_date
+
+        known, by_first, urls, reviews = {}, {}, {}, {}
+        for r in self.db.execute("SELECT id, answer, url, review_after FROM qa ORDER BY id").fetchall():
             first = (self.phrases(r["id"])[:1] or [""])[0]
             urls[r["id"]] = r["url"]
+            reviews[r["id"]] = r["review_after"]
             known.setdefault(first + "\0" + r["answer"], r["id"])
             by_first.setdefault(first, r["id"])
         added = new_phrases = replaced = 0
@@ -1349,6 +1359,7 @@ class KB:
             phrases = [p for p in item.get("phrases") or [] if p.strip()]
             if not phrases or not item.get("answer"):
                 continue
+            review_ts = parse_review_date(item.get("review_after"))
             key = phrases[0] + "\0" + item["answer"]
             live_id = known.get(key, by_first.get(phrases[0]))
             # The same answer with a moved link counts too, or the pair stays in qa-diff for good.
@@ -1359,17 +1370,27 @@ class KB:
                         kept.append((live_id, phrases[0]))
                     continue
                 self.update_qa(live_id, item["answer"], item.get("url"), action="import")
+                if review_ts is not None:
+                    self.set_review(live_id, review_ts)
+                    reviews[live_id] = review_ts
                 known[key] = live_id
                 replaced += 1
             if key in known:
-                self._mark_synced(known[key])
-                have = set(self.phrases(known[key]))
+                qa_id = known[key]
+                self._mark_synced(qa_id)
+                if review_ts is not None and reviews.get(qa_id) is None:
+                    self.set_review(qa_id, review_ts)
+                    reviews[qa_id] = review_ts
+                have = set(self.phrases(qa_id))
                 for p in phrases[1:]:
-                    if p not in have and self.add_phrase(known[key], p):
+                    if p not in have and self.add_phrase(qa_id, p):
                         have.add(p)
                         new_phrases += 1
                 continue
             qa_id = self.add_qa(phrases[0], item["answer"], item.get("url"))
+            if review_ts is not None:
+                self.set_review(qa_id, review_ts)
+                reviews[qa_id] = review_ts
             for p in phrases[1:]:
                 self.add_phrase(qa_id, p)
             known[key] = qa_id
