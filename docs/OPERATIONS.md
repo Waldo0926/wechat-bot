@@ -320,6 +320,13 @@ For the Malaysia calendar, the alert uses dated milestones from the Hub when ava
   to the off-site / j1900 pull ([issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)).
 - **Restore:** `systemctl stop wechat-bot`, copy the chosen `kb-*.sqlite` over `data/kb.sqlite` (owner `wxbot`, delete
   `kb.sqlite-wal` and `kb.sqlite-shm` first), `systemctl start wechat-bot`.
+- **Freshness check and scratch restore drill:** `python -m wxbot backup-check --max-age-hours 36` (or
+  `deploy/check-backup-freshness.sh`) verifies the newest `kb-*.sqlite` passes `PRAGMA quick_check` and is under 36
+  hours old, exiting non-zero if stale, missing, or corrupt. `python -m wxbot backup-drill` (or `deploy/backup-drill.sh`)
+  copies the newest backup into a temporary directory, runs `PRAGMA integrity_check`, checks total table count and core
+  table row counts (`qa`, `qa_phrase`, `article`, `pending`, `outbox`, `kv`, `log`), verifies `KB()` opens it cleanly,
+  and deletes the temporary copy without touching live `data/kb.sqlite` or existing backups. Optional timers:
+  `wechat-bot-backup-check.timer` (daily 05:00) and `wechat-bot-backup-drill.timer` (weekly Sunday 05:30).
 - **Taught answers on their own:** `python -m wxbot export-qa > qa.json` writes every Q&A with its phrasings, answer and
   link, and nothing about users; `python -m wxbot import-qa qa.json` adds them to another database (pairs already there
   only get their missing phrasings). Handy for review, or for moving to a new server.

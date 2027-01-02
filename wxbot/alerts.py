@@ -38,6 +38,7 @@ PLAIN = [
     (re.compile(r"i18n files unavailable"), "读不到 Monash Hub 的中文词典，课程答案暂时会是英文", COOLDOWN_S),
     # Remote reranker falls back to local ONNX when unavailable; only warn on repeated failures.
     (re.compile(r"^reranker .* failed"), "远程重排服务连续超时或不可用，已自动切回本地模型继续回复，不影响正常使用", 6 * 3600),
+    (re.compile(r"^backup (?:stale|missing|corrupt|drill failed)"), "知识库备份过期、损坏或恢复演练失败，请检查 wechat-bot-backup 定时器与备份目录", 12 * 3600),
 ]
 
 
