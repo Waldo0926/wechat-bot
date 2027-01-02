@@ -138,7 +138,7 @@ wxbot/
   triage.py     未命中消息转发前筛选
   coverage.py   `coverage`：常见问题覆盖率检查
   evaluate.py   `eval`：对比规则与 RAG 在 eval/questions.jsonl 的表现
-  alerts.py     向作者 ClawBot 推送日志告警（MonashGuide 作备路）
+  alerts.py     通过 MonashGuide 向作者推送日志告警（邮件、ClawBot 作备路）
   tasks.py      spawn()：管理后台异步任务生命周期
 eval/           评测题目与可选人工标注
 deploy/         systemd 单元、nginx 配置、安装与推送脚本

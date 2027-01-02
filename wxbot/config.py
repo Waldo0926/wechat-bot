@@ -23,6 +23,12 @@ OWNER_NAME = os.environ.get("WXBOT_OWNER_NAME", "Waldo")
 # The owner's personal WeChat wxid (as MonashGuide sees it). Set: 待答 notes go to him through MonashGuide,
 # and in a group he is @-ed instead. Empty: notes go to the ClawBot admins.
 OWNER_WXID = os.environ.get("WXBOT_OWNER_WXID", "")
+# Mail for alerts MonashGuide cannot deliver, its own logout first of all. Sent through Resend, the provider
+# Monash Hub uses. All three must be set; otherwise there is no mail. ALERT_FROM: "Name <address>" on a verified domain.
+ALERT_EMAIL = os.environ.get("WXBOT_ALERT_EMAIL", "").strip()
+ALERT_FROM = os.environ.get("WXBOT_ALERT_FROM", "").strip()
+RESEND_API_KEY = os.environ.get("WXBOT_RESEND_API_KEY", "").strip()
+RESEND_API_URL = os.environ.get("WXBOT_RESEND_API_URL", "https://api.resend.com/emails")
 
 # Monash Hub's list of 马莫百科 posts (copied here by wechat-bot-mamo.service before each sync).
 MAMO_TS = os.environ.get("WXBOT_MAMO_TS", str(DATA / "mamo.ts"))

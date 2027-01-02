@@ -23,9 +23,12 @@ Nothing here needs the model-based tooling: every step is a shell command.
 Health: `systemctl is-active wechat-bot`, `journalctl -u wechat-bot -n 50`, and
 `cd /opt/wechat-bot && sudo -u wxbot WXBOT_HOME=/opt/wechat-bot venv/bin/python -m wxbot status` (JSON: login state,
 age of the last iLink poll, counts, pending questions). Normal operation needs no log-watching: problems are
-pushed to the owner's ClawBot chat by `wxbot/alerts.py`. When ClawBot cannot deliver (expired login), alerts go to the
-owner's own WeChat through MonashGuide, if `WXBOT_OWNER_WXID` is set. Questions that have waited over a day get the
-owner one reminder a day ("⏰ 有 N 个问题等了超过一天还没回复") on the same channels.
+pushed by `wxbot/alerts.py` to the owner's own WeChat through MonashGuide (`WXBOT_OWNER_WXID`). When MonashGuide is
+logged out or cannot send, alerts go to the owner's mail, if `WXBOT_ALERT_EMAIL`, `WXBOT_ALERT_FROM` and
+`WXBOT_RESEND_API_KEY` are all set (Resend, the provider Monash Hub uses; the sender's domain must be verified there).
+ClawBot is tried last, and first only where MonashGuide is not set up. Each channel that did not take an alert is in
+the journal with the reason. Mail carries alerts only, not 待答 notes or digests. Questions that have waited over a day
+get the owner one reminder a day ("⏰ 有 N 个问题等了超过一天还没回复").
 Every evening at 22:00 (`WXBOT_AUTO_DIGEST_HOUR`) the owner gets "🌙 今日知识库动态": auto-added Q&As, proposals to
 approve, answers that no longer match the official pages and answers due for review. A quiet day still gets the one line
 "今天知识库没有新动态", so no message at all means something is wrong. The 22:00 digest, the weekly digest and the 待答
@@ -154,8 +157,8 @@ registry.cn-shanghai.aliyuncs.com/jwping/wxbot:v1.10.1-9-3.9.8.25`, wait 3-5 min
 `docker logs --tail 3 wxbot-wechat` shows `Not logged in, please login http://weixin.qq.com/x/...`: turn that URL into a QR
 code (`python -c "import qrcode,sys;qrcode.make(sys.argv[1]).save('qr.png')" URL`) and scan it with MonashGuide's phone.
 It expires in a few minutes. After a container restart `-b` clicks "log in" and the phone only has to confirm.
-Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. The bot checks this every 10 minutes and alerts the
-owner's ClawBot chat when the account has been logged out for 10 minutes (logged out on the phone, or `wxbot-wechat`
+Check: `curl -s 127.0.0.1:8110/api/checklogin` → `"status":1`. The bot checks this every 10 minutes and mails the
+owner (§1) when the account has been logged out for 10 minutes (logged out on the phone, or `wxbot-wechat`
 restarted, for example by a Docker restart or prune); `docker restart wxbot-wechat` and confirm on the MonashGuide
 phone. It picks the account up again by itself, no bot restart needed. Known risk: Tencent may refuse 3.9.8.25 ("版本太低").
 
@@ -230,7 +233,7 @@ A second admin: send `管理员 配对`, which gives a six-digit code valid for 
 from their own WeChat, privately to MonashGuide or to the 公众号 (not in a group), and the owner is told who joined. Five wrong
 codes void it, and a restart does too. `管理员` lists everyone with a number and `管理员 删 <number>` removes an admin
 added this way; the QR scanner and `WXBOT_OWNER_WXID` are fixed. Admins on the 公众号 can use every command but get no
-待答 notes or alerts, because a personal 订阅号 cannot push to them; alerts only go to ClawBot (and MonashGuide as fallback).
+待答 notes or alerts, because a personal 订阅号 cannot push to them; alerts only go to the owner (MonashGuide, then mail, then ClawBot).
 
 From the server, as root (e.g. before the owner chat is logged in again). `deploy/cli.sh` runs a command as `wxbot` with
 the service's `.env`. Without that file a command falls back to the default vector model, and an import run that way on
@@ -327,9 +330,9 @@ For the Malaysia calendar, the alert uses dated milestones from the Hub when ava
   `deploy/backup-drill.sh`) copies the newest backup into a temporary directory, runs `PRAGMA integrity_check`, checks
   total table count and non-empty core tables (`qa`, `qa_phrase`, `article` >= 1; `pending` and `outbox` may be 0),
   verifies `KB()` opens it cleanly, and deletes the temporary copy without touching live `data/kb.sqlite` or existing
-  backups. With `--notify`, failures send an owner alert through ClawBot (iLink `account.json`, with the owner's
-  session token read from live `data/kb.sqlite` opened read-only) with automatic fallback to MonashGuide PC WeChat
-  (`WXBOT_PCWX_API` + `WXBOT_OWNER_WXID`). Why ClawBot did not take an alert is in the journal. Alerts are deduplicated per check type for 24 hours under
+  backups. With `--notify`, failures send an owner alert through the same channels in the same order as the bot's
+  own alerts (§1): MonashGuide, mail, ClawBot (with the owner's session token read from live `data/kb.sqlite` opened
+  read-only). Alerts are deduplicated per check type for 24 hours under
   `STATE_DIRECTORY` (`/var/lib/wechat-bot-backup-alerts`). `deploy/install.sh` installs the four optional units
   (`wechat-bot-backup-check.{service,timer}` daily 05:00 and `wechat-bot-backup-drill.{service,timer}` Sunday 05:30)
   without enabling them automatically; enable them explicitly with `systemctl enable --now`.
