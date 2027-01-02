@@ -246,6 +246,61 @@ def test_standalone_alert_delivery_ilink_and_pcwx_fallback(tmp_path):
     asyncio.run(_run())
 
 
+def test_standalone_alert_uses_the_stored_session_token_and_logs_why_clawbot_failed(tmp_path, caplog):
+    owner = "owner@im.wechat"
+    live = KB(tmp_path / "kb.sqlite")   # stays open, as in the running bot
+    live.touch_contact(owner, "ctx-owner")
+    live.touch_contact("someone-else@im.wechat", "ctx-other")
+    before = (tmp_path / "kb.sqlite").read_bytes()
+    tokens: list[str | None] = []
+    reply: dict = {"ret": 0}
+
+    async def handle_ilink(request: web.Request) -> web.Response:
+        tokens.append((await request.json())["msg"].get("context_token"))
+        return web.json_response(reply)
+
+    async def handle_pcwx(request: web.Request) -> web.Response:
+        return web.json_response({"code": 200})
+
+    async def _run() -> None:
+        app = web.Application()
+        app.router.add_post("/ilink/bot/sendmessage", handle_ilink)
+        app.router.add_post("/api/sendtxtmsg", handle_pcwx)
+        async with test_utils.TestServer(app) as srv, aiohttp.ClientSession() as http:
+            base = str(srv.make_url("")).rstrip("/")
+            acct = tmp_path / "account.json"
+            acct.write_text(json.dumps({"token": "tok-123", "base_url": base, "user_id": owner}), encoding="utf-8")
+
+            async def send(db_file: Path) -> str:
+                return await alerts.deliver_standalone_alert(
+                    "backup failed", account_file=acct, db_file=db_file, pcwx_api=base, owner_wxid="wxid_owner", http=http)
+
+            assert await send(tmp_path / "kb.sqlite") == "ilink"
+            assert tokens == ["ctx-owner"]
+            assert caplog.records == []
+
+            # Refused: the fallback delivers, and the log says why ClawBot did not.
+            reply.update(ret=-3, errmsg="not allowed now")
+            assert await send(tmp_path / "kb.sqlite") == "pcwx"
+            assert "with a session token" in caplog.text and "not allowed now" in caplog.text
+            assert "ctx-owner" not in caplog.text and "tok-123" not in caplog.text
+
+            # No database, or a broken one, must not stop the alert.
+            caplog.clear()
+            broken = tmp_path / "broken.sqlite"
+            broken.write_bytes(b"not a database, only some text" * 50)
+            reply.clear()
+            tokens.clear()
+            assert await send(tmp_path / "missing.sqlite") == "ilink"
+            assert await send(broken) == "ilink"
+            assert tokens == [None, None]
+            assert "could not read the ClawBot session token" in caplog.text
+            assert not (tmp_path / "missing.sqlite").exists()
+
+    asyncio.run(_run())
+    assert (tmp_path / "kb.sqlite").read_bytes() == before
+
+
 def test_notify_backup_failure_sends_and_deduplicates_for_24_hours(tmp_path):
     state_dir = tmp_path / "state"
     sent_messages: list[str] = []

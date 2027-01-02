@@ -327,8 +327,9 @@ For the Malaysia calendar, the alert uses dated milestones from the Hub when ava
   `deploy/backup-drill.sh`) copies the newest backup into a temporary directory, runs `PRAGMA integrity_check`, checks
   total table count and non-empty core tables (`qa`, `qa_phrase`, `article` >= 1; `pending` and `outbox` may be 0),
   verifies `KB()` opens it cleanly, and deletes the temporary copy without touching live `data/kb.sqlite` or existing
-  backups. With `--notify`, failures send an owner alert through ClawBot (iLink `account.json`) with automatic fallback
-  to MonashGuide PC WeChat (`WXBOT_PCWX_API` + `WXBOT_OWNER_WXID`), deduplicated per check type for 24 hours under
+  backups. With `--notify`, failures send an owner alert through ClawBot (iLink `account.json`, with the owner's
+  session token read from live `data/kb.sqlite` opened read-only) with automatic fallback to MonashGuide PC WeChat
+  (`WXBOT_PCWX_API` + `WXBOT_OWNER_WXID`). Why ClawBot did not take an alert is in the journal. Alerts are deduplicated per check type for 24 hours under
   `STATE_DIRECTORY` (`/var/lib/wechat-bot-backup-alerts`). `deploy/install.sh` installs the four optional units
   (`wechat-bot-backup-check.{service,timer}` daily 05:00 and `wechat-bot-backup-drill.{service,timer}` Sunday 05:30)
   without enabling them automatically; enable them explicitly with `systemctl enable --now`.
