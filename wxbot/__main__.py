@@ -276,6 +276,20 @@ def main() -> None:
     bk = sub.add_parser("backup")
     bk.add_argument("--dir", default=str(config.DATA / "backups"))
     bk.add_argument("--keep", type=int, default=14)
+    bc = sub.add_parser("backup-check", help="verify the newest SQLite backup is readable and fresh")
+    bc.add_argument("--dir", default=str(config.DATA / "backups"))
+    bc.add_argument("--max-age-hours", type=float, default=36.0)
+    bc.add_argument("--notify", action="store_true", help="send an owner alert on failure (24h cooldown)")
+    bc.add_argument("--state-dir", default=None, help="directory for alert cooldown stamps")
+    bc.add_argument("--json", action="store_true", dest="as_json")
+    bd = sub.add_parser("backup-drill", help="restore a backup into a temporary copy and verify tables/rows")
+    bd.add_argument("--dir", default=str(config.DATA / "backups"))
+    bd.add_argument("--file", default=None, help="specific kb-*.sqlite backup file (default: newest in --dir)")
+    bd.add_argument("--min-tables", type=int, default=7)
+    bd.add_argument("--min-rows", action="append", default=[], metavar="TABLE=COUNT")
+    bd.add_argument("--notify", action="store_true", help="send an owner alert on failure (24h cooldown)")
+    bd.add_argument("--state-dir", default=None, help="directory for alert cooldown stamps")
+    bd.add_argument("--json", action="store_true", dest="as_json")
     sub.add_parser("purge", help="delete questions and replies past WXBOT_LOG_DAYS now (the bot also does it daily)")
     sub.add_parser("export-qa")
     im = sub.add_parser("import-qa")
@@ -413,6 +427,57 @@ def main() -> None:
         _status()
     elif args.cmd == "backup":
         _backup(Path(args.dir), args.keep)
+    elif args.cmd == "backup-check":
+        from . import backup_check
+
+        freshness = backup_check.check_backup_freshness(Path(args.dir), max_age_hours=args.max_age_hours)
+        if args.as_json:
+            print(json.dumps(freshness.as_dict(), ensure_ascii=False))
+        elif freshness.ok:
+            print(
+                f"OK: {freshness.latest_file} ({freshness.size_bytes} bytes, "
+                f"{freshness.age_hours:.1f}h old <= {freshness.max_age_hours:.1f}h)"
+            )
+        else:
+            print(f"FAIL: {freshness.reason}", file=sys.stderr)
+        if not freshness.ok:
+            if args.notify:
+                state_dir = Path(args.state_dir) if args.state_dir else None
+                backup_check.notify_backup_failure(
+                    "backup-check", freshness.reason or "backup check failed", state_dir=state_dir
+                )
+            raise SystemExit(1)
+    elif args.cmd == "backup-drill":
+        from . import backup_check
+
+        state_dir = Path(args.state_dir) if args.state_dir else None
+        target = Path(args.file) if args.file else backup_check.latest_backup(Path(args.dir))
+        if target is None:
+            msg = f"no backup files found in {args.dir}"
+            print(f"FAIL: {msg}", file=sys.stderr)
+            if args.notify:
+                backup_check.notify_backup_failure("backup-drill", msg, state_dir=state_dir)
+            raise SystemExit(1)
+        drill = backup_check.run_restore_drill(
+            target,
+            min_tables=args.min_tables,
+            min_rows=backup_check.parse_min_rows(args.min_rows),
+        )
+        if args.as_json:
+            print(json.dumps(drill.as_dict(), ensure_ascii=False))
+        elif drill.ok:
+            counts = ", ".join(f"{k}={v}" for k, v in sorted(drill.row_counts.items()))
+            print(f"OK: {drill.backup_file} ({drill.table_count} tables; {counts})")
+        else:
+            print(f"FAIL: {drill.backup_file}: {'; '.join(drill.errors)}", file=sys.stderr)
+        if not drill.ok:
+            if args.notify:
+                backup_check.notify_backup_failure(
+                    "backup-drill",
+                    f"{drill.backup_file}: {'; '.join(drill.errors)}",
+                    state_dir=state_dir,
+                )
+            raise SystemExit(1)
     elif args.cmd == "purge":
         removed = KB(config.DB_FILE).purge(config.LOG_DAYS, config.OUTBOX_DAYS)
         print(f"removed {removed} (keeping {config.LOG_DAYS:g} days)")

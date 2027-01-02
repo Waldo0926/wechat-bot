@@ -9,11 +9,16 @@ an expired session is only visible in the status file (`python -m wxbot status`)
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
+import aiohttp
+
+from . import config, ilink
 from .tasks import spawn
 
 COOLDOWN_S = 30 * 60
@@ -39,6 +44,72 @@ PLAIN = [
     # Remote reranker falls back to local ONNX when unavailable; only warn on repeated failures.
     (re.compile(r"^reranker .* failed"), "远程重排服务连续超时或不可用，已自动切回本地模型继续回复，不影响正常使用", 6 * 3600),
 ]
+
+
+async def deliver_standalone_alert(
+    text: str,
+    *,
+    account_file: Path | None = None,
+    pcwx_api: str | None = None,
+    owner_wxid: str | None = None,
+    http: aiohttp.ClientSession | None = None,
+) -> str:
+    """Send an operational alert from a one-shot CLI/systemd job through the bot's real channels.
+
+    Tries ClawBot (iLink) first using account.json, then falls back to MonashGuide PC WeChat
+    (/api/sendtxtmsg) when WXBOT_PCWX_API and WXBOT_OWNER_WXID are configured. Never touches
+    live data/kb.sqlite.
+    """
+    acct_path = config.ACCOUNT_FILE if account_file is None else account_file
+    api_base = (config.PCWX_API if pcwx_api is None else pcwx_api).rstrip("/")
+    wxid = (config.OWNER_WXID if owner_wxid is None else owner_wxid).strip()
+
+    account: dict[str, str] | None = None
+    if acct_path.is_file():
+        try:
+            loaded = json.loads(acct_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                account = {str(k): str(v) for k, v in loaded.items() if v is not None}
+        except Exception as exc:
+            logging.getLogger(LOGGER).warning("failed to read %s: %s", acct_path, exc)
+
+    errors: list[str] = []
+
+    async def _send(session: aiohttp.ClientSession) -> str:
+        if account and account.get("base_url") and account.get("token") and account.get("user_id"):
+            try:
+                client = ilink.Client(
+                    session, base_url=account["base_url"], token=account["token"]
+                )
+                await client.send_text(account["user_id"], text, None)
+                return "ilink"
+            except Exception as exc:
+                errors.append(f"ilink: {exc}")
+
+        if api_base and wxid:
+            try:
+                async with session.post(
+                    f"{api_base}/api/sendtxtmsg",
+                    json={"wxid": wxid, "content": text},
+                    timeout=aiohttp.ClientTimeout(total=10),
+                ) as resp:
+                    body = await resp.json(content_type=None)
+                if resp.status == 200 and isinstance(body, dict) and body.get("code") == 200:
+                    return "pcwx"
+                errors.append(f"pcwx: HTTP {resp.status} {str(body)[:160]}")
+            except Exception as exc:
+                errors.append(f"pcwx: {exc}")
+
+        if not errors:
+            raise RuntimeError(
+                "no standalone alert channel configured (missing account.json and PCWX/OWNER_WXID)"
+            )
+        raise RuntimeError("; ".join(errors))
+
+    if http is not None:
+        return await _send(http)
+    async with aiohttp.ClientSession() as session:
+        return await _send(session)
 
 
 def _match(message: str) -> tuple[str, str, float]:
