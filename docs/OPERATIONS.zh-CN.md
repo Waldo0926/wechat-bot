@@ -11,7 +11,7 @@
 | 代码、venv | `/opt/wechat-bot/`（root 所有，服务本身改不了自己的代码） |
 | 数据 | `/opt/wechat-bot/data/`（属主 `wxbot`，权限 700）：`kb.sqlite`、`account.json`（iLink 令牌，权限 600）、`mamo.ts`、`hub-i18n/` |
 | 密钥 | `/opt/wechat-bot/.env`（root，权限 600；`WXBOT_MP_TOKEN`） |
-| 服务 | `wechat-bot.service`：一个进程，同时跑 `127.0.0.1:8102` 上的 `/mp` 服务**和** iLink 长轮询 |
+| 服务 | `wechat-bot.service`：一个进程，同时跑 `127.0.0.1:8102` 上的 `/mp` 服务**和** iLink 长轮询（`MemoryHigh=3G`、`MemoryMax=4G`） |
 | 同步任务 | `wechat-bot-mamo.timer`（每 6 小时）→ `wechat-bot-mamo.service`：把 Monash Hub 的 `frontend/data/mamo.ts`、`mamo-posts.json` 和 `frontend/i18n/{index,handbook-terms}.ts` 复制到 `data/`（用 root 身份，因为 `wxbot` 读不了 `/opt/monash-hub`），并收录新的马莫百科文章 |
 | 备份 | `wechat-bot-backup.timer`（03:30）→ `wechat-bot-backup.service`：`python -m wxbot backup`，把 `kb.sqlite` 备份到 `data/backups/`，保留最新 14 份（见第 8 节） |
 | nginx | 站点 `wxbot`（`/etc/nginx/sites-available/wxbot`，源文件 `deploy/nginx-wxbot.conf`）：转发 `/mp`、`/health` 和 `/web/ask`（§5c），其余一律 404 |

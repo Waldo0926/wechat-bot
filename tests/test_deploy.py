@@ -44,3 +44,10 @@ def test_receive_keeps_the_app_accessible_and_preserves_runtime_data(tmp_path):
     assert (app / ".env").read_text() == "runtime settings"
     assert (app / "DEPLOYED_COMMIT").read_text().strip() == "a" * 40
     assert (tmp_path / "app.previous" / "old.py").read_text() == "old version"
+
+
+def test_systemd_unit_sets_memory_limits():
+    unit = (Path(__file__).resolve().parents[1] / "deploy" / "wechat-bot.service").read_text(encoding="utf-8")
+    lines = [line.strip() for line in unit.splitlines()]
+    assert "MemoryHigh=3G" in lines
+    assert "MemoryMax=4G" in lines
