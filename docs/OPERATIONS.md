@@ -320,13 +320,18 @@ For the Malaysia calendar, the alert uses dated milestones from the Hub when ava
   to the off-site / j1900 pull ([issue #1](https://github.com/Waldo0926/wechat-bot/issues/1)).
 - **Restore:** `systemctl stop wechat-bot`, copy the chosen `kb-*.sqlite` over `data/kb.sqlite` (owner `wxbot`, delete
   `kb.sqlite-wal` and `kb.sqlite-shm` first), `systemctl start wechat-bot`.
-- **Freshness check and scratch restore drill:** `python -m wxbot backup-check --max-age-hours 36` (or
-  `deploy/check-backup-freshness.sh`) verifies the newest `kb-*.sqlite` passes `PRAGMA quick_check` and is under 36
-  hours old, exiting non-zero if stale, missing, or corrupt. `python -m wxbot backup-drill` (or `deploy/backup-drill.sh`)
-  copies the newest backup into a temporary directory, runs `PRAGMA integrity_check`, checks total table count and core
-  table row counts (`qa`, `qa_phrase`, `article`, `pending`, `outbox`, `kv`, `log`), verifies `KB()` opens it cleanly,
-  and deletes the temporary copy without touching live `data/kb.sqlite` or existing backups. Optional timers:
-  `wechat-bot-backup-check.timer` (daily 05:00) and `wechat-bot-backup-drill.timer` (weekly Sunday 05:30).
+- **Freshness check and scratch restore drill:** `python -m wxbot backup-check --max-age-hours 36 --notify` (or
+  `deploy/check-backup-freshness.sh`) opens the newest `kb-*.sqlite` with `mode=ro&immutable=1` (so WAL-mode backups
+  inside read-only directories pass without creating `-wal` or `-shm` files), verifies `PRAGMA quick_check` and age
+  under 36 hours, and exits non-zero if stale, missing, or corrupt. `python -m wxbot backup-drill --notify` (or
+  `deploy/backup-drill.sh`) copies the newest backup into a temporary directory, runs `PRAGMA integrity_check`, checks
+  total table count and non-empty core tables (`qa`, `qa_phrase`, `article` >= 1; `pending` and `outbox` may be 0),
+  verifies `KB()` opens it cleanly, and deletes the temporary copy without touching live `data/kb.sqlite` or existing
+  backups. With `--notify`, failures send an owner alert through ClawBot (iLink `account.json`) with automatic fallback
+  to MonashGuide PC WeChat (`WXBOT_PCWX_API` + `WXBOT_OWNER_WXID`), deduplicated per check type for 24 hours under
+  `STATE_DIRECTORY` (`/var/lib/wechat-bot-backup-alerts`). `deploy/install.sh` installs the four optional units
+  (`wechat-bot-backup-check.{service,timer}` daily 05:00 and `wechat-bot-backup-drill.{service,timer}` Sunday 05:30)
+  without enabling them automatically; enable them explicitly with `systemctl enable --now`.
 - **Taught answers on their own:** `python -m wxbot export-qa > qa.json` writes every Q&A with its phrasings, answer and
   link, and nothing about users; `python -m wxbot import-qa qa.json` adds them to another database (pairs already there
   only get their missing phrasings). Handy for review, or for moving to a new server.
